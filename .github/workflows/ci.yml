@@ -21,7 +21,7 @@ jobs:
         image: postgres:17-alpine
         env:
           POSTGRES_USER: arp
-          POSTGRES_PASSWORD: arp_dev_password
+          POSTGRES_PASSWORD: ci_ephemeral_pass
           POSTGRES_DB: adaptive_retail
         ports:
           - 5432:5432
@@ -32,7 +32,7 @@ jobs:
           --health-retries 20
     env:
       NODE_ENV: test
-      DATABASE_URL: postgresql://arp:arp_dev_password@localhost:5432/adaptive_retail?schema=public
+      DATABASE_URL: postgresql://arp:ci_ephemeral_pass@localhost:5432/adaptive_retail?schema=public
       CORS_ORIGINS: http://localhost:5173
       APP_VERSION: ci
     steps:
