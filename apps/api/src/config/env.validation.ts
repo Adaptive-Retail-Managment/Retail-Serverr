@@ -37,6 +37,9 @@ const envSchema = z.object({
     ),
   READINESS_TIMEOUT_MS: z.coerce.number().int().min(100).max(60000).default(3000),
   CORS_ORIGINS: csvOrigins,
+  JWT_SECRET: z.string().min(32).default('change-this-in-production'),
+  JWT_ACCESS_EXPIRY: z.coerce.number().int().min(60).default(900),
+  PASSWORD_PEPPER: z.string().min(16).default('change-this-in-production'),
 });
 
 export type AppEnv = z.infer<typeof envSchema>;
