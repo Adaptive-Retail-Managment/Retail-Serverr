@@ -20,9 +20,7 @@ export class AuthService {
    * Login a user with email and password
    * Returns access token and refresh token
    */
-  async login(
-    dto: LoginDto,
-  ): Promise<{
+  async login(dto: LoginDto): Promise<{
     accessToken: string;
     refreshToken: string;
     user: { id: string; email: string; fullName: string };

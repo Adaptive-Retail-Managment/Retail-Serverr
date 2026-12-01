@@ -82,9 +82,7 @@ export class SessionService {
    * Rotate a refresh token (create new, revoke old)
    * Implements reuse detection: if reuse detected, revoke entire family
    */
-  async rotateRefreshToken(
-    oldRefreshToken: string,
-  ): Promise<{
+  async rotateRefreshToken(oldRefreshToken: string): Promise<{
     newRefreshToken: string;
     session: { id: string; userId: string; familyId: string };
   } | null> {
