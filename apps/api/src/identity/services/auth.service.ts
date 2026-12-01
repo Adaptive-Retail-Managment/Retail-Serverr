@@ -22,7 +22,11 @@ export class AuthService {
    */
   async login(
     dto: LoginDto,
-  ): Promise<{ accessToken: string; refreshToken: string; user: { id: string; email: string; fullName: string } }> {
+  ): Promise<{
+    accessToken: string;
+    refreshToken: string;
+    user: { id: string; email: string; fullName: string };
+  }> {
     // Find user by email
     const user = await this.prisma.user.findUnique({
       where: { email: dto.email },

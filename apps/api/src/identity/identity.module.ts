@@ -23,18 +23,7 @@ import { AuthController } from './auth.controller';
     }),
   ],
   controllers: [AuthController],
-  providers: [
-    PrismaService,
-    PasswordService,
-    JwtService,
-    SessionService,
-    AuthService,
-  ],
-  exports: [
-    PasswordService,
-    JwtService,
-    SessionService,
-    AuthService,
-  ],
+  providers: [PrismaService, PasswordService, JwtService, SessionService, AuthService],
+  exports: [PasswordService, JwtService, SessionService, AuthService],
 })
 export class IdentityModule {}

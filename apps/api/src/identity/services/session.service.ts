@@ -84,7 +84,10 @@ export class SessionService {
    */
   async rotateRefreshToken(
     oldRefreshToken: string,
-  ): Promise<{ newRefreshToken: string; session: { id: string; userId: string; familyId: string } } | null> {
+  ): Promise<{
+    newRefreshToken: string;
+    session: { id: string; userId: string; familyId: string };
+  } | null> {
     const oldHash = await this.jwt.hashRefreshToken(oldRefreshToken);
     const session = await this.prisma.userSession.findFirst({
       where: { refreshHash: oldHash },

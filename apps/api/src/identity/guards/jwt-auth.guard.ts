@@ -23,7 +23,7 @@ export class JwtAuthGuard extends AuthGuard('jwt') {
   }
 }
 
-export const Public = () => (target: any, key?: string, descriptor?: PropertyDescriptor) => {
+export const Public = () => (target: object, key?: string, descriptor?: PropertyDescriptor) => {
   if (descriptor) {
     Reflect.defineMetadata('isPublic', true, descriptor.value);
   } else {
