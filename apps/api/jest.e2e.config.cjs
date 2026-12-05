@@ -8,7 +8,6 @@ module.exports = {
   transform: {
     '^.+\\.ts$': ['ts-jest', { tsconfig: '<rootDir>/tsconfig.json' }],
   },
-  transformIgnorePatterns: [],
   moduleFileExtensions: ['ts', 'js', 'json'],
   clearMocks: true,
 };
