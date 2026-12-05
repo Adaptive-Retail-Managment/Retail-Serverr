@@ -4,6 +4,7 @@ import { validateEnv } from './config/env.validation';
 import { RequestCorrelationMiddleware } from './common/middleware/request-correlation.middleware';
 import { DatabaseModule } from './database/prisma.module';
 import { HealthModule } from './health/health.module';
+import { IdentityModule } from './identity/identity.module';
 
 @Module({
   imports: [
@@ -16,6 +17,7 @@ import { HealthModule } from './health/health.module';
     }),
     DatabaseModule,
     HealthModule,
+    IdentityModule,
   ],
 })
 export class AppModule implements NestModule {
