@@ -2,6 +2,7 @@ import { Controller, Get, Header, ServiceUnavailableException } from '@nestjs/co
 import { ConfigService } from '@nestjs/config';
 import type { LivenessReport, ReadinessReport } from './health.types';
 import { ReadinessService } from './readiness.service';
+import { Public } from '../identity/guards/jwt-auth.guard';
 
 /**
  * Probe endpoints intentionally live outside the /api prefix so that
@@ -16,6 +17,7 @@ export class HealthController {
 
   @Get('health')
   @Header('Cache-Control', 'no-store')
+  @Public()
   liveness(): LivenessReport {
     return {
       status: 'ok',
@@ -28,6 +30,7 @@ export class HealthController {
 
   @Get('ready')
   @Header('Cache-Control', 'no-store')
+  @Public()
   async readiness(): Promise<ReadinessReport> {
     const report = await this.readinessService.check();
 

@@ -105,16 +105,35 @@ export class AuthService {
   }
 
   /**
-   * Logout a user (revoke specific session)
+   * Logout a user by revoking the specific session identified by the refresh
+   * token. The userId from the JWT is cross-checked against the session so a
+   * user cannot revoke another user's session by presenting an arbitrary token.
    */
-  async logout(sessionId: string): Promise<void> {
-    await this.session.revokeSession(sessionId);
+  async logoutSession(userId: string, refreshToken: string): Promise<void> {
+    const result = await this.session.validateSession(refreshToken);
+
+    if (!result) {
+      // Token invalid, expired, or already revoked — treat as a no-op.
+      // We deliberately do not throw here: a client that presents a stale
+      // token on logout is effectively already logged out.
+      return;
+    }
+
+    if (result.session.userId !== userId) {
+      // The token belongs to a different user. Silently ignore — do not
+      // confirm the token's validity to the caller.
+      return;
+    }
+
+    await this.session.revokeSession(result.session.id);
+    this.logger.log(`Session revoked for user ${userId}`);
   }
 
   /**
-   * Logout from all devices (revoke session family)
+   * Logout from all devices — revoke every active session for this user.
    */
-  async logoutAll(familyId: string): Promise<void> {
-    await this.session.revokeFamily(familyId);
+  async logoutAll(userId: string): Promise<void> {
+    await this.session.revokeAllUserSessions(userId);
+    this.logger.log(`All sessions revoked for user ${userId}`);
   }
 }

@@ -7,6 +7,8 @@ import { PasswordService } from './services/password.service';
 import { JwtService } from './services/jwt.service';
 import { SessionService } from './services/session.service';
 import { AuthService } from './services/auth.service';
+import { JwtStrategy } from './strategies/jwt.strategy';
+import { JwtAuthGuard } from './guards/jwt-auth.guard';
 import { AuthController } from './auth.controller';
 
 @Module({
@@ -23,7 +25,15 @@ import { AuthController } from './auth.controller';
     }),
   ],
   controllers: [AuthController],
-  providers: [PrismaService, PasswordService, JwtService, SessionService, AuthService],
-  exports: [PasswordService, JwtService, SessionService, AuthService],
+  providers: [
+    PrismaService,
+    PasswordService,
+    JwtService,
+    SessionService,
+    AuthService,
+    JwtStrategy,
+    JwtAuthGuard,
+  ],
+  exports: [PasswordService, JwtService, SessionService, AuthService, JwtAuthGuard],
 })
 export class IdentityModule {}

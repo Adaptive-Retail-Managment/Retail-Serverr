@@ -1,7 +1,29 @@
-import { Injectable, ExecutionContext } from '@nestjs/common';
+import { Injectable, ExecutionContext, SetMetadata } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
 import { Reflector } from '@nestjs/core';
 
+/** Metadata key used by @Public() and read by JwtAuthGuard. */
+export const IS_PUBLIC_KEY = 'isPublic';
+
+/**
+ * Marks a route handler or controller as publicly accessible.
+ * When applied, JwtAuthGuard skips token validation for that route.
+ *
+ * Usage:
+ *   @Public()
+ *   @Get('health')
+ *   liveness() { ... }
+ */
+export const Public = () => SetMetadata(IS_PUBLIC_KEY, true);
+
+/**
+ * Global JWT authentication guard.
+ *
+ * - Applied globally via APP_GUARD in AppModule.
+ * - Skips validation for any route decorated with @Public().
+ * - Rejects requests with missing, invalid, expired, or revoked tokens.
+ * - Injects { userId } into request.user on success.
+ */
 @Injectable()
 export class JwtAuthGuard extends AuthGuard('jwt') {
   constructor(private readonly reflector: Reflector) {
@@ -9,8 +31,7 @@ export class JwtAuthGuard extends AuthGuard('jwt') {
   }
 
   override canActivate(context: ExecutionContext) {
-    // Check if the route is marked as public
-    const isPublic = this.reflector.getAllAndOverride<boolean>('isPublic', [
+    const isPublic = this.reflector.getAllAndOverride<boolean>(IS_PUBLIC_KEY, [
       context.getHandler(),
       context.getClass(),
     ]);
@@ -22,11 +43,3 @@ export class JwtAuthGuard extends AuthGuard('jwt') {
     return super.canActivate(context);
   }
 }
-
-export const Public = () => (target: object, key?: string, descriptor?: PropertyDescriptor) => {
-  if (descriptor) {
-    Reflect.defineMetadata('isPublic', true, descriptor.value);
-  } else {
-    Reflect.defineMetadata('isPublic', true, target);
-  }
-};
