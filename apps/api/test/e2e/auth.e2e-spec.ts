@@ -68,7 +68,10 @@ describe('POST /api/v1/auth/login', () => {
       .overrideProvider(DatabaseHealthService)
       .useValue({ check: jest.fn() })
       .overrideProvider(PrismaService)
-      .useValue({ user: { findUnique: jest.fn(), update: jest.fn() }, userSession: { create: jest.fn() } })
+      .useValue({
+        user: { findUnique: jest.fn(), update: jest.fn() },
+        userSession: { create: jest.fn() },
+      })
       .compile();
 
     const { PasswordService } = await import('../../src/identity/services/password.service');
@@ -82,13 +85,18 @@ describe('POST /api/v1/auth/login', () => {
   });
 
   it('returns 200 with accessToken, refreshToken and user on valid credentials', async () => {
-    const user = { ...ACTIVE_USER, credential: { ...ACTIVE_USER.credential, passwordHash: realPasswordHash } };
+    const user = {
+      ...ACTIVE_USER,
+      credential: { ...ACTIVE_USER.credential, passwordHash: realPasswordHash },
+    };
     const prisma = {
       user: {
         findUnique: jest.fn().mockResolvedValue(user),
         update: jest.fn().mockResolvedValue(user),
       },
-      userSession: { create: jest.fn().mockResolvedValue({ id: 'sess-1', userId: user.id, familyId: 'fam-1' }) },
+      userSession: {
+        create: jest.fn().mockResolvedValue({ id: 'sess-1', userId: user.id, familyId: 'fam-1' }),
+      },
     };
 
     app = await buildApp(prisma);
@@ -106,13 +114,18 @@ describe('POST /api/v1/auth/login', () => {
   });
 
   it('login is accessible without an Authorization header (@Public)', async () => {
-    const user = { ...ACTIVE_USER, credential: { ...ACTIVE_USER.credential, passwordHash: realPasswordHash } };
+    const user = {
+      ...ACTIVE_USER,
+      credential: { ...ACTIVE_USER.credential, passwordHash: realPasswordHash },
+    };
     const prisma = {
       user: {
         findUnique: jest.fn().mockResolvedValue(user),
         update: jest.fn().mockResolvedValue(user),
       },
-      userSession: { create: jest.fn().mockResolvedValue({ id: 'sess-1', userId: user.id, familyId: 'fam-1' }) },
+      userSession: {
+        create: jest.fn().mockResolvedValue({ id: 'sess-1', userId: user.id, familyId: 'fam-1' }),
+      },
     };
 
     app = await buildApp(prisma);
@@ -125,7 +138,10 @@ describe('POST /api/v1/auth/login', () => {
   });
 
   it('returns Problem Details 401 for wrong password', async () => {
-    const user = { ...ACTIVE_USER, credential: { ...ACTIVE_USER.credential, passwordHash: realPasswordHash } };
+    const user = {
+      ...ACTIVE_USER,
+      credential: { ...ACTIVE_USER.credential, passwordHash: realPasswordHash },
+    };
     const prisma = {
       user: { findUnique: jest.fn().mockResolvedValue(user) },
       userSession: { create: jest.fn() },
@@ -180,13 +196,18 @@ describe('POST /api/v1/auth/login', () => {
   });
 
   it('echoes X-Request-Id on a successful login', async () => {
-    const user = { ...ACTIVE_USER, credential: { ...ACTIVE_USER.credential, passwordHash: realPasswordHash } };
+    const user = {
+      ...ACTIVE_USER,
+      credential: { ...ACTIVE_USER.credential, passwordHash: realPasswordHash },
+    };
     const prisma = {
       user: {
         findUnique: jest.fn().mockResolvedValue(user),
         update: jest.fn().mockResolvedValue(user),
       },
-      userSession: { create: jest.fn().mockResolvedValue({ id: 's1', userId: user.id, familyId: 'f1' }) },
+      userSession: {
+        create: jest.fn().mockResolvedValue({ id: 's1', userId: user.id, familyId: 'f1' }),
+      },
     };
 
     app = await buildApp(prisma);
@@ -308,9 +329,7 @@ describe('Global JWT guard', () => {
   });
 
   it('returns 401 for logout-all without a token', async () => {
-    const res = await request(app.getHttpServer())
-      .post('/api/v1/auth/logout-all')
-      .expect(401);
+    const res = await request(app.getHttpServer()).post('/api/v1/auth/logout-all').expect(401);
 
     expect(res.body.status).toBe(401);
   });
@@ -347,7 +366,10 @@ describe('POST /api/v1/auth/logout', () => {
       .overrideProvider(DatabaseHealthService)
       .useValue({ check: jest.fn() })
       .overrideProvider(PrismaService)
-      .useValue({ user: { findUnique: jest.fn(), update: jest.fn() }, userSession: { create: jest.fn() } })
+      .useValue({
+        user: { findUnique: jest.fn(), update: jest.fn() },
+        userSession: { create: jest.fn() },
+      })
       .compile();
 
     const { JwtService } = await import('../../src/identity/services/jwt.service');
@@ -421,7 +443,10 @@ describe('POST /api/v1/auth/logout-all', () => {
       .overrideProvider(DatabaseHealthService)
       .useValue({ check: jest.fn() })
       .overrideProvider(PrismaService)
-      .useValue({ user: { findUnique: jest.fn(), update: jest.fn() }, userSession: { create: jest.fn() } })
+      .useValue({
+        user: { findUnique: jest.fn(), update: jest.fn() },
+        userSession: { create: jest.fn() },
+      })
       .compile();
 
     const { JwtService } = await import('../../src/identity/services/jwt.service');

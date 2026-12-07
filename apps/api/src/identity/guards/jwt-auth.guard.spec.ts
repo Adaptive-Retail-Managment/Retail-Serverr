@@ -93,7 +93,7 @@ describe('JwtAuthGuard.canActivate', () => {
 
     guard.canActivate(ctx);
 
-    expect((reflector.getAllAndOverride as jest.Mock)).toHaveBeenCalledWith(
+    expect(reflector.getAllAndOverride as jest.Mock).toHaveBeenCalledWith(
       IS_PUBLIC_KEY,
       expect.any(Array),
     );
