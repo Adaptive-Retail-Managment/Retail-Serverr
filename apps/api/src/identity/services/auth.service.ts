@@ -1,0 +1,139 @@
+import { Injectable, Logger, UnauthorizedException } from '@nestjs/common';
+import { PrismaService } from '../../database/prisma.service';
+import { PasswordService } from './password.service';
+import { JwtService } from './jwt.service';
+import { SessionService } from './session.service';
+import { LoginDto } from '../dto/login.dto';
+
+@Injectable()
+export class AuthService {
+  private readonly logger = new Logger(AuthService.name);
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly password: PasswordService,
+    private readonly jwt: JwtService,
+    private readonly session: SessionService,
+  ) {}
+
+  /**
+   * Login a user with email and password
+   * Returns access token and refresh token
+   */
+  async login(dto: LoginDto): Promise<{
+    accessToken: string;
+    refreshToken: string;
+    user: { id: string; email: string; fullName: string };
+  }> {
+    // Find user by email
+    const user = await this.prisma.user.findUnique({
+      where: { email: dto.email },
+      include: { credential: true },
+    });
+
+    if (!user) {
+      // Generic error to prevent email enumeration
+      throw new UnauthorizedException('Invalid credentials');
+    }
+
+    // Check user status
+    if (user.status !== 'ACTIVE') {
+      throw new UnauthorizedException('Account is not active');
+    }
+
+    // Verify password
+    if (!user.credential) {
+      throw new UnauthorizedException('Invalid credentials');
+    }
+
+    const isValid = await this.password.verify(user.credential.passwordHash, dto.password);
+    if (!isValid) {
+      throw new UnauthorizedException('Invalid credentials');
+    }
+
+    // Generate access token
+    const accessToken = await this.jwt.generateAccessToken(user.id);
+
+    // Create session and generate refresh token
+    const { refreshToken } = await this.session.createSession(user.id);
+
+    // Update last login
+    await this.prisma.user.update({
+      where: { id: user.id },
+      data: { lastLoginAt: new Date() },
+    });
+
+    this.logger.log(`User logged in: ${user.email}`);
+
+    // Return refresh token (hash is stored in DB, we return the raw token)
+    // Note: In production, the refresh token should be set as an httpOnly cookie
+    // For now, we return the raw token in the response body
+
+    return {
+      accessToken,
+      refreshToken,
+      user: {
+        id: user.id,
+        email: user.email,
+        fullName: user.fullName,
+      },
+    };
+  }
+
+  /**
+   * Refresh access token using refresh token
+   */
+  async refresh(refreshToken: string): Promise<{ accessToken: string; refreshToken: string }> {
+    const result = await this.session.validateSession(refreshToken);
+    if (!result) {
+      throw new UnauthorizedException('Invalid refresh token');
+    }
+
+    // Rotate refresh token
+    const rotation = await this.session.rotateRefreshToken(refreshToken);
+    if (!rotation) {
+      throw new UnauthorizedException('Token reuse detected - please login again');
+    }
+
+    // Generate new access token
+    const accessToken = await this.jwt.generateAccessToken(rotation.session.userId);
+
+    return {
+      accessToken,
+      refreshToken: rotation.newRefreshToken,
+    };
+  }
+
+  /**
+   * Logout a user by revoking the specific session identified by the refresh
+   * token. The userId from the JWT is cross-checked against the session so a
+   * user cannot revoke another user's session by presenting an arbitrary token.
+   */
+  async logoutSession(userId: string, refreshToken: string): Promise<void> {
+    const result = await this.session.validateSession(refreshToken);
+
+    if (!result) {
+      // Token invalid, expired, or already revoked — treat as a no-op.
+      // We deliberately do not throw here: a client that presents a stale
+      // token on logout is effectively already logged out.
+      return;
+    }
+
+    if (result.session.userId !== userId) {
+      // The token belongs to a different user. Silently ignore — do not
+      // confirm the token's validity to the caller.
+      return;
+    }
+
+    await this.session.revokeSession(result.session.id);
+    this.logger.log(`Session revoked for user ${userId}`);
+  }
+
+  /**
+   * Logout from all devices — revoke every active session for this user.
+   */
+  async logoutAll(userId: string): Promise<void> {
+    await this.session.revokeAllUserSessions(userId);
+    this.logger.log(`All sessions revoked for user ${userId}`);
+  }
+}

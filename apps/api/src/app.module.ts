@@ -1,9 +1,12 @@
 import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
+import { APP_GUARD } from '@nestjs/core';
 import { ConfigModule } from '@nestjs/config';
 import { validateEnv } from './config/env.validation';
 import { RequestCorrelationMiddleware } from './common/middleware/request-correlation.middleware';
 import { DatabaseModule } from './database/prisma.module';
 import { HealthModule } from './health/health.module';
+import { IdentityModule } from './identity/identity.module';
+import { JwtAuthGuard } from './identity/guards/jwt-auth.guard';
 
 @Module({
   imports: [
@@ -16,6 +19,16 @@ import { HealthModule } from './health/health.module';
     }),
     DatabaseModule,
     HealthModule,
+    IdentityModule,
+  ],
+  providers: [
+    // Global JWT guard — protects every route unless decorated with @Public().
+    // Using APP_GUARD ensures NestJS DI wires the guard with the Reflector and
+    // the Passport strategy registered by IdentityModule.
+    {
+      provide: APP_GUARD,
+      useClass: JwtAuthGuard,
+    },
   ],
 })
 export class AppModule implements NestModule {
