@@ -6,6 +6,7 @@ import { RequestCorrelationMiddleware } from './common/middleware/request-correl
 import { DatabaseModule } from './database/prisma.module';
 import { HealthModule } from './health/health.module';
 import { IdentityModule } from './identity/identity.module';
+import { BusinessModule } from './business/business.module';
 import { JwtAuthGuard } from './identity/guards/jwt-auth.guard';
 
 @Module({
@@ -20,6 +21,7 @@ import { JwtAuthGuard } from './identity/guards/jwt-auth.guard';
     DatabaseModule,
     HealthModule,
     IdentityModule,
+    BusinessModule,
   ],
   providers: [
     // Global JWT guard — protects every route unless decorated with @Public().

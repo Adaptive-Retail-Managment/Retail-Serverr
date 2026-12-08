@@ -51,7 +51,241 @@ const ACTIVE_USER = {
 };
 
 // ---------------------------------------------------------------------------
-// Suite 1: POST /api/v1/auth/login — public endpoint
+// Suite 0: POST /api/v1/auth/register — public endpoint
+// ---------------------------------------------------------------------------
+
+describe('POST /api/v1/auth/register', () => {
+  let app: INestApplication;
+
+  beforeAll(async () => {
+    const tmpModule = await Test.createTestingModule({ imports: [AppModule] })
+      .overrideProvider(DatabaseHealthService)
+      .useValue({ check: jest.fn() })
+      .overrideProvider(PrismaService)
+      .useValue({
+        user: { findUnique: jest.fn(), create: jest.fn() },
+      })
+      .compile();
+
+    await tmpModule.close();
+  });
+
+  afterAll(async () => {
+    if (app) await app.close();
+  });
+
+  it('returns 201 with user data on successful registration', async () => {
+    const prisma = {
+      user: {
+        findUnique: jest.fn().mockResolvedValue(null),
+        create: jest.fn().mockResolvedValue({
+          id: 'new-user-id',
+          email: 'new@example.com',
+          fullName: 'New User',
+          status: 'ACTIVE',
+        }),
+      },
+      $transaction: jest.fn((callback) =>
+        callback({
+          user: {
+            create: jest.fn().mockResolvedValue({
+              id: 'new-user-id',
+              email: 'new@example.com',
+              fullName: 'New User',
+              status: 'ACTIVE',
+            }),
+          },
+        }),
+      ),
+    };
+
+    app = await buildApp(prisma);
+
+    const res = await request(app.getHttpServer())
+      .post('/api/v1/auth/register')
+      .send({
+        email: 'new@example.com',
+        fullName: 'New User',
+        password: 'SecurePass123!',
+      })
+      .expect(201);
+
+    expect(res.body.user).toMatchObject({
+      id: 'new-user-id',
+      email: 'new@example.com',
+      fullName: 'New User',
+      status: 'ACTIVE',
+    });
+    expect(res.body.user).not.toHaveProperty('password');
+  });
+
+  it('is accessible without an Authorization header (@Public)', async () => {
+    const prisma = {
+      user: {
+        findUnique: jest.fn().mockResolvedValue(null),
+        create: jest.fn().mockResolvedValue({
+          id: 'new-user-id',
+          email: 'new@example.com',
+          fullName: 'New User',
+          status: 'ACTIVE',
+        }),
+      },
+      $transaction: jest.fn((callback) =>
+        callback({
+          user: {
+            create: jest.fn().mockResolvedValue({
+              id: 'new-user-id',
+              email: 'new@example.com',
+              fullName: 'New User',
+              status: 'ACTIVE',
+            }),
+          },
+        }),
+      ),
+    };
+
+    app = await buildApp(prisma);
+
+    await request(app.getHttpServer())
+      .post('/api/v1/auth/register')
+      .send({
+        email: 'new@example.com',
+        fullName: 'New User',
+        password: 'SecurePass123!',
+      })
+      .expect(201);
+  });
+
+  it('returns 409 when email already exists', async () => {
+    const prisma = {
+      user: {
+        findUnique: jest.fn().mockResolvedValue(ACTIVE_USER),
+      },
+    };
+
+    app = await buildApp(prisma);
+
+    const res = await request(app.getHttpServer())
+      .post('/api/v1/auth/register')
+      .send({
+        email: 'alice@example.com',
+        fullName: 'New User',
+        password: 'SecurePass123!',
+      })
+      .expect(409);
+
+    expect(res.body.code).toBe('CONFLICT');
+  });
+
+  it('returns 400 when email field is missing', async () => {
+    app = await buildApp({ user: { findUnique: jest.fn() } });
+
+    const res = await request(app.getHttpServer())
+      .post('/api/v1/auth/register')
+      .send({
+        fullName: 'New User',
+        password: 'SecurePass123!',
+      })
+      .expect(400);
+
+    expect(res.body.code).toBe('BAD_REQUEST');
+  });
+
+  it('returns 400 when password is shorter than 8 characters', async () => {
+    app = await buildApp({ user: { findUnique: jest.fn() } });
+
+    const res = await request(app.getHttpServer())
+      .post('/api/v1/auth/register')
+      .send({
+        email: 'new@example.com',
+        fullName: 'New User',
+        password: 'short',
+      })
+      .expect(400);
+
+    expect(res.body.code).toBe('BAD_REQUEST');
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Suite 1: GET /api/v1/auth/me — authenticated endpoint
+// ---------------------------------------------------------------------------
+
+describe('GET /api/v1/auth/me', () => {
+  let app: INestApplication;
+  let accessToken: string;
+
+  beforeAll(async () => {
+    const tmpModule = await Test.createTestingModule({ imports: [AppModule] })
+      .overrideProvider(DatabaseHealthService)
+      .useValue({ check: jest.fn() })
+      .overrideProvider(PrismaService)
+      .useValue({
+        user: { findUnique: jest.fn(), update: jest.fn() },
+        userSession: { create: jest.fn() },
+      })
+      .compile();
+
+    const { JwtService } = await import('../../src/identity/services/jwt.service');
+    const jwtSvc = tmpModule.get(JwtService);
+    accessToken = await jwtSvc.generateAccessToken('user-uuid-1');
+    await tmpModule.close();
+  });
+
+  afterEach(async () => {
+    if (app) await app.close();
+  });
+
+  it('returns 200 with user profile when valid token is provided', async () => {
+    const prisma = {
+      user: {
+        findUnique: jest.fn().mockResolvedValue({
+          id: 'user-uuid-1',
+          email: 'alice@example.com',
+          phone: '+251911234567',
+          fullName: 'Alice',
+          status: 'ACTIVE',
+          emailVerifiedAt: null,
+          lastLoginAt: new Date(),
+          createdAt: new Date(),
+        }),
+      },
+    };
+
+    app = await buildApp(prisma);
+
+    const res = await request(app.getHttpServer())
+      .get('/api/v1/auth/me')
+      .set('Authorization', `Bearer ${accessToken}`)
+      .expect(200);
+
+    expect(res.body).toMatchObject({
+      id: 'user-uuid-1',
+      email: 'alice@example.com',
+      fullName: 'Alice',
+      status: 'ACTIVE',
+    });
+    expect(res.body).not.toHaveProperty('password');
+  });
+
+  it('returns 401 when no Authorization header is provided', async () => {
+    app = await buildApp({ user: { findUnique: jest.fn() } });
+
+    await request(app.getHttpServer()).get('/api/v1/auth/me').expect(401);
+  });
+
+  it('returns 401 when Authorization header contains a malformed token', async () => {
+    app = await buildApp({ user: { findUnique: jest.fn() } });
+
+    await request(app.getHttpServer())
+      .get('/api/v1/auth/me')
+      .set('Authorization', 'Bearer not.a.valid.jwt')
+      .expect(401);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Suite 3: POST /api/v1/auth/login — public endpoint
 // ---------------------------------------------------------------------------
 
 describe('POST /api/v1/auth/login', () => {
@@ -223,7 +457,7 @@ describe('POST /api/v1/auth/login', () => {
 });
 
 // ---------------------------------------------------------------------------
-// Suite 2: POST /api/v1/auth/refresh — public endpoint
+// Suite 4: POST /api/v1/auth/refresh — public endpoint
 // ---------------------------------------------------------------------------
 
 describe('POST /api/v1/auth/refresh', () => {
@@ -266,7 +500,7 @@ describe('POST /api/v1/auth/refresh', () => {
 });
 
 // ---------------------------------------------------------------------------
-// Suite 3: Global guard — protected routes require a valid token
+// Suite 5: Global guard — protected routes require a valid token
 // ---------------------------------------------------------------------------
 
 describe('Global JWT guard', () => {
@@ -353,7 +587,7 @@ describe('Global JWT guard', () => {
 });
 
 // ---------------------------------------------------------------------------
-// Suite 4: POST /api/v1/auth/logout — authenticated endpoint
+// Suite 6: POST /api/v1/auth/logout — authenticated endpoint
 // ---------------------------------------------------------------------------
 
 describe('POST /api/v1/auth/logout', () => {
@@ -431,7 +665,7 @@ describe('POST /api/v1/auth/logout', () => {
 });
 
 // ---------------------------------------------------------------------------
-// Suite 5: POST /api/v1/auth/logout-all — authenticated endpoint
+// Suite 7: POST /api/v1/auth/logout-all — authenticated endpoint
 // ---------------------------------------------------------------------------
 
 describe('POST /api/v1/auth/logout-all', () => {
