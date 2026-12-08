@@ -7,7 +7,7 @@ services:
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-arp}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-arp_dev_password}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       POSTGRES_DB: ${POSTGRES_DB:-adaptive_retail}
     ports:
       - '127.0.0.1:${POSTGRES_PORT:-5433}:5432'

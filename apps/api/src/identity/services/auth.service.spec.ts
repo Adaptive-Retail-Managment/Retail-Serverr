@@ -1,4 +1,4 @@
-import { UnauthorizedException } from '@nestjs/common';
+import { UnauthorizedException, ConflictException } from '@nestjs/common';
 import { AuthService } from './auth.service';
 import type { PasswordService } from './password.service';
 import type { JwtService } from './jwt.service';
@@ -14,7 +14,9 @@ function mockPrisma(overrides: Partial<PrismaService> = {}): jest.Mocked<PrismaS
     user: {
       findUnique: jest.fn(),
       update: jest.fn(),
+      create: jest.fn(),
     },
+    $transaction: jest.fn((callback) => callback({ user: { create: jest.fn() } })),
     ...overrides,
   } as unknown as jest.Mocked<PrismaService>;
 }
@@ -58,6 +60,160 @@ const ACTIVE_USER = {
   credential: { passwordHash: 'hashed' },
   lastLoginAt: null,
 };
+
+// ---------------------------------------------------------------------------
+// AuthService.register
+// ---------------------------------------------------------------------------
+
+describe('AuthService.register', () => {
+  it('creates a new user with hashed password', async () => {
+    const prisma = mockPrisma();
+    const password = mockPassword();
+
+    (prisma.user.findUnique as jest.Mock).mockResolvedValue(null);
+    (password.hash as jest.Mock).mockResolvedValue('hashed-password');
+    (prisma.$transaction as jest.Mock).mockImplementation(async (callback) => {
+      const mockTx = {
+        user: {
+          create: jest.fn().mockResolvedValue({
+            id: 'new-user-id',
+            email: 'new@example.com',
+            phone: null,
+            fullName: 'New User',
+            status: 'ACTIVE',
+          }),
+        },
+      };
+      return callback(mockTx);
+    });
+
+    const service = new AuthService(prisma, password, mockJwtSvc(), mockSession());
+    const result = await service.register({
+      email: 'new@example.com',
+      fullName: 'New User',
+      password: 'SecurePass123!',
+    });
+
+    expect(result.user).toMatchObject({
+      id: 'new-user-id',
+      email: 'new@example.com',
+      phone: null,
+      fullName: 'New User',
+      status: 'ACTIVE',
+    });
+    expect(password.hash).toHaveBeenCalledWith('SecurePass123!');
+  });
+
+  it('throws ConflictException when email already exists', async () => {
+    const prisma = mockPrisma();
+    (prisma.user.findUnique as jest.Mock).mockResolvedValue(ACTIVE_USER);
+
+    const service = new AuthService(prisma, mockPassword(), mockJwtSvc(), mockSession());
+
+    await expect(
+      service.register({
+        email: 'test@example.com',
+        fullName: 'Test User',
+        password: 'SecurePass123!',
+      }),
+    ).rejects.toThrow(ConflictException);
+  });
+
+  it('throws ConflictException when phone already exists', async () => {
+    const prisma = mockPrisma();
+    (prisma.user.findUnique as jest.Mock)
+      .mockResolvedValueOnce(null) // email check
+      .mockResolvedValueOnce(ACTIVE_USER); // phone check
+
+    const service = new AuthService(prisma, mockPassword(), mockJwtSvc(), mockSession());
+
+    await expect(
+      service.register({
+        email: 'new@example.com',
+        phone: '+251911234567',
+        fullName: 'Test User',
+        password: 'SecurePass123!',
+      }),
+    ).rejects.toThrow(ConflictException);
+  });
+
+  it('creates user with phone when provided', async () => {
+    const prisma = mockPrisma();
+    const password = mockPassword();
+
+    (prisma.user.findUnique as jest.Mock).mockResolvedValue(null);
+    (password.hash as jest.Mock).mockResolvedValue('hashed-password');
+    (prisma.$transaction as jest.Mock).mockImplementation(async (callback) => {
+      const mockTx = {
+        user: {
+          create: jest.fn().mockResolvedValue({
+            id: 'new-user-id',
+            email: 'new@example.com',
+            phone: '+251911234567',
+            fullName: 'New User',
+            status: 'ACTIVE',
+          }),
+        },
+      };
+      return callback(mockTx);
+    });
+
+    const service = new AuthService(prisma, password, mockJwtSvc(), mockSession());
+    const result = await service.register({
+      email: 'new@example.com',
+      phone: '+251911234567',
+      fullName: 'New User',
+      password: 'SecurePass123!',
+    });
+
+    expect(result.user).toMatchObject({
+      id: 'new-user-id',
+      email: 'new@example.com',
+      phone: '+251911234567',
+      fullName: 'New User',
+      status: 'ACTIVE',
+    });
+  });
+});
+
+// ---------------------------------------------------------------------------
+// AuthService.getCurrentUser
+// ---------------------------------------------------------------------------
+
+describe('AuthService.getCurrentUser', () => {
+  it('returns user profile when user exists', async () => {
+    const prisma = mockPrisma();
+    (prisma.user.findUnique as jest.Mock).mockResolvedValue({
+      id: 'user-1',
+      email: 'test@example.com',
+      phone: '+251911234567',
+      fullName: 'Test User',
+      status: 'ACTIVE',
+      emailVerifiedAt: null,
+      lastLoginAt: new Date(),
+      createdAt: new Date(),
+    });
+
+    const service = new AuthService(prisma, mockPassword(), mockJwtSvc(), mockSession());
+    const result = await service.getCurrentUser('user-1');
+
+    expect(result).toMatchObject({
+      id: 'user-1',
+      email: 'test@example.com',
+      fullName: 'Test User',
+      status: 'ACTIVE',
+    });
+  });
+
+  it('throws UnauthorizedException when user not found', async () => {
+    const prisma = mockPrisma();
+    (prisma.user.findUnique as jest.Mock).mockResolvedValue(null);
+
+    const service = new AuthService(prisma, mockPassword(), mockJwtSvc(), mockSession());
+
+    await expect(service.getCurrentUser('nonexistent')).rejects.toThrow(UnauthorizedException);
+  });
+});
 
 // ---------------------------------------------------------------------------
 // AuthService.login

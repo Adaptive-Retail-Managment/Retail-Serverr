@@ -1,9 +1,10 @@
-import { Injectable, Logger, UnauthorizedException } from '@nestjs/common';
+import { Injectable, Logger, UnauthorizedException, ConflictException } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service';
 import { PasswordService } from './password.service';
 import { JwtService } from './jwt.service';
 import { SessionService } from './session.service';
 import { LoginDto } from '../dto/login.dto';
+import { RegisterDto } from '../dto/register.dto';
 
 @Injectable()
 export class AuthService {
@@ -15,6 +16,105 @@ export class AuthService {
     private readonly jwt: JwtService,
     private readonly session: SessionService,
   ) {}
+
+  /**
+   * Register a new user
+   * Returns user data without sensitive information
+   */
+  async register(dto: RegisterDto): Promise<{
+    user: { id: string; email: string; phone: string | null; fullName: string; status: string };
+  }> {
+    // Check for existing email
+    const existingEmail = await this.prisma.user.findUnique({
+      where: { email: dto.email },
+    });
+
+    if (existingEmail) {
+      throw new ConflictException('Email already registered');
+    }
+
+    // Check for existing phone if provided
+    if (dto.phone) {
+      const existingPhone = await this.prisma.user.findUnique({
+        where: { phone: dto.phone },
+      });
+
+      if (existingPhone) {
+        throw new ConflictException('Phone number already registered');
+      }
+    }
+
+    // Hash password
+    const passwordHash = await this.password.hash(dto.password);
+
+    // Create user and credential in a transaction
+    const user = await this.prisma.$transaction(async (tx) => {
+      const newUser = await tx.user.create({
+        data: {
+          email: dto.email,
+          phone: dto.phone,
+          fullName: dto.fullName,
+          status: 'ACTIVE',
+          credential: {
+            create: {
+              passwordHash,
+              algorithm: 'argon2id',
+              pepperVersion: 1,
+            },
+          },
+        },
+      });
+
+      return newUser;
+    });
+
+    this.logger.log(`User registered: ${user.email}`);
+
+    return {
+      user: {
+        id: user.id,
+        email: user.email,
+        phone: user.phone,
+        fullName: user.fullName,
+        status: user.status,
+      },
+    };
+  }
+
+  /**
+   * Get current user profile
+   * userId is extracted from JWT, not from client input
+   */
+  async getCurrentUser(userId: string): Promise<{
+    id: string;
+    email: string;
+    phone: string | null;
+    fullName: string;
+    status: string;
+    emailVerifiedAt: Date | null;
+    lastLoginAt: Date | null;
+    createdAt: Date;
+  }> {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: {
+        id: true,
+        email: true,
+        phone: true,
+        fullName: true,
+        status: true,
+        emailVerifiedAt: true,
+        lastLoginAt: true,
+        createdAt: true,
+      },
+    });
+
+    if (!user) {
+      throw new UnauthorizedException('User not found');
+    }
+
+    return user;
+  }
 
   /**
    * Login a user with email and password
