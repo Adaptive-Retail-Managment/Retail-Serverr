@@ -310,9 +310,9 @@ describe('MembershipService.validateBranchAccess', () => {
 
     const service = new MembershipService(prisma);
 
-    await expect(
-      service.validateBranchAccess('user-1', 'business-1', 'branch-1'),
-    ).rejects.toThrow(ForbiddenException);
+    await expect(service.validateBranchAccess('user-1', 'business-1', 'branch-1')).rejects.toThrow(
+      ForbiddenException,
+    );
   });
 
   it('throws NotFoundException when branch does not exist', async () => {
@@ -328,9 +328,9 @@ describe('MembershipService.validateBranchAccess', () => {
 
     const service = new MembershipService(prisma);
 
-    await expect(
-      service.validateBranchAccess('user-1', 'business-1', 'branch-1'),
-    ).rejects.toThrow(NotFoundException);
+    await expect(service.validateBranchAccess('user-1', 'business-1', 'branch-1')).rejects.toThrow(
+      NotFoundException,
+    );
   });
 
   it('throws ForbiddenException when branch is not active', async () => {
@@ -349,9 +349,9 @@ describe('MembershipService.validateBranchAccess', () => {
 
     const service = new MembershipService(prisma);
 
-    await expect(
-      service.validateBranchAccess('user-1', 'business-1', 'branch-1'),
-    ).rejects.toThrow(ForbiddenException);
+    await expect(service.validateBranchAccess('user-1', 'business-1', 'branch-1')).rejects.toThrow(
+      ForbiddenException,
+    );
   });
 });
 

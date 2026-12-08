@@ -237,9 +237,7 @@ describe('GET /api/v1/businesses/:businessId/branches', () => {
   it('returns 401 when no Authorization header is provided', async () => {
     app = await buildApp({ membership: { findUnique: jest.fn() } });
 
-    await request(app.getHttpServer())
-      .get('/api/v1/businesses/business-1/branches')
-      .expect(401);
+    await request(app.getHttpServer()).get('/api/v1/businesses/business-1/branches').expect(401);
   });
 });
 
@@ -276,11 +274,9 @@ describe('GET /api/v1/businesses/:businessId/context', () => {
     const prisma = mockPrisma();
     (prisma.membership.findUnique as jest.Mock).mockResolvedValue({
       id: 'membership-1',
-      role: { 
+      role: {
         code: 'OWNER',
-        rolePermissions: [
-          { permission: { code: 'inventory.view' } },
-        ],
+        rolePermissions: [{ permission: { code: 'inventory.view' } }],
       },
       isOwner: true,
       status: 'ACTIVE',
@@ -357,8 +353,6 @@ describe('GET /api/v1/businesses/:businessId/context', () => {
   it('returns 401 when no Authorization header is provided', async () => {
     app = await buildApp({ membership: { findUnique: jest.fn() } });
 
-    await request(app.getHttpServer())
-      .get('/api/v1/businesses/business-1/context')
-      .expect(401);
+    await request(app.getHttpServer()).get('/api/v1/businesses/business-1/context').expect(401);
   });
 });

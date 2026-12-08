@@ -128,9 +128,7 @@ describe('PermissionGuard', () => {
     } as unknown as ExecutionContext;
 
     reflector.getAllAndOverride.mockReturnValue(['inventory.view']);
-    membershipService.getUserPermissions.mockRejectedValue(
-      new ForbiddenException('No access'),
-    );
+    membershipService.getUserPermissions.mockRejectedValue(new ForbiddenException('No access'));
 
     await expect(guard.canActivate(context)).rejects.toThrow(ForbiddenException);
   });

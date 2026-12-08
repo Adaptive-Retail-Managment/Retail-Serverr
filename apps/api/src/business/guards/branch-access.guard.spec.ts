@@ -85,9 +85,7 @@ describe('BranchAccessGuard', () => {
       }),
     } as unknown as ExecutionContext;
 
-    membershipService.validateBranchAccess.mockRejectedValue(
-      new ForbiddenException('No access'),
-    );
+    membershipService.validateBranchAccess.mockRejectedValue(new ForbiddenException('No access'));
 
     await expect(guard.canActivate(context)).rejects.toThrow(ForbiddenException);
   });

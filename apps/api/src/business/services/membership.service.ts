@@ -129,12 +129,16 @@ export class MembershipService {
     });
 
     if (!membership) {
-      this.logger.warn(`User ${userId} attempted to access business ${businessId} without membership`);
+      this.logger.warn(
+        `User ${userId} attempted to access business ${businessId} without membership`,
+      );
       throw new ForbiddenException('You do not have access to this business');
     }
 
     if (membership.status !== 'ACTIVE') {
-      this.logger.warn(`User ${userId} has ${membership.status} membership in business ${businessId}`);
+      this.logger.warn(
+        `User ${userId} has ${membership.status} membership in business ${businessId}`,
+      );
       throw new ForbiddenException('Your membership is not active');
     }
 

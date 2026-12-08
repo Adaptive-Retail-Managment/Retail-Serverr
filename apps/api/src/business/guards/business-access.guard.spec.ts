@@ -34,10 +34,7 @@ describe('BusinessAccessGuard', () => {
     const result = await guard.canActivate(context);
 
     expect(result).toBe(true);
-    expect(membershipService.validateBusinessAccess).toHaveBeenCalledWith(
-      'user-1',
-      'business-1',
-    );
+    expect(membershipService.validateBusinessAccess).toHaveBeenCalledWith('user-1', 'business-1');
   });
 
   it('throws ForbiddenException when user is not authenticated', async () => {
@@ -76,9 +73,7 @@ describe('BusinessAccessGuard', () => {
       }),
     } as unknown as ExecutionContext;
 
-    membershipService.validateBusinessAccess.mockRejectedValue(
-      new ForbiddenException('No access'),
-    );
+    membershipService.validateBusinessAccess.mockRejectedValue(new ForbiddenException('No access'));
 
     await expect(guard.canActivate(context)).rejects.toThrow(ForbiddenException);
   });

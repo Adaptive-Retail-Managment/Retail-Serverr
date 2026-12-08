@@ -7,17 +7,7 @@ import { PermissionGuard } from './guards/permission.guard';
 
 @Module({
   controllers: [BusinessController],
-  providers: [
-    MembershipService,
-    BusinessAccessGuard,
-    BranchAccessGuard,
-    PermissionGuard,
-  ],
-  exports: [
-    MembershipService,
-    BusinessAccessGuard,
-    BranchAccessGuard,
-    PermissionGuard,
-  ],
+  providers: [MembershipService, BusinessAccessGuard, BranchAccessGuard, PermissionGuard],
+  exports: [MembershipService, BusinessAccessGuard, BranchAccessGuard, PermissionGuard],
 })
 export class BusinessModule {}
