@@ -3,7 +3,6 @@ import { PrismaService } from '../../database/prisma.service';
 import { PasswordService } from '../../identity/services/password.service';
 import { SessionService } from '../../identity/services/session.service';
 import { JwtService } from '../../identity/services/jwt.service';
-import { Prisma } from '@prisma/client';
 
 interface CreateBusinessDto {
   name: string;

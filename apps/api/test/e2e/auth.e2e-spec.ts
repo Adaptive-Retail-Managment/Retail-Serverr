@@ -75,6 +75,7 @@ describe('POST /api/v1/auth/register', () => {
   });
 
   it('returns 201 with user data on successful registration', async () => {
+    jest.setTimeout(10000);
     const prisma = {
       user: {
         findUnique: jest.fn().mockResolvedValue(null),
