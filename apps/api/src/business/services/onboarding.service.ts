@@ -199,10 +199,7 @@ export class OnboardingService {
       });
 
       // Create session for the new user
-      const session = await this.sessionService.createSessionInTransaction(
-        tx,
-        user.id,
-      );
+      const session = await this.sessionService.createSessionInTransaction(tx, user.id);
 
       return {
         user,

@@ -1,5 +1,14 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsEmail, IsNotEmpty, IsString, MinLength, IsOptional, MaxLength, IsEnum, Matches } from 'class-validator';
+import {
+  IsEmail,
+  IsNotEmpty,
+  IsString,
+  MinLength,
+  IsOptional,
+  MaxLength,
+  IsEnum,
+  Matches,
+} from 'class-validator';
 
 export class CreateBusinessDto {
   @ApiProperty({

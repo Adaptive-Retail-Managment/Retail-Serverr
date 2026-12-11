@@ -24,14 +24,7 @@ import { AuthController } from './auth.controller';
     }),
   ],
   controllers: [AuthController],
-  providers: [
-    PasswordService,
-    JwtService,
-    SessionService,
-    AuthService,
-    JwtStrategy,
-    JwtAuthGuard,
-  ],
+  providers: [PasswordService, JwtService, SessionService, AuthService, JwtStrategy, JwtAuthGuard],
   exports: [PasswordService, JwtService, SessionService, AuthService, JwtAuthGuard],
 })
 export class IdentityModule {}

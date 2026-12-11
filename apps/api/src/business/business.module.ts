@@ -17,6 +17,12 @@ import { IdentityModule } from '../identity/identity.module';
     BranchAccessGuard,
     PermissionGuard,
   ],
-  exports: [MembershipService, OnboardingService, BusinessAccessGuard, BranchAccessGuard, PermissionGuard],
+  exports: [
+    MembershipService,
+    OnboardingService,
+    BusinessAccessGuard,
+    BranchAccessGuard,
+    PermissionGuard,
+  ],
 })
 export class BusinessModule {}

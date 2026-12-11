@@ -64,54 +64,286 @@ async function main() {
   // Define permissions
   const permissions = [
     // Business-wide permissions
-    { code: 'business.view', resource: 'business', subject: '*', action: 'view', scope: 'BUSINESS', description: 'View business information' },
-    { code: 'business.edit', resource: 'business', subject: '*', action: 'edit', scope: 'BUSINESS', description: 'Edit business settings' },
-    { code: 'business.delete', resource: 'business', subject: '*', action: 'delete', scope: 'BUSINESS', description: 'Delete business' },
-    
+    {
+      code: 'business.view',
+      resource: 'business',
+      subject: '*',
+      action: 'view',
+      scope: 'BUSINESS',
+      description: 'View business information',
+    },
+    {
+      code: 'business.edit',
+      resource: 'business',
+      subject: '*',
+      action: 'edit',
+      scope: 'BUSINESS',
+      description: 'Edit business settings',
+    },
+    {
+      code: 'business.delete',
+      resource: 'business',
+      subject: '*',
+      action: 'delete',
+      scope: 'BUSINESS',
+      description: 'Delete business',
+    },
+
     // Membership management
-    { code: 'membership.view', resource: 'membership', subject: '*', action: 'view', scope: 'BUSINESS', description: 'View memberships' },
-    { code: 'membership.create', resource: 'membership', subject: '*', action: 'create', scope: 'BUSINESS', description: 'Invite members' },
-    { code: 'membership.edit', resource: 'membership', subject: '*', action: 'edit', scope: 'BUSINESS', description: 'Edit member roles' },
-    { code: 'membership.delete', resource: 'membership', subject: '*', action: 'delete', scope: 'BUSINESS', description: 'Remove members' },
-    
+    {
+      code: 'membership.view',
+      resource: 'membership',
+      subject: '*',
+      action: 'view',
+      scope: 'BUSINESS',
+      description: 'View memberships',
+    },
+    {
+      code: 'membership.create',
+      resource: 'membership',
+      subject: '*',
+      action: 'create',
+      scope: 'BUSINESS',
+      description: 'Invite members',
+    },
+    {
+      code: 'membership.edit',
+      resource: 'membership',
+      subject: '*',
+      action: 'edit',
+      scope: 'BUSINESS',
+      description: 'Edit member roles',
+    },
+    {
+      code: 'membership.delete',
+      resource: 'membership',
+      subject: '*',
+      action: 'delete',
+      scope: 'BUSINESS',
+      description: 'Remove members',
+    },
+
     // Branch management
-    { code: 'branch.view', resource: 'branch', subject: '*', action: 'view', scope: 'BUSINESS', description: 'View branches' },
-    { code: 'branch.create', resource: 'branch', subject: '*', action: 'create', scope: 'BUSINESS', description: 'Create branches' },
-    { code: 'branch.edit', resource: 'branch', subject: '*', action: 'edit', scope: 'BUSINESS', description: 'Edit branch settings' },
-    { code: 'branch.delete', resource: 'branch', subject: '*', action: 'delete', scope: 'BUSINESS', description: 'Delete branches' },
-    
+    {
+      code: 'branch.view',
+      resource: 'branch',
+      subject: '*',
+      action: 'view',
+      scope: 'BUSINESS',
+      description: 'View branches',
+    },
+    {
+      code: 'branch.create',
+      resource: 'branch',
+      subject: '*',
+      action: 'create',
+      scope: 'BUSINESS',
+      description: 'Create branches',
+    },
+    {
+      code: 'branch.edit',
+      resource: 'branch',
+      subject: '*',
+      action: 'edit',
+      scope: 'BUSINESS',
+      description: 'Edit branch settings',
+    },
+    {
+      code: 'branch.delete',
+      resource: 'branch',
+      subject: '*',
+      action: 'delete',
+      scope: 'BUSINESS',
+      description: 'Delete branches',
+    },
+
     // Product catalog (business-wide)
-    { code: 'product.view', resource: 'product', subject: '*', action: 'view', scope: 'BUSINESS', description: 'View products' },
-    { code: 'product.create', resource: 'product', subject: '*', action: 'create', scope: 'BUSINESS', description: 'Create products' },
-    { code: 'product.edit', resource: 'product', subject: '*', action: 'edit', scope: 'BUSINESS', description: 'Edit products' },
-    { code: 'product.delete', resource: 'product', subject: '*', action: 'delete', scope: 'BUSINESS', description: 'Delete products' },
-    { code: 'product.archive', resource: 'product', subject: '*', action: 'archive', scope: 'BUSINESS', description: 'Archive products' },
-    
+    {
+      code: 'product.view',
+      resource: 'product',
+      subject: '*',
+      action: 'view',
+      scope: 'BUSINESS',
+      description: 'View products',
+    },
+    {
+      code: 'product.create',
+      resource: 'product',
+      subject: '*',
+      action: 'create',
+      scope: 'BUSINESS',
+      description: 'Create products',
+    },
+    {
+      code: 'product.edit',
+      resource: 'product',
+      subject: '*',
+      action: 'edit',
+      scope: 'BUSINESS',
+      description: 'Edit products',
+    },
+    {
+      code: 'product.delete',
+      resource: 'product',
+      subject: '*',
+      action: 'delete',
+      scope: 'BUSINESS',
+      description: 'Delete products',
+    },
+    {
+      code: 'product.archive',
+      resource: 'product',
+      subject: '*',
+      action: 'archive',
+      scope: 'BUSINESS',
+      description: 'Archive products',
+    },
+
     // Inventory management (physical operations)
-    { code: 'inventory.view', resource: 'inventory', subject: '*', action: 'view', scope: 'BRANCH', description: 'View inventory', isPhysical: true },
-    { code: 'inventory.adjust', resource: 'inventory', subject: '*', action: 'adjust', scope: 'BRANCH', description: 'Adjust inventory', isPhysical: true },
-    { code: 'inventory.transfer', resource: 'inventory', subject: '*', action: 'transfer', scope: 'BRANCH', description: 'Transfer inventory', isPhysical: true },
-    { code: 'inventory.stocktake', resource: 'inventory', subject: '*', action: 'stocktake', scope: 'BRANCH', description: 'Perform stocktake', isPhysical: true },
-    
+    {
+      code: 'inventory.view',
+      resource: 'inventory',
+      subject: '*',
+      action: 'view',
+      scope: 'BRANCH',
+      description: 'View inventory',
+      isPhysical: true,
+    },
+    {
+      code: 'inventory.adjust',
+      resource: 'inventory',
+      subject: '*',
+      action: 'adjust',
+      scope: 'BRANCH',
+      description: 'Adjust inventory',
+      isPhysical: true,
+    },
+    {
+      code: 'inventory.transfer',
+      resource: 'inventory',
+      subject: '*',
+      action: 'transfer',
+      scope: 'BRANCH',
+      description: 'Transfer inventory',
+      isPhysical: true,
+    },
+    {
+      code: 'inventory.stocktake',
+      resource: 'inventory',
+      subject: '*',
+      action: 'stocktake',
+      scope: 'BRANCH',
+      description: 'Perform stocktake',
+      isPhysical: true,
+    },
+
     // Purchase orders
-    { code: 'purchase.view', resource: 'purchase', subject: '*', action: 'view', scope: 'BUSINESS', description: 'View purchase orders' },
-    { code: 'purchase.create', resource: 'purchase', subject: '*', action: 'create', scope: 'BUSINESS', description: 'Create purchase requests' },
-    { code: 'purchase.approve', resource: 'purchase', subject: '*', action: 'approve', scope: 'BUSINESS', description: 'Approve purchase orders' },
-    { code: 'purchase.receive', resource: 'purchase', subject: '*', action: 'receive', scope: 'BRANCH', description: 'Receive goods', isPhysical: true },
-    
+    {
+      code: 'purchase.view',
+      resource: 'purchase',
+      subject: '*',
+      action: 'view',
+      scope: 'BUSINESS',
+      description: 'View purchase orders',
+    },
+    {
+      code: 'purchase.create',
+      resource: 'purchase',
+      subject: '*',
+      action: 'create',
+      scope: 'BUSINESS',
+      description: 'Create purchase requests',
+    },
+    {
+      code: 'purchase.approve',
+      resource: 'purchase',
+      subject: '*',
+      action: 'approve',
+      scope: 'BUSINESS',
+      description: 'Approve purchase orders',
+    },
+    {
+      code: 'purchase.receive',
+      resource: 'purchase',
+      subject: '*',
+      action: 'receive',
+      scope: 'BRANCH',
+      description: 'Receive goods',
+      isPhysical: true,
+    },
+
     // Sales (POS)
-    { code: 'sales.view', resource: 'sales', subject: '*', action: 'view', scope: 'BRANCH', description: 'View sales' },
-    { code: 'sales.create', resource: 'sales', subject: '*', action: 'create', scope: 'BRANCH', description: 'Create sales', isPhysical: true },
-    { code: 'sales.void', resource: 'sales', subject: '*', action: 'void', scope: 'BRANCH', description: 'Void sales', isPhysical: true },
-    { code: 'sales.refund', resource: 'sales', subject: '*', action: 'refund', scope: 'BRANCH', description: 'Process refunds', isPhysical: true },
-    
+    {
+      code: 'sales.view',
+      resource: 'sales',
+      subject: '*',
+      action: 'view',
+      scope: 'BRANCH',
+      description: 'View sales',
+    },
+    {
+      code: 'sales.create',
+      resource: 'sales',
+      subject: '*',
+      action: 'create',
+      scope: 'BRANCH',
+      description: 'Create sales',
+      isPhysical: true,
+    },
+    {
+      code: 'sales.void',
+      resource: 'sales',
+      subject: '*',
+      action: 'void',
+      scope: 'BRANCH',
+      description: 'Void sales',
+      isPhysical: true,
+    },
+    {
+      code: 'sales.refund',
+      resource: 'sales',
+      subject: '*',
+      action: 'refund',
+      scope: 'BRANCH',
+      description: 'Process refunds',
+      isPhysical: true,
+    },
+
     // Reconciliation
-    { code: 'reconciliation.view', resource: 'reconciliation', subject: '*', action: 'view', scope: 'BRANCH', description: 'View reconciliations' },
-    { code: 'reconciliation.resolve', resource: 'reconciliation', subject: '*', action: 'resolve', scope: 'BRANCH', description: 'Resolve reconciliation exceptions' },
-    
+    {
+      code: 'reconciliation.view',
+      resource: 'reconciliation',
+      subject: '*',
+      action: 'view',
+      scope: 'BRANCH',
+      description: 'View reconciliations',
+    },
+    {
+      code: 'reconciliation.resolve',
+      resource: 'reconciliation',
+      subject: '*',
+      action: 'resolve',
+      scope: 'BRANCH',
+      description: 'Resolve reconciliation exceptions',
+    },
+
     // Reporting
-    { code: 'report.view', resource: 'report', subject: '*', action: 'view', scope: 'BUSINESS', description: 'View business reports' },
-    { code: 'report.branch', resource: 'report', subject: '*', action: 'view', scope: 'BRANCH', description: 'View branch reports' },
+    {
+      code: 'report.view',
+      resource: 'report',
+      subject: '*',
+      action: 'view',
+      scope: 'BUSINESS',
+      description: 'View business reports',
+    },
+    {
+      code: 'report.branch',
+      resource: 'report',
+      subject: '*',
+      action: 'view',
+      scope: 'BRANCH',
+      description: 'View branch reports',
+    },
   ];
 
   // Create permissions
@@ -169,7 +401,10 @@ async function main() {
   // CASHIER: POS-only access
   const cashierPermissions = createdPermissions
     .filter((p) => p.resource === 'sales' || p.resource === 'reconciliation')
-    .filter((p) => p.code === 'sales.create' || p.code === 'sales.void' || p.code === 'reconciliation.view')
+    .filter(
+      (p) =>
+        p.code === 'sales.create' || p.code === 'sales.void' || p.code === 'reconciliation.view',
+    )
     .map((p) => ({
       roleId: cashierRole.id,
       permissionId: p.id,

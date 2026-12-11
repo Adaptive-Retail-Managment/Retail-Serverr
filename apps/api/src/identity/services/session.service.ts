@@ -183,7 +183,10 @@ export class SessionService {
    * This is used when creating a user and need to create their initial session atomically
    */
   async createSessionInTransaction(
-    tx: Omit<PrismaClient, '$connect' | '$disconnect' | '$on' | '$transaction' | '$use' | '$extends'>,
+    tx: Omit<
+      PrismaClient,
+      '$connect' | '$disconnect' | '$on' | '$transaction' | '$use' | '$extends'
+    >,
     userId: string,
   ): Promise<{ familyId: string; refreshHash: string; refreshToken: string }> {
     const familyId = randomUUID();

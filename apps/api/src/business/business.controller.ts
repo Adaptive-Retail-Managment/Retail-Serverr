@@ -1,4 +1,15 @@
-import { Controller, Get, Post, Param, UseGuards, HttpCode, HttpStatus, Req, Body, Patch } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Post,
+  Param,
+  UseGuards,
+  HttpCode,
+  HttpStatus,
+  Req,
+  Body,
+  Patch,
+} from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
 import { MembershipService } from './services/membership.service';
 import { OnboardingService } from './services/onboarding.service';
@@ -51,10 +62,7 @@ export class BusinessController {
   @ApiResponse({ status: 201, description: 'Branch created successfully' })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   @ApiResponse({ status: 403, description: 'Forbidden - no access to business' })
-  async createBranch(
-    @Param('businessId') businessId: string,
-    @Body() dto: CreateBranchDto,
-  ) {
+  async createBranch(@Param('businessId') businessId: string, @Body() dto: CreateBranchDto) {
     return this.onboardingService.createBranch(businessId, dto.name, dto.code);
   }
 
