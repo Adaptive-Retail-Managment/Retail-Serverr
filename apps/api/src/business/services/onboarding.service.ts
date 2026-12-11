@@ -1,0 +1,289 @@
+import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { PrismaService } from '../../database/prisma.service';
+import { PasswordService } from '../../identity/services/password.service';
+import { SessionService } from '../../identity/services/session.service';
+import { JwtService } from '../../identity/services/jwt.service';
+
+interface CreateBusinessDto {
+  name: string;
+  slug: string;
+  type: 'GROCERY' | 'FASHION' | 'PHARMACY' | 'COSMETICS';
+  ownerEmail: string;
+  ownerFullName: string;
+  ownerPassword: string;
+  ownerPhone?: string;
+  defaultBranchName: string;
+  defaultBranchCode: string;
+  defaultCurrency?: string;
+  timezone?: string;
+}
+
+interface BusinessOnboardingResult {
+  business: {
+    id: string;
+    name: string;
+    slug: string;
+    type: string;
+    status: string;
+  };
+  branch: {
+    id: string;
+    name: string;
+    code: string;
+  };
+  membership: {
+    id: string;
+    userId: string;
+    roleCode: string;
+    isOwner: boolean;
+  };
+  tokens: {
+    accessToken: string;
+    refreshToken: string;
+  };
+}
+
+@Injectable()
+export class OnboardingService {
+  private readonly logger = new Logger(OnboardingService.name);
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly passwordService: PasswordService,
+    private readonly sessionService: SessionService,
+    private readonly jwtService: JwtService,
+  ) {}
+
+  /**
+   * Create a new business with default branch and owner membership
+   * All operations happen in a single database transaction
+   */
+  async createBusinessWithOwner(dto: CreateBusinessDto): Promise<BusinessOnboardingResult> {
+    const passwordHash = await this.passwordService.hash(dto.ownerPassword);
+
+    const result = await this.prisma.$transaction(async (tx) => {
+      // Check if email already exists
+      const existingUser = await tx.user.findUnique({
+        where: { email: dto.ownerEmail },
+      });
+
+      if (existingUser) {
+        throw new NotFoundException('Email already registered');
+      }
+
+      // Check if phone already exists (if provided)
+      if (dto.ownerPhone) {
+        const existingPhone = await tx.user.findUnique({
+          where: { phone: dto.ownerPhone },
+        });
+
+        if (existingPhone) {
+          throw new NotFoundException('Phone number already registered');
+        }
+      }
+
+      // Check if business slug already exists
+      const existingBusiness = await tx.business.findUnique({
+        where: { slug: dto.slug },
+      });
+
+      if (existingBusiness) {
+        throw new NotFoundException('Business slug already exists');
+      }
+
+      // Create user
+      const user = await tx.user.create({
+        data: {
+          email: dto.ownerEmail,
+          phone: dto.ownerPhone,
+          fullName: dto.ownerFullName,
+          status: 'ACTIVE',
+          credential: {
+            create: {
+              passwordHash,
+              algorithm: 'argon2id',
+              pepperVersion: 1,
+            },
+          },
+        },
+      });
+
+      // Create business
+      const business = await tx.business.create({
+        data: {
+          name: dto.name,
+          slug: dto.slug,
+          type: dto.type,
+          status: 'ACTIVE',
+          defaultCurrency: dto.defaultCurrency || 'ETB',
+          timezone: dto.timezone || 'Africa/Addis_Ababa',
+        },
+      });
+
+      // Create default branch
+      const branch = await tx.branch.create({
+        data: {
+          businessId: business.id,
+          name: dto.defaultBranchName,
+          code: dto.defaultBranchCode,
+          isActive: true,
+        },
+      });
+
+      // Get or create OWNER role for this business
+      let ownerRole = await tx.role.findFirst({
+        where: {
+          businessId: business.id,
+          code: 'OWNER',
+        },
+      });
+
+      if (!ownerRole) {
+        // Clone system OWNER role to business-specific role
+        const systemOwnerRole = await tx.role.findFirst({
+          where: {
+            businessId: null,
+            code: 'OWNER',
+          },
+        });
+
+        if (!systemOwnerRole) {
+          throw new Error('System OWNER role not found. Please run seed script.');
+        }
+
+        // Copy permissions from system role
+        const systemPermissions = await tx.rolePermission.findMany({
+          where: { roleId: systemOwnerRole.id },
+        });
+
+        ownerRole = await tx.role.create({
+          data: {
+            businessId: business.id,
+            code: 'OWNER',
+            name: 'Business Owner',
+            description: 'Full authority within the business',
+            isSystem: false,
+          },
+        });
+
+        // Copy permissions
+        await tx.rolePermission.createMany({
+          data: systemPermissions.map((rp) => ({
+            roleId: ownerRole!.id,
+            permissionId: rp.permissionId,
+          })),
+        });
+      }
+
+      if (!ownerRole) {
+        throw new Error('Failed to create or find OWNER role');
+      }
+
+      // Create owner membership
+      const membership = await tx.membership.create({
+        data: {
+          businessId: business.id,
+          userId: user.id,
+          roleId: ownerRole.id,
+          status: 'ACTIVE',
+          isOwner: true,
+          joinedAt: new Date(),
+        },
+      });
+
+      // Link membership to business as owner
+      await tx.business.update({
+        where: { id: business.id },
+        data: { ownerMembershipId: membership.id },
+      });
+
+      // Create session for the new user
+      const session = await this.sessionService.createSessionInTransaction(tx, user.id);
+
+      return {
+        user,
+        business,
+        branch,
+        membership,
+        session,
+      };
+    });
+
+    this.logger.log(`Business created: ${result.business.slug} with owner: ${result.user.email}`);
+
+    // Generate tokens
+    const accessToken = await this.jwtService.generateAccessToken(result.user.id);
+    const refreshToken = result.session.refreshToken;
+
+    return {
+      business: {
+        id: result.business.id,
+        name: result.business.name,
+        slug: result.business.slug,
+        type: result.business.type,
+        status: result.business.status,
+      },
+      branch: {
+        id: result.branch.id,
+        name: result.branch.name,
+        code: result.branch.code,
+      },
+      membership: {
+        id: result.membership.id,
+        userId: result.user.id,
+        roleCode: 'OWNER',
+        isOwner: true,
+      },
+      tokens: {
+        accessToken,
+        refreshToken,
+      },
+    };
+  }
+
+  /**
+   * Create an additional branch for an existing business
+   */
+  async createBranch(businessId: string, name: string, code: string) {
+    const branch = await this.prisma.branch.create({
+      data: {
+        businessId,
+        name,
+        code,
+        isActive: true,
+      },
+    });
+
+    this.logger.log(`Branch created: ${code} for business: ${businessId}`);
+
+    return branch;
+  }
+
+  /**
+   * Update business status
+   */
+  async updateBusinessStatus(businessId: string, status: 'ACTIVE' | 'SUSPENDED' | 'ARCHIVED') {
+    const business = await this.prisma.business.update({
+      where: { id: businessId },
+      data: { status },
+    });
+
+    this.logger.log(`Business status updated: ${businessId} to ${status}`);
+
+    return business;
+  }
+
+  /**
+   * Update branch status
+   */
+  async updateBranchStatus(branchId: string, isActive: boolean) {
+    const branch = await this.prisma.branch.update({
+      where: { id: branchId },
+      data: { isActive },
+    });
+
+    this.logger.log(`Branch status updated: ${branchId} to ${isActive ? 'ACTIVE' : 'INACTIVE'}`);
+
+    return branch;
+  }
+}
