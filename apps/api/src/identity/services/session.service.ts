@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service';
 import { JwtService } from './jwt.service';
 import { randomUUID } from 'node:crypto';
+import { PrismaClient } from '@prisma/client';
 
 @Injectable()
 export class SessionService {
@@ -175,5 +176,31 @@ export class SessionService {
       },
     });
     return result.count;
+  }
+
+  /**
+   * Create a session within a transaction (for onboarding)
+   * This is used when creating a user and need to create their initial session atomically
+   */
+  async createSessionInTransaction(
+    tx: Omit<PrismaClient, '$connect' | '$disconnect' | '$on' | '$transaction' | '$use' | '$extends'>,
+    userId: string,
+  ): Promise<{ familyId: string; refreshHash: string; refreshToken: string }> {
+    const familyId = randomUUID();
+    const refreshToken = await this.jwt.generateRefreshToken();
+    const refreshHash = await this.jwt.hashRefreshToken(refreshToken);
+    const expiresAt = new Date();
+    expiresAt.setDate(expiresAt.getDate() + 7); // 7 days
+
+    await tx.userSession.create({
+      data: {
+        userId,
+        familyId,
+        refreshHash,
+        expiresAt,
+      },
+    });
+
+    return { familyId, refreshHash, refreshToken };
   }
 }

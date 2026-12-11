@@ -27,6 +27,7 @@
     "db:logs": "docker compose -f infra/docker/compose.dev.yml logs -f postgres",
     "prisma:generate": "pnpm --filter @arp/api prisma:generate",
     "prisma:validate": "pnpm --filter @arp/api prisma:validate",
+    "prisma:seed": "pnpm --filter @arp/api prisma:seed",
     "setup": "pnpm install && pnpm prisma:generate"
   },
   "prettier": "@arp/config/prettier",
