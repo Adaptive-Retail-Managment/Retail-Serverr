@@ -7,6 +7,8 @@ import { DatabaseModule } from './database/prisma.module';
 import { HealthModule } from './health/health.module';
 import { IdentityModule } from './identity/identity.module';
 import { BusinessModule } from './business/business.module';
+import { ProductsModule } from './products/products.module';
+import { ReportsModule } from './reports/reports.module';
 import { JwtAuthGuard } from './identity/guards/jwt-auth.guard';
 
 @Module({
@@ -22,6 +24,8 @@ import { JwtAuthGuard } from './identity/guards/jwt-auth.guard';
     HealthModule,
     IdentityModule,
     BusinessModule,
+    ProductsModule,
+    ReportsModule,
   ],
   providers: [
     // Global JWT guard — protects every route unless decorated with @Public().
