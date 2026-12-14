@@ -12,6 +12,7 @@
 The earlier Milestone 1 report of "172/172" was incorrect or outdated. The current full test suite is 193 tests.
 
 **Reports module test breakdown:**
+
 - `date-range.dto.spec.ts`: 11 tests (not 0 as incorrectly reported earlier)
 - `inventory-reports.service.spec.ts`: 23 tests
 - `reports.service.spec.ts`: 23 tests
@@ -24,6 +25,7 @@ The earlier Milestone 1 report of "172/172" was incorrect or outdated. The curre
 **Finding:** `date-range.dto.spec.ts` contains 11 tests, not 0.
 
 The earlier report incorrectly stated this file had 0 tests. The actual tests are:
+
 1. Validates correct date range
 2. Validates when startDate equals endDate
 3. Rejects when startDate is after endDate
@@ -41,6 +43,7 @@ The earlier report incorrectly stated this file had 0 tests. The actual tests ar
 ### Inventory Authorization Verification
 
 **Permission Enforcement:**
+
 - ✅ All inventory report endpoints use `@RequirePermissions('inventory.view')`
 - ✅ `inventory.view` permission exists in seed data (BRANCH scope, isPhysical: true)
 - ✅ PermissionGuard enforces the permission check
@@ -77,6 +80,7 @@ The authorization flow for inventory reports:
 ### Sales/POS Implementation Status
 
 **Database Models (Exist in Schema):**
+
 - ✅ `Sale` - Main sales transaction model
 - ✅ `SaleLine` - Individual line items
 - ✅ `SalePayment` - Payment records
@@ -92,6 +96,7 @@ The authorization flow for inventory reports:
 - ✅ `ProductSalesDailyFact` - Daily sales aggregates by product
 
 **Application Implementation (NONE):**
+
 - ❌ No `sales` module in `apps/api/src/`
 - ❌ No `pos` module in `apps/api/src/`
 - ❌ No sales services (`*.sale.service.ts`)
@@ -100,6 +105,7 @@ The authorization flow for inventory reports:
 - ❌ No sales/POS endpoints registered in `app.module.ts`
 
 **Registered Modules:**
+
 - `DatabaseModule` - Prisma ORM
 - `HealthModule` - Health checks
 - `IdentityModule` - Authentication (login, register, sessions)
@@ -108,6 +114,7 @@ The authorization flow for inventory reports:
 
 **Architecture Documentation:**
 From `docs/architecture/BACKEND_ARCHITECTURE.md`:
+
 > "Status: Step 2 target design. The API shell, configuration validation, Prisma wiring, probes and their tests are implemented. No business module, endpoint, guard or workflow exists yet."
 
 The `sales` module is planned in the architecture but **NOT implemented**.
@@ -115,12 +122,14 @@ The `sales` module is planned in the architecture but **NOT implemented**.
 ### Sales Permissions
 
 **Seeded Permissions (Exist in Schema):**
+
 - ✅ `sales.view` (BRANCH scope)
 - ✅ `sales.create` (BRANCH scope, isPhysical: true)
 - ✅ `sales.void` (BRANCH scope, isPhysical: true)
 - ✅ `sales.refund` (BRANCH scope, isPhysical: true)
 
 **Role Assignments:**
+
 - OWNER: All sales permissions
 - BUSINESS_ADMIN: All sales permissions (except physical operations are filtered)
 - MANAGER: All sales permissions
@@ -131,11 +140,13 @@ The `sales` module is planned in the architecture but **NOT implemented**.
 ### Sales-to-Inventory Integration
 
 **Planned (from architecture):**
+
 - Sales should trigger stock movements via `inventory` module
 - `OfflineSaleIngestService` should ingest offline sales
 - Stock movements should be recorded for each sale line item
 
 **Actual Status:**
+
 - ❌ No sales service to trigger stock movements
 - ❌ No `OfflineSaleIngestService` implementation
 - ❌ No integration between sales and inventory modules
@@ -145,12 +156,14 @@ The `sales` module is planned in the architecture but **NOT implemented**.
 ### Available Reliable Sales Data
 
 **Raw Transaction Data:**
+
 - ❌ No way to create Sale records (no sales service/endpoint)
 - ❌ No way to create SaleLine records
 - ❌ No way to create SalePayment records
 - ❌ No way to create ReturnRequest/Refund/Exchange records
 
 **Aggregate Data:**
+
 - ❌ `SalesDailyFact` table exists but has no data population mechanism
 - ❌ `ProductSalesDailyFact` table exists but has no data population mechanism
 - ❌ No background jobs or scheduled tasks to populate fact tables
@@ -190,6 +203,7 @@ The `sales` module is planned in the architecture but **NOT implemented**.
 **Database Schema:** ✅ Complete (Sales, SaleLine, SalePayment, ReturnRequest, Refund, Exchange, Receipt, SalesDailyFact, ProductSalesDailyFact)
 
 **Application Implementation:** ❌ None
+
 - No sales module
 - No sales services
 - No sales controllers
@@ -197,6 +211,7 @@ The `sales` module is planned in the architecture but **NOT implemented**.
 - No sales tests
 
 **Architecture Status:** Per `BACKEND_ARCHITECTURE.md`:
+
 > "No business module, endpoint, guard or workflow exists yet."
 
 ### Available Reliable Sales Data
@@ -204,6 +219,7 @@ The `sales` module is planned in the architecture but **NOT implemented**.
 **Status:** ❌ None
 
 **Reason:**
+
 1. No mechanism to create sales transactions
 2. No sales/POS endpoints implemented
 3. No background jobs to populate aggregate tables
@@ -260,15 +276,18 @@ The following sales reports are NOT safe to implement because there is no reliab
 ### Recommended Next Steps
 
 **Option 1: Skip Milestone 3 (Sales Reports)**
+
 - Proceed to Milestone 4 (Customer Reports) if customer data is available
 - Return to Milestone 3 after Sales/POS module is implemented
 
 **Option 2: Implement Sales/POS Module First**
+
 - Implement the sales module before implementing sales reports
 - This is the correct order according to the architecture
 - Requires significant implementation effort
 
 **Option 3: Implement Placeholder Sales Reports**
+
 - Create report endpoints that return empty results
 - Clearly document that sales functionality is not implemented
 - This provides the API contract without functional reports
@@ -294,12 +313,14 @@ Untracked files:
 ### Conclusion
 
 **Milestone 2 (Inventory Reports):** ✅ Complete and provisionally accepted
+
 - All 4 inventory reports implemented
 - 57 tests passing
 - Authorization and branch isolation verified
 - Linting errors fixed
 
 **Milestone 3 (Sales Reports):** ❌ Blocked
+
 - Sales/POS module not implemented
 - No reliable sales data available
 - Cannot implement meaningful sales reports without data source

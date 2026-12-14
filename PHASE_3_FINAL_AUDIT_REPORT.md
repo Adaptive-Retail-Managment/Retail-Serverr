@@ -13,6 +13,7 @@ The Reports & Business Intelligence module has been successfully implemented and
 **Reports Module:** `apps/api/src/reports/`
 
 **Files:**
+
 - `reports.module.ts` - Module definition with imports
 - `controllers/reports.controller.ts` - Report endpoints
 - `services/reports.service.ts` - Core reporting service
@@ -24,6 +25,7 @@ The Reports & Business Intelligence module has been successfully implemented and
 - `dto/response/inventory.dto.ts` - Inventory response types
 
 **Test Files:**
+
 - `services/reports.service.spec.ts` - 23 tests
 - `services/inventory-reports.service.spec.ts` - 23 tests
 - `dto/query/date-range.dto.spec.ts` - 11 tests
@@ -31,6 +33,7 @@ The Reports & Business Intelligence module has been successfully implemented and
 ### Endpoints Implemented
 
 **Health and Metadata:**
+
 1. `GET /businesses/:businessId/reports/health`
    - Permission: `report.view`
    - Returns: Business configuration (currency, timezone)
@@ -41,12 +44,12 @@ The Reports & Business Intelligence module has been successfully implemented and
    - Returns: Report metadata (currency, timezone, generatedAt, hasData)
    - Purpose: Base metadata endpoint
 
-**Inventory Reports:**
-3. `GET /businesses/:businessId/reports/inventory/stock-balance`
-   - Permission: `inventory.view`
-   - Returns: Current stock levels across branches
-   - Query: Optional branchId filter
-   - Data: quantityOnHand, quantityReserved, quantityInTransit, availableQuantity
+**Inventory Reports:** 3. `GET /businesses/:businessId/reports/inventory/stock-balance`
+
+- Permission: `inventory.view`
+- Returns: Current stock levels across branches
+- Query: Optional branchId filter
+- Data: quantityOnHand, quantityReserved, quantityInTransit, availableQuantity
 
 4. `GET /businesses/:businessId/reports/inventory/low-stock`
    - Permission: `inventory.view`
@@ -72,11 +75,13 @@ The Reports & Business Intelligence module has been successfully implemented and
 ### DTOs
 
 **Query DTOs:**
+
 - `BranchFilterQueryDto` - Optional branchId (UUID v7)
 - `DateRangeQueryDto` - startDate, endDate (ISO 8601, date-only)
 - `PaginationQueryDto` - page, limit (max 100)
 
 **Response DTOs:**
+
 - `ReportMetadataDto` - generatedAt, currency, timezone, hasData
 - `StockBalanceItemDto` - Branch, product, stock quantities
 - `LowStockItemDto` - Branch, product, stock vs min threshold
@@ -86,11 +91,13 @@ The Reports & Business Intelligence module has been successfully implemented and
 ### Guards and Permissions
 
 **Guards:**
+
 - `BusinessAccessGuard` - Validates business membership
 - `PermissionGuard` - Validates required permissions
 - `BranchAccessGuard` - Validates branch access (not used on report endpoints, branch filtering handled at service level)
 
 **Permissions Used:**
+
 - `report.view` - Business-level report viewing (BUSINESS scope)
 - `inventory.view` - Inventory report viewing (BRANCH scope)
 
@@ -104,6 +111,7 @@ All report endpoints use: `@UseGuards(BusinessAccessGuard, PermissionGuard)`
 ### Global Authentication
 
 ✅ **Implemented**
+
 - Global JWT guard via `APP_GUARD` in `app.module.ts`
 - All requests require valid JWT token
 - Token verification in `JwtAuthGuard`
@@ -112,6 +120,7 @@ All report endpoints use: `@UseGuards(BusinessAccessGuard, PermissionGuard)`
 ### Business Membership Validation
 
 ✅ **Implemented**
+
 - `BusinessAccessGuard` validates business membership before controller execution
 - `MembershipService.validateBusinessAccess()` ensures ACTIVE membership
 - Non-members receive 403 Forbidden
@@ -120,6 +129,7 @@ All report endpoints use: `@UseGuards(BusinessAccessGuard, PermissionGuard)`
 ### Existing Report and Inventory Permissions
 
 ✅ **Implemented**
+
 - `report.view` permission seeded in `prisma/seed.ts` (BUSINESS scope)
 - `inventory.view` permission seeded in `prisma/seed.ts` (BRANCH scope, isPhysical: true)
 - `PermissionGuard` validates permissions via `@RequirePermissions` decorator
@@ -128,6 +138,7 @@ All report endpoints use: `@UseGuards(BusinessAccessGuard, PermissionGuard)`
 ### OWNER and BUSINESS_ADMIN Branch Access
 
 ✅ **Implemented (Post-Remediation)**
+
 - OWNER: Can access all branches without assignments (intended behavior)
 - BUSINESS_ADMIN: Can access all branches without assignments (intended behavior)
 - Both roles validated in `MembershipService.getAccessibleBranches()`
@@ -136,6 +147,7 @@ All report endpoints use: `@UseGuards(BusinessAccessGuard, PermissionGuard)`
 ### MANAGER and CASHIER Branch Assignment Restrictions
 
 ✅ **Implemented (Post-Remediation)**
+
 - MANAGER: Must have explicit branch assignments
 - CASHIER: Must have explicit branch assignments
 - No assignments means NO branch access
@@ -145,6 +157,7 @@ All report endpoints use: `@UseGuards(BusinessAccessGuard, PermissionGuard)`
 ### Cross-Business Isolation
 
 ✅ **Implemented**
+
 - `businessId` included in every report query
 - Composite foreign keys prevent cross-business references
 - BusinessAccessGuard validates business membership first
@@ -153,6 +166,7 @@ All report endpoints use: `@UseGuards(BusinessAccessGuard, PermissionGuard)`
 ### Branch Filtering and Query-Parameter Bypass Prevention
 
 ✅ **Implemented**
+
 - Branch filtering handled at service level via `accessibleBranchIds`
 - `validateBranchInAccessibleList()` prevents bypass
 - Query-provided branchId checked against accessible branch list
@@ -162,6 +176,7 @@ All report endpoints use: `@UseGuards(BusinessAccessGuard, PermissionGuard)`
 ### No Accidental Business-Wide Write Permissions
 
 ✅ **Verified**
+
 - All report endpoints are GET requests (read-only)
 - No write operations in Reports module
 - Inventory permissions are `inventory.view` (read-only)
@@ -179,15 +194,18 @@ All report endpoints use: `@UseGuards(BusinessAccessGuard, PermissionGuard)`
 **Test Suites:** 16 passed, 16 total
 
 **Reports Module Tests:** 57/57 passing
+
 - `date-range.dto.spec.ts`: 11 tests
 - `inventory-reports.service.spec.ts`: 23 tests
 - `reports.service.spec.ts`: 23 tests
 
 **Membership Tests:** 30/30 passing (increased from 22 to 30 after remediation)
+
 - Role-based branch access tests: 16 new tests
 - All regression tests preserved
 
 **Test Coverage:**
+
 - Date range validation
 - Branch filtering
 - Business isolation
@@ -203,12 +221,14 @@ All report endpoints use: `@UseGuards(BusinessAccessGuard, PermissionGuard)`
 **Blocker:** Docker Desktop is not running. PostgreSQL container not available.
 
 **Integration Test Configuration:**
+
 - Config file: `jest.integration.config.cjs`
 - Test location: `test/integration/*.integration-spec.ts`
 - Test found: `database.integration-spec.ts`
 - Test timeout: 20 seconds
 
 **Command to Run Integration Tests Later:**
+
 ```bash
 # Start PostgreSQL
 cd Retail-Serverr
@@ -228,6 +248,7 @@ npm run test:integration
 ### TypeScript Typecheck
 
 **Result:** ✅ Passing
+
 - No type errors
 - All types correctly inferred
 - Exit code: 0
@@ -235,6 +256,7 @@ npm run test:integration
 ### ESLint
 
 **Result:** ✅ Passing
+
 - No linting errors
 - Code follows project style guidelines
 - Exit code: 0
@@ -242,6 +264,7 @@ npm run test:integration
 ### Production Build
 
 **Result:** ✅ Passing
+
 - Successful compilation
 - No build errors or warnings
 - Exit code: 0
@@ -255,11 +278,13 @@ npm run test:integration
 **Branch:** `feature/reports-business-intelligence`
 
 **Modified Files:**
+
 1. `apps/api/src/app.module.ts` - Added ReportsModule import
 2. `apps/api/src/business/services/membership.service.ts` - Role-based branch access
 3. `apps/api/src/business/services/membership.service.spec.ts` - Added 16 new tests
 
 **Untracked Files:**
+
 1. `apps/api/src/reports/` - Entire Reports module (new)
 2. `BRANCH_AUTHORIZATION_REMEDIATION_REPORT.md` - Security remediation documentation
 3. `MILESTONE_2_3_AUDIT_REPORT.md` - Milestone 2/3 audit
@@ -269,6 +294,7 @@ npm run test:integration
 ### Audit Documentation
 
 **Available Documentation:**
+
 1. `REPORTS_AUDIT.md` - Milestone 2 inventory reports audit
 2. `MILESTONE_2_3_AUDIT_REPORT.md` - Milestone 2 reconciliation and Milestone 3 sales audit
 3. `MILESTONE_4_CUSTOMER_AUDIT_REPORT.md` - Milestone 4 customer audit
@@ -373,6 +399,7 @@ npm run test:integration
 **Status:** ✅ YES
 
 **Justification:**
+
 - All implemented reports are functional and tested
 - Security controls are properly enforced
 - Branch authorization security gap has been remediated
@@ -384,6 +411,7 @@ npm run test:integration
 - All project rules followed (no schema changes, no destructive operations)
 
 **Next Steps:**
+
 1. Owner review of this audit report
 2. Owner approval for pull request
 3. Create pull request to main branch

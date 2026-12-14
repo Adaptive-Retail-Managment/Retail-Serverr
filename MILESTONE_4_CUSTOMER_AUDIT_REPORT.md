@@ -5,26 +5,31 @@
 ### Database Models (Exist in Schema)
 
 **Customer:**
+
 - Fields: id, businessId, code, fullName, phone, email, status, notes, preferences, mergedIntoId, createdAt, updatedAt, archivedAt
 - Status enum: ACTIVE, INACTIVE, MERGED, ARCHIVED
 - Relationships: contacts, consents, merges, summary, sales, saleAssociations, collectionFollowUps
 - Indexes: businessId + code, businessId + phone, businessId + fullName, businessId + status
 
 **CustomerContact:**
+
 - Fields: id, businessId, customerId, type, value, isPrimary, verifiedAt, createdAt
 - Supports multiple contact methods per customer
 
 **CustomerConsent:**
+
 - Fields: id, businessId, customerId, channel, granted, source, recordedAt
 - Channel enum: IN_APP, EMAIL, SMS
 - Tracks marketing/notification consent
 
 **CustomerMergeRequest:**
+
 - Fields: id, businessId, sourceCustomerId, targetCustomerId, status, requestedByUserId, decidedByUserId, reason, createdAt, decidedAt
 - Status enum: PENDING, APPROVED, REJECTED, COMPLETED
 - Supports customer merge workflow
 
 **CustomerBusinessSummary:**
+
 - Fields: id, businessId, customerId, totalSpend, purchaseCount, lastPurchaseAt, currency, updatedAt
 - Designed to aggregate customer purchase history
 - **Status:** EMPTY - No mechanism to populate this table
@@ -32,6 +37,7 @@
 ### Application Implementation (NONE)
 
 **Module Status:**
+
 - ❌ No `customers` module in `apps/api/src/`
 - ❌ No customer services (`*.customer.service.ts`)
 - ❌ No customer controllers (`*.customer.controller.ts`)
@@ -41,6 +47,7 @@
 
 **Architecture Documentation:**
 From `docs/architecture/BACKEND_ARCHITECTURE.md`:
+
 > "Status: Step 2 target design. The API shell, configuration validation, Prisma wiring, probes and their tests are implemented. No business module, endpoint, guard or workflow exists yet."
 
 The `customers` module is planned in the architecture but **NOT implemented**.
@@ -48,10 +55,12 @@ The `customers` module is planned in the architecture but **NOT implemented**.
 ### Customer Permissions
 
 **Seeded Permissions:**
+
 - ❌ **NONE** - No customer permissions exist in `prisma/seed.ts`
 
 **Architecture Intent:**
 From permission matrix in `MULTI_TENANT_SECURITY_ARCHITECTURE.md`:
+
 - Owner: Full customer management
 - Business Admin: Customer management (digital)
 - Manager: Customer management (read, propose edits)
@@ -62,11 +71,13 @@ From permission matrix in `MULTI_TENANT_SECURITY_ARCHITECTURE.md`:
 ### Customer Activity and Transaction Relationships
 
 **Schema Relationships:**
+
 - Customer → Sale (one-to-many)
 - Customer → SaleCustomerAssociation (one-to-many)
 - Customer → CustomerBusinessSummary (one-to-one)
 
 **Status:**
+
 - ❌ No sales module to create Sale records
 - ❌ No mechanism to populate CustomerBusinessSummary
 - ❌ All relationships exist but are empty due to lack of implementation
@@ -80,6 +91,7 @@ From permission matrix in `MULTI_TENANT_SECURITY_ARCHITECTURE.md`:
 **Status:** ❌ **NONE**
 
 **Reason:**
+
 1. No customer service to create customer records
 2. No customer endpoints to manage customers
 3. No customer module implementation
@@ -166,6 +178,7 @@ async getAccessibleBranches(userId: string, businessId: string): Promise<BranchS
 ```
 
 **Behavior:**
+
 - User WITH branch assignments: Returns only assigned branches
 - User WITHOUT branch assignments: Returns ALL active branches
 
@@ -176,9 +189,11 @@ async getAccessibleBranches(userId: string, businessId: string): Promise<BranchS
 **Answer:** This behavior is **partially correct** according to the architecture documentation.
 
 **From `MULTI_TENANT_SECURITY_ARCHITECTURE.md` (lines 59-60):**
+
 > "Branch assignment is a separate relation from membership: a Manager or Cashier are assigned to specific branches; an Owner implicitly covers all branches; a Business Admin needs none."
 
 **Intended Behavior:**
+
 - **OWNER:** Implicitly covers all branches (no assignments needed) ✅
 - **BUSINESS_ADMIN:** Needs no branches (no physical operations) ✅
 - **MANAGER:** Should be assigned to specific branches ⚠️
@@ -188,16 +203,19 @@ async getAccessibleBranches(userId: string, businessId: string): Promise<BranchS
 The current `getAccessibleBranches()` implementation is **role-agnostic**. It does not check the user's role before returning all branches when no assignments exist.
 
 **Security Implications:**
+
 - A MANAGER with `inventory.view` permission but NO branch assignments would get access to ALL branches
 - This is a **potential security gap** if MANAGER or CASHIER roles are created without branch assignments
 
 **Current Protection:**
+
 1. **Permission-based:** CASHIER does NOT have `inventory.view` permission (seed data limits cashier to `sales.create`, `sales.void`, `reconciliation.view`)
 2. **Service-level filtering:** Reports use `accessibleBranchIds` from `getAccessibleBranches()`
 3. **Branch filter bypass prevention:** `validateBranchInAccessibleList()` prevents query parameter bypass
 
 **Recommended Fix:**
 The `getAccessibleBranches()` method should check the user's role and enforce:
+
 - OWNER: Can access all branches without assignments
 - BUSINESS_ADMIN: Can access all branches (for viewing) but cannot perform physical operations
 - MANAGER: MUST have branch assignments to access branches
@@ -212,17 +230,20 @@ The `getAccessibleBranches()` method should check the user's role and enforce:
 **Answer:** ❌ **NOT FULLY VERIFIED**
 
 **Analysis:**
+
 - The current implementation does NOT prevent a MANAGER or CASHIER from getting business-wide access if they have no branch assignments
 - The architecture intends for MANAGER and CASHIER to have specific branch assignments
 - The seed data gives MANAGER the `inventory.view` permission
 - If a MANAGER is created without branch assignments, they would get access to all branches
 
 **Risk Level:** MEDIUM
+
 - Requires: (1) MANAGER role assignment, (2) No branch assignments, (3) `inventory.view` permission
 - The seed data does give MANAGER the `inventory.view` permission
 - This is a configuration/administration risk, not a code vulnerability
 
 **Mitigation (Current):**
+
 - Administrative best practice: Always assign MANAGER and CASHIER to specific branches
 - Architecture documentation specifies the intended behavior
 - No known production deployment exists yet
@@ -237,6 +258,7 @@ The authorization design is **correct in principle** but has a **configuration g
 ### Customer Module Implementation Status
 
 **Database Schema:** ✅ Complete
+
 - Customer
 - CustomerContact
 - CustomerConsent
@@ -244,6 +266,7 @@ The authorization design is **correct in principle** but has a **configuration g
 - CustomerBusinessSummary
 
 **Application Implementation:** ❌ None
+
 - No customer module
 - No customer services
 - No customer controllers
@@ -252,6 +275,7 @@ The authorization design is **correct in principle** but has a **configuration g
 - No customer permissions
 
 **Architecture Status:** Per `BACKEND_ARCHITECTURE.md`:
+
 > "No business module, endpoint, guard or workflow exists yet."
 
 ### Available Real Customer Data
@@ -259,6 +283,7 @@ The authorization design is **correct in principle** but has a **configuration g
 **Status:** ❌ **NONE**
 
 **Reason:**
+
 1. No customer service to create records
 2. No customer endpoints to manage records
 3. No customer module implementation
@@ -270,6 +295,7 @@ The authorization design is **correct in principle** but has a **configuration g
 **NONE.**
 
 All customer reports are blocked due to lack of:
+
 - Customer data
 - Customer module implementation
 - Customer permissions
@@ -280,6 +306,7 @@ All customer reports are blocked due to lack of:
 **All customer reports are blocked:**
 
 **Blocked by missing customer module:**
+
 - Total customer count
 - Active vs inactive customers
 - Customer registration trends
@@ -287,6 +314,7 @@ All customer reports are blocked due to lack of:
 - Customer segmentation
 
 **Blocked by missing sales data:**
+
 - Purchase frequency
 - Customer lifetime value
 - Top customers by revenue
@@ -296,10 +324,12 @@ All customer reports are blocked due to lack of:
 ### Existing Permissions and Authorization Design
 
 **Customer Permissions:** ❌ None exist
+
 - No customer permissions in seed data
 - Architecture plans for customer permissions but not implemented
 
 **Branch Authorization:**
+
 - Current implementation: Role-agnostic branch access
 - Intended behavior: Role-based branch access (OWNER = all, BUSINESS_ADMIN = none needed, MANAGER/CASHIER = specific assignments)
 - Security gap: MANAGER/CASHIER without assignments could get business-wide access
@@ -309,11 +339,13 @@ All customer reports are blocked due to lack of:
 ### Tests and Quality Checks Available
 
 **Customer Tests:** ❌ None
+
 - No customer service tests
 - No customer controller tests
 - No customer integration tests
 
 **Branch Authorization Tests:** ✅ Exist
+
 - `membership.service.spec.ts` tests branch access behavior
 - Tests confirm: users without assignments get all branches
 - Tests use OWNER role (correct for intended behavior)
@@ -324,11 +356,13 @@ All customer reports are blocked due to lack of:
 **Clarification:**
 
 The behavior where "users without branch assignments can access all active branches" is:
+
 - ✅ **Intended** for OWNER role (implicitly covers all branches)
 - ✅ **Intended** for BUSINESS_ADMIN role (needs no branches for digital admin)
 - ⚠️ **Unintended security gap** for MANAGER/CASHIER roles (should require assignments)
 
 **Current Protection:**
+
 - CASHIER does not have `inventory.view` permission (seed data)
 - MANAGER does have `inventory.view` permission (potential risk if no assignments)
 - Service-level filtering using `accessibleBranchIds`
@@ -336,6 +370,7 @@ The behavior where "users without branch assignments can access all active branc
 
 **Recommendation:**
 Add role-based filtering to `getAccessibleBranches()` to enforce:
+
 - OWNER: All branches without assignments
 - BUSINESS_ADMIN: All branches (view-only for digital admin)
 - MANAGER: Must have assignments to access branches
@@ -348,6 +383,7 @@ Add role-based filtering to `getAccessibleBranches()` to enforce:
 **Recommendation: SKIP Milestone 4 (Customer Reports)**
 
 **Reason:**
+
 1. No customer module implementation
 2. No customer data available
 3. No customer permissions
@@ -356,16 +392,19 @@ Add role-based filtering to `getAccessibleBranches()` to enforce:
 **Alternative Options:**
 
 **Option 1 (Recommended):** Skip Milestone 4 entirely
+
 - Proceed to next milestone if data is available
 - Return to customer reports after customer module is implemented
 
 **Option 2:** Implement Customer Module First
+
 - Implement customer module with services, controllers, endpoints
 - Seed customer permissions
 - This is the correct order according to architecture
 - Requires significant implementation effort
 
 **Option 3:** Implement Placeholder Customer Reports
+
 - Create report endpoints that return empty results
 - Clearly document that customer functionality is not implemented
 - Provides API contract without functional reports
@@ -390,21 +429,25 @@ Untracked files:
 ### Conclusion
 
 **Milestone 2 (Inventory Reports):** ✅ Complete and provisionally accepted
+
 - All 4 inventory reports implemented
 - 57 tests passing
 - Authorization and branch isolation verified
 
 **Milestone 3 (Sales Reports):** ❌ Skipped (approved)
+
 - Sales/POS module not implemented
 - No reliable sales data
 
 **Milestone 4 (Customer Reports):** ❌ Blocked
+
 - Customer module not implemented
 - No customer data
 - No customer permissions
 - Cannot implement meaningful customer reports
 
 **Branch Authorization Security Gap:**
+
 - Identified MEDIUM priority security issue
 - MANAGER/CASHIER without assignments could get business-wide access
 - Recommended fix: Add role-based filtering to `getAccessibleBranches()`

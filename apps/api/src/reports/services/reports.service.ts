@@ -307,7 +307,7 @@ export class ReportsService {
     });
 
     // Create a map of (branchId, variantId) -> min stock setting
-    const minStockMap = new Map<string, typeof minStockSettings[0]>();
+    const minStockMap = new Map<string, (typeof minStockSettings)[0]>();
     for (const setting of minStockSettings) {
       const key = `${setting.branchId}_${setting.variantId}`;
       minStockMap.set(key, setting);
@@ -471,39 +471,43 @@ export class ReportsService {
       orderBy: { asOfDate: 'desc' },
     });
 
-    const items = valuations.map((iv): {
-      branchId: string;
-      branchName: string;
-      branchCode: string;
-      variantId: string;
-      variantSku: string;
-      variantName: string;
-      productId: string;
-      productSku: string;
-      productName: string;
-      asOfDate: string;
-      quantity: number;
-      unitCost: number;
-      totalValue: number;
-      currency: string;
-      method: string;
-    } => ({
-      branchId: iv.branch.id,
-      branchName: iv.branch.name,
-      branchCode: iv.branch.code,
-      variantId: iv.variant.id,
-      variantSku: iv.variant.sku,
-      variantName: iv.variant.name,
-      productId: iv.variant.product.id,
-      productSku: iv.variant.product.sku,
-      productName: iv.variant.product.name,
-      asOfDate: iv.asOfDate.toISOString().split('T')[0] as string,
-      quantity: Number(iv.quantity),
-      unitCost: Number(iv.unitCost),
-      totalValue: Number(iv.totalValue),
-      currency: iv.currency,
-      method: iv.method,
-    }));
+    const items = valuations.map(
+      (
+        iv,
+      ): {
+        branchId: string;
+        branchName: string;
+        branchCode: string;
+        variantId: string;
+        variantSku: string;
+        variantName: string;
+        productId: string;
+        productSku: string;
+        productName: string;
+        asOfDate: string;
+        quantity: number;
+        unitCost: number;
+        totalValue: number;
+        currency: string;
+        method: string;
+      } => ({
+        branchId: iv.branch.id,
+        branchName: iv.branch.name,
+        branchCode: iv.branch.code,
+        variantId: iv.variant.id,
+        variantSku: iv.variant.sku,
+        variantName: iv.variant.name,
+        productId: iv.variant.product.id,
+        productSku: iv.variant.product.sku,
+        productName: iv.variant.product.name,
+        asOfDate: iv.asOfDate.toISOString().split('T')[0] as string,
+        quantity: Number(iv.quantity),
+        unitCost: Number(iv.unitCost),
+        totalValue: Number(iv.totalValue),
+        currency: iv.currency,
+        method: iv.method,
+      }),
+    );
 
     const totalValue = items.reduce((sum, item) => sum + item.totalValue, 0);
 

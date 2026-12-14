@@ -19,7 +19,9 @@ function mockPrisma(overrides: Partial<PrismaService> = {}): jest.Mocked<PrismaS
   } as unknown as jest.Mocked<PrismaService>;
 }
 
-function mockMembershipService(overrides: Partial<MembershipService> = {}): jest.Mocked<MembershipService> {
+function mockMembershipService(
+  overrides: Partial<MembershipService> = {},
+): jest.Mocked<MembershipService> {
   return {
     validateBusinessAccess: jest.fn(),
     validateBranchAccess: jest.fn(),
@@ -93,7 +95,9 @@ describe('ReportsService.validateBranchAccess', () => {
 
     const service = new ReportsService(prisma, membershipService);
 
-    await expect(service.validateBranchAccess('user-1', 'business-1', null)).resolves.toBeUndefined();
+    await expect(
+      service.validateBranchAccess('user-1', 'business-1', null),
+    ).resolves.toBeUndefined();
     expect(membershipService.validateBranchAccess).not.toHaveBeenCalled();
   });
 
@@ -104,14 +108,22 @@ describe('ReportsService.validateBranchAccess', () => {
 
     const service = new ReportsService(prisma, membershipService);
 
-    await expect(service.validateBranchAccess('user-1', 'business-1', 'branch-1')).resolves.toBeUndefined();
-    expect(membershipService.validateBranchAccess).toHaveBeenCalledWith('user-1', 'business-1', 'branch-1');
+    await expect(
+      service.validateBranchAccess('user-1', 'business-1', 'branch-1'),
+    ).resolves.toBeUndefined();
+    expect(membershipService.validateBranchAccess).toHaveBeenCalledWith(
+      'user-1',
+      'business-1',
+      'branch-1',
+    );
   });
 
   it('throws ForbiddenException when membership service throws', async () => {
     const prisma = mockPrisma();
     const membershipService = mockMembershipService();
-    membershipService.validateBranchAccess.mockRejectedValue(new ForbiddenException('No branch access'));
+    membershipService.validateBranchAccess.mockRejectedValue(
+      new ForbiddenException('No branch access'),
+    );
 
     const service = new ReportsService(prisma, membershipService);
 
@@ -263,7 +275,10 @@ describe('ReportsService.buildWhereClause', () => {
 
     const result = service.buildWhereClause('business-1', null, ['branch-1', 'branch-2']);
 
-    expect(result).toEqual({ businessId: 'business-1', branchId: { in: ['branch-1', 'branch-2'] } });
+    expect(result).toEqual({
+      businessId: 'business-1',
+      branchId: { in: ['branch-1', 'branch-2'] },
+    });
   });
 
   it('ignores accessible branches when branchId is explicitly provided', () => {

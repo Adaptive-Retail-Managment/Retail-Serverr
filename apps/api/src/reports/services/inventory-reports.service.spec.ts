@@ -30,7 +30,9 @@ function mockPrisma(overrides: Partial<PrismaService> = {}): jest.Mocked<PrismaS
   } as unknown as jest.Mocked<PrismaService>;
 }
 
-function mockMembershipService(overrides: Partial<MembershipService> = {}): jest.Mocked<MembershipService> {
+function mockMembershipService(
+  overrides: Partial<MembershipService> = {},
+): jest.Mocked<MembershipService> {
   return {
     validateBusinessAccess: jest.fn(),
     validateBranchAccess: jest.fn(),
@@ -349,7 +351,10 @@ describe('ReportsService.getInventoryValuationReport', () => {
   it('calculates total value correctly for multiple items', async () => {
     const prisma = mockPrisma();
     const valuation2 = { ...MOCK_VALUATION, totalValue: 2000.0 };
-    (prisma.inventoryValuationSnapshot.findMany as jest.Mock).mockResolvedValue([MOCK_VALUATION, valuation2]);
+    (prisma.inventoryValuationSnapshot.findMany as jest.Mock).mockResolvedValue([
+      MOCK_VALUATION,
+      valuation2,
+    ]);
     const membershipService = mockMembershipService();
 
     const service = new ReportsService(prisma, membershipService);
@@ -499,8 +504,6 @@ describe('ReportsService - Branch Isolation', () => {
       }),
     );
   });
-
-
 
   it('allows access when branchId is in accessible branches', async () => {
     const prisma = mockPrisma();

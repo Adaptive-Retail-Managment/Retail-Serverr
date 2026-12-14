@@ -113,14 +113,21 @@ export class ReportsController {
     @Req() req: AuthenticatedRequest,
   ): Promise<StockBalanceReportResponseDto> {
     const config = await this.reportsService.getBusinessConfig(businessId);
-    const accessibleBranchIds = await this.reportsService.getAccessibleBranchIds(req.user.userId, businessId);
+    const accessibleBranchIds = await this.reportsService.getAccessibleBranchIds(
+      req.user.userId,
+      businessId,
+    );
     const data = await this.reportsService.getStockBalanceReport(
       businessId,
       branchFilter.branchId || null,
       accessibleBranchIds,
     );
     return {
-      ...this.reportsService.createReportMetadata(config.currency, config.timezone, data.length > 0),
+      ...this.reportsService.createReportMetadata(
+        config.currency,
+        config.timezone,
+        data.length > 0,
+      ),
       data,
     };
   }
@@ -142,14 +149,21 @@ export class ReportsController {
     @Req() req: AuthenticatedRequest,
   ): Promise<LowStockReportResponseDto> {
     const config = await this.reportsService.getBusinessConfig(businessId);
-    const accessibleBranchIds = await this.reportsService.getAccessibleBranchIds(req.user.userId, businessId);
+    const accessibleBranchIds = await this.reportsService.getAccessibleBranchIds(
+      req.user.userId,
+      businessId,
+    );
     const data = await this.reportsService.getLowStockReport(
       businessId,
       branchFilter.branchId || null,
       accessibleBranchIds,
     );
     return {
-      ...this.reportsService.createReportMetadata(config.currency, config.timezone, data.length > 0),
+      ...this.reportsService.createReportMetadata(
+        config.currency,
+        config.timezone,
+        data.length > 0,
+      ),
       data,
     };
   }
@@ -172,7 +186,10 @@ export class ReportsController {
     @Req() req: AuthenticatedRequest,
   ): Promise<StockMovementReportResponseDto> {
     const config = await this.reportsService.getBusinessConfig(businessId);
-    const accessibleBranchIds = await this.reportsService.getAccessibleBranchIds(req.user.userId, businessId);
+    const accessibleBranchIds = await this.reportsService.getAccessibleBranchIds(
+      req.user.userId,
+      businessId,
+    );
     const startDate = dateRange ? this.reportsService.parseDate(dateRange.startDate) : null;
     const endDate = dateRange ? this.reportsService.parseDate(dateRange.endDate) : null;
     const data = await this.reportsService.getStockMovementReport(
@@ -183,7 +200,11 @@ export class ReportsController {
       endDate,
     );
     return {
-      ...this.reportsService.createReportMetadata(config.currency, config.timezone, data.length > 0),
+      ...this.reportsService.createReportMetadata(
+        config.currency,
+        config.timezone,
+        data.length > 0,
+      ),
       data,
     };
   }
@@ -197,7 +218,8 @@ export class ReportsController {
   @Get('inventory/valuation')
   @ApiOperation({
     summary: 'Inventory valuation report',
-    description: 'Returns inventory valuation snapshots. Returns empty results if no valuation snapshots exist.',
+    description:
+      'Returns inventory valuation snapshots. Returns empty results if no valuation snapshots exist.',
   })
   @RequirePermissions('inventory.view')
   async getInventoryValuationReport(
@@ -207,7 +229,10 @@ export class ReportsController {
     @Query('asOfDate') asOfDateStr?: string,
   ): Promise<InventoryValuationReportResponseDto> {
     const config = await this.reportsService.getBusinessConfig(businessId);
-    const accessibleBranchIds = await this.reportsService.getAccessibleBranchIds(req.user.userId, businessId);
+    const accessibleBranchIds = await this.reportsService.getAccessibleBranchIds(
+      req.user.userId,
+      businessId,
+    );
     const asOfDate = asOfDateStr ? this.reportsService.parseDate(asOfDateStr) : null;
     const { items, totalValue } = await this.reportsService.getInventoryValuationReport(
       businessId,
@@ -216,7 +241,11 @@ export class ReportsController {
       asOfDate,
     );
     return {
-      ...this.reportsService.createReportMetadata(config.currency, config.timezone, items.length > 0),
+      ...this.reportsService.createReportMetadata(
+        config.currency,
+        config.timezone,
+        items.length > 0,
+      ),
       data: items,
       totalValue,
     };

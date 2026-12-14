@@ -6,12 +6,13 @@ The Reports module uses the existing seeded permissions from `prisma/seed.ts` as
 
 ## Seeded Permissions (prisma/seed.ts)
 
-| Permission Code | Resource | Scope | Description |
-|-----------------|----------|-------|-------------|
-| `report.view` | report | BUSINESS | View business reports |
-| `report.branch` | report | BRANCH | View branch reports |
+| Permission Code | Resource | Scope    | Description           |
+| --------------- | -------- | -------- | --------------------- |
+| `report.view`   | report   | BUSINESS | View business reports |
+| `report.branch` | report   | BRANCH   | View branch reports   |
 
 **Role Assignments:**
+
 - **OWNER**: All permissions (including `report.view`, `report.branch`)
 - **BUSINESS_ADMIN**: All non-physical permissions (including `report.view`, `report.branch`)
 - **MANAGER**: All permissions except `purchase.approve` (including `report.view`, `report.branch`)
@@ -21,18 +22,18 @@ The Reports module uses the existing seeded permissions from `prisma/seed.ts` as
 
 The Reports module maps its authorization requirements to the seeded permissions as follows:
 
-| Report Type | Permission Used | Scope | Guard Required |
-|-------------|-----------------|-------|----------------|
-| Business-level reports (health, metadata) | `report.view` | BUSINESS | BusinessAccessGuard, PermissionGuard |
-| Branch-scoped reports (future inventory reports) | `report.branch` | BRANCH | BusinessAccessGuard, BranchAccessGuard, PermissionGuard |
-| Business-wide aggregated reports (future product/category reports) | `report.view` | BUSINESS | BusinessAccessGuard, PermissionGuard |
+| Report Type                                                        | Permission Used | Scope    | Guard Required                                          |
+| ------------------------------------------------------------------ | --------------- | -------- | ------------------------------------------------------- |
+| Business-level reports (health, metadata)                          | `report.view`   | BUSINESS | BusinessAccessGuard, PermissionGuard                    |
+| Branch-scoped reports (future inventory reports)                   | `report.branch` | BRANCH   | BusinessAccessGuard, BranchAccessGuard, PermissionGuard |
+| Business-wide aggregated reports (future product/category reports) | `report.view`   | BUSINESS | BusinessAccessGuard, PermissionGuard                    |
 
 ## Current Implementation (Milestone 1)
 
-| Endpoint | Permission | Guards |
-|----------|-----------|--------|
+| Endpoint                                     | Permission    | Guards                                                  |
+| -------------------------------------------- | ------------- | ------------------------------------------------------- |
 | `GET /businesses/:businessId/reports/health` | `report.view` | BusinessAccessGuard, BranchAccessGuard, PermissionGuard |
-| `GET /businesses/:businessId/reports/meta` | `report.view` | BusinessAccessGuard, BranchAccessGuard, PermissionGuard |
+| `GET /businesses/:businessId/reports/meta`   | `report.view` | BusinessAccessGuard, BranchAccessGuard, PermissionGuard |
 
 ## Important Security Notes
 
@@ -45,11 +46,13 @@ The Reports module maps its authorization requirements to the seeded permissions
 ## Future Milestones
 
 **Milestone 2 (Inventory Reports):**
+
 - Branch-scoped inventory reports will use `report.branch` permission
 - Will use `BranchAccessGuard` to validate branch access
 - Will filter data by accessible branches when no specific branch is requested
 
 **Milestone 3 (Product/Category Reports):**
+
 - Business-wide product and category reports will use `report.view` permission
 - Will not use `BranchAccessGuard` (business-level reports aggregate across branches)
 - Will still enforce business isolation via `BusinessAccessGuard`
