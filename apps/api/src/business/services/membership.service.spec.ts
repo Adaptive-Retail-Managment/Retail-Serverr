@@ -218,7 +218,7 @@ describe('MembershipService.getAccessibleBranches', () => {
     });
   });
 
-  it('returns all active branches when user has no branch assignments', async () => {
+  it('returns all active branches for OWNER with no assignments', async () => {
     const prisma = mockPrisma();
     (prisma.membership.findUnique as jest.Mock).mockResolvedValue({
       id: 'membership-1',
@@ -228,6 +228,109 @@ describe('MembershipService.getAccessibleBranches', () => {
     });
     (prisma.membershipBranchAssignment.findMany as jest.Mock).mockResolvedValue([]);
     (prisma.branch.findMany as jest.Mock).mockResolvedValue([ACTIVE_BRANCH]);
+
+    const service = new MembershipService(prisma);
+    const result = await service.getAccessibleBranches('user-1', 'business-1');
+
+    expect(result).toHaveLength(1);
+    expect(result[0]).toMatchObject({
+      id: 'branch-1',
+      name: 'Downtown Store',
+    });
+  });
+
+  it('returns all active branches for BUSINESS_ADMIN with no assignments', async () => {
+    const prisma = mockPrisma();
+    (prisma.membership.findUnique as jest.Mock).mockResolvedValue({
+      id: 'membership-1',
+      role: { code: 'BUSINESS_ADMIN' },
+      isOwner: false,
+      status: 'ACTIVE',
+    });
+    (prisma.membershipBranchAssignment.findMany as jest.Mock).mockResolvedValue([]);
+    (prisma.branch.findMany as jest.Mock).mockResolvedValue([ACTIVE_BRANCH]);
+
+    const service = new MembershipService(prisma);
+    const result = await service.getAccessibleBranches('user-1', 'business-1');
+
+    expect(result).toHaveLength(1);
+    expect(result[0]).toMatchObject({
+      id: 'branch-1',
+      name: 'Downtown Store',
+    });
+  });
+
+  it('returns empty array for MANAGER with no assignments', async () => {
+    const prisma = mockPrisma();
+    (prisma.membership.findUnique as jest.Mock).mockResolvedValue({
+      id: 'membership-1',
+      role: { code: 'MANAGER' },
+      isOwner: false,
+      status: 'ACTIVE',
+    });
+    (prisma.membershipBranchAssignment.findMany as jest.Mock).mockResolvedValue([]);
+
+    const service = new MembershipService(prisma);
+    const result = await service.getAccessibleBranches('user-1', 'business-1');
+
+    expect(result).toEqual([]);
+    expect(prisma.branch.findMany).not.toHaveBeenCalled();
+  });
+
+  it('returns empty array for CASHIER with no assignments', async () => {
+    const prisma = mockPrisma();
+    (prisma.membership.findUnique as jest.Mock).mockResolvedValue({
+      id: 'membership-1',
+      role: { code: 'CASHIER' },
+      isOwner: false,
+      status: 'ACTIVE',
+    });
+    (prisma.membershipBranchAssignment.findMany as jest.Mock).mockResolvedValue([]);
+
+    const service = new MembershipService(prisma);
+    const result = await service.getAccessibleBranches('user-1', 'business-1');
+
+    expect(result).toEqual([]);
+    expect(prisma.branch.findMany).not.toHaveBeenCalled();
+  });
+
+  it('returns assigned branches for MANAGER with assignments', async () => {
+    const prisma = mockPrisma();
+    (prisma.membership.findUnique as jest.Mock).mockResolvedValue({
+      id: 'membership-1',
+      role: { code: 'MANAGER' },
+      isOwner: false,
+      status: 'ACTIVE',
+    });
+    (prisma.membershipBranchAssignment.findMany as jest.Mock).mockResolvedValue([
+      {
+        branch: ACTIVE_BRANCH,
+      },
+    ]);
+
+    const service = new MembershipService(prisma);
+    const result = await service.getAccessibleBranches('user-1', 'business-1');
+
+    expect(result).toHaveLength(1);
+    expect(result[0]).toMatchObject({
+      id: 'branch-1',
+      name: 'Downtown Store',
+    });
+  });
+
+  it('returns assigned branches for CASHIER with assignments', async () => {
+    const prisma = mockPrisma();
+    (prisma.membership.findUnique as jest.Mock).mockResolvedValue({
+      id: 'membership-1',
+      role: { code: 'CASHIER' },
+      isOwner: false,
+      status: 'ACTIVE',
+    });
+    (prisma.membershipBranchAssignment.findMany as jest.Mock).mockResolvedValue([
+      {
+        branch: ACTIVE_BRANCH,
+      },
+    ]);
 
     const service = new MembershipService(prisma);
     const result = await service.getAccessibleBranches('user-1', 'business-1');
@@ -278,7 +381,7 @@ describe('MembershipService.validateBranchAccess', () => {
     expect(prisma.branch.findUnique).not.toHaveBeenCalled();
   });
 
-  it('allows access when user has no assignments but branch exists and is active', async () => {
+  it('allows access for OWNER with no assignments when branch exists and is active', async () => {
     const prisma = mockPrisma();
     (prisma.membership.findUnique as jest.Mock).mockResolvedValue({
       id: 'membership-1',
@@ -288,6 +391,98 @@ describe('MembershipService.validateBranchAccess', () => {
     });
     (prisma.membershipBranchAssignment.findMany as jest.Mock).mockResolvedValue([]);
     (prisma.branch.findUnique as jest.Mock).mockResolvedValue(ACTIVE_BRANCH);
+
+    const service = new MembershipService(prisma);
+
+    await expect(
+      service.validateBranchAccess('user-1', 'business-1', 'branch-1'),
+    ).resolves.toBeUndefined();
+  });
+
+  it('allows access for BUSINESS_ADMIN with no assignments when branch exists and is active', async () => {
+    const prisma = mockPrisma();
+    (prisma.membership.findUnique as jest.Mock).mockResolvedValue({
+      id: 'membership-1',
+      role: { code: 'BUSINESS_ADMIN' },
+      isOwner: false,
+      status: 'ACTIVE',
+    });
+    (prisma.membershipBranchAssignment.findMany as jest.Mock).mockResolvedValue([]);
+    (prisma.branch.findUnique as jest.Mock).mockResolvedValue(ACTIVE_BRANCH);
+
+    const service = new MembershipService(prisma);
+
+    await expect(
+      service.validateBranchAccess('user-1', 'business-1', 'branch-1'),
+    ).resolves.toBeUndefined();
+  });
+
+  it('throws ForbiddenException for MANAGER with no assignments', async () => {
+    const prisma = mockPrisma();
+    (prisma.membership.findUnique as jest.Mock).mockResolvedValue({
+      id: 'membership-1',
+      role: { code: 'MANAGER' },
+      isOwner: false,
+      status: 'ACTIVE',
+    });
+    (prisma.membershipBranchAssignment.findMany as jest.Mock).mockResolvedValue([]);
+
+    const service = new MembershipService(prisma);
+
+    await expect(service.validateBranchAccess('user-1', 'business-1', 'branch-1')).rejects.toThrow(
+      ForbiddenException,
+    );
+    expect(prisma.branch.findUnique).not.toHaveBeenCalled();
+  });
+
+  it('throws ForbiddenException for CASHIER with no assignments', async () => {
+    const prisma = mockPrisma();
+    (prisma.membership.findUnique as jest.Mock).mockResolvedValue({
+      id: 'membership-1',
+      role: { code: 'CASHIER' },
+      isOwner: false,
+      status: 'ACTIVE',
+    });
+    (prisma.membershipBranchAssignment.findMany as jest.Mock).mockResolvedValue([]);
+
+    const service = new MembershipService(prisma);
+
+    await expect(service.validateBranchAccess('user-1', 'business-1', 'branch-1')).rejects.toThrow(
+      ForbiddenException,
+    );
+    expect(prisma.branch.findUnique).not.toHaveBeenCalled();
+  });
+
+  it('allows access for MANAGER with assignment to the branch', async () => {
+    const prisma = mockPrisma();
+    (prisma.membership.findUnique as jest.Mock).mockResolvedValue({
+      id: 'membership-1',
+      role: { code: 'MANAGER' },
+      isOwner: false,
+      status: 'ACTIVE',
+    });
+    (prisma.membershipBranchAssignment.findMany as jest.Mock).mockResolvedValue([
+      { branchId: 'branch-1' },
+    ]);
+
+    const service = new MembershipService(prisma);
+
+    await expect(
+      service.validateBranchAccess('user-1', 'business-1', 'branch-1'),
+    ).resolves.toBeUndefined();
+  });
+
+  it('allows access for CASHIER with assignment to the branch', async () => {
+    const prisma = mockPrisma();
+    (prisma.membership.findUnique as jest.Mock).mockResolvedValue({
+      id: 'membership-1',
+      role: { code: 'CASHIER' },
+      isOwner: false,
+      status: 'ACTIVE',
+    });
+    (prisma.membershipBranchAssignment.findMany as jest.Mock).mockResolvedValue([
+      { branchId: 'branch-1' },
+    ]);
 
     const service = new MembershipService(prisma);
 
@@ -315,7 +510,7 @@ describe('MembershipService.validateBranchAccess', () => {
     );
   });
 
-  it('throws NotFoundException when branch does not exist', async () => {
+  it('throws NotFoundException when branch does not exist (OWNER)', async () => {
     const prisma = mockPrisma();
     (prisma.membership.findUnique as jest.Mock).mockResolvedValue({
       id: 'membership-1',
@@ -333,7 +528,7 @@ describe('MembershipService.validateBranchAccess', () => {
     );
   });
 
-  it('throws ForbiddenException when branch is not active', async () => {
+  it('throws ForbiddenException when branch is not active (OWNER)', async () => {
     const prisma = mockPrisma();
     (prisma.membership.findUnique as jest.Mock).mockResolvedValue({
       id: 'membership-1',
@@ -487,6 +682,75 @@ describe('MembershipService.getBusinessContext', () => {
 
     await expect(service.getBusinessContext('user-1', 'business-1')).rejects.toThrow(
       NotFoundException,
+    );
+  });
+});
+
+// ---------------------------------------------------------------------------
+// MembershipService.validateAdminAccess
+// ---------------------------------------------------------------------------
+
+describe('MembershipService.validateAdminAccess', () => {
+  function membershipWithRole(roleCode: string, status = 'ACTIVE') {
+    return {
+      id: 'membership-1',
+      role: { code: roleCode },
+      isOwner: roleCode === 'OWNER',
+      status,
+    };
+  }
+
+  it.each(['OWNER', 'BUSINESS_ADMIN'])('allows %s', async (roleCode) => {
+    const prisma = mockPrisma();
+    (prisma.membership.findUnique as jest.Mock).mockResolvedValue(membershipWithRole(roleCode));
+
+    const service = new MembershipService(prisma);
+    const result = await service.validateAdminAccess('user-1', 'business-1');
+
+    expect(result.roleCode).toBe(roleCode);
+  });
+
+  it.each(['MANAGER', 'CASHIER', 'STAFF'])(
+    'rejects non-admin role %s even with branch assignments',
+    async (roleCode) => {
+      const prisma = mockPrisma();
+      (prisma.membership.findUnique as jest.Mock).mockResolvedValue(membershipWithRole(roleCode));
+      // Branch assignments must NOT grant admin access — the method must not
+      // even consult them.
+      (prisma.membershipBranchAssignment.findMany as jest.Mock).mockResolvedValue([
+        { branchId: 'branch-1' },
+      ]);
+
+      const service = new MembershipService(prisma);
+
+      await expect(service.validateAdminAccess('user-1', 'business-1')).rejects.toThrow(
+        ForbiddenException,
+      );
+      expect(prisma.membershipBranchAssignment.findMany).not.toHaveBeenCalled();
+    },
+  );
+
+  it('rejects when user has no membership', async () => {
+    const prisma = mockPrisma();
+    (prisma.membership.findUnique as jest.Mock).mockResolvedValue(null);
+
+    const service = new MembershipService(prisma);
+
+    await expect(service.validateAdminAccess('user-1', 'business-1')).rejects.toThrow(
+      ForbiddenException,
+    );
+  });
+
+  it('rejects suspended membership even for OWNER role', async () => {
+    const prisma = mockPrisma();
+    (prisma.membership.findUnique as jest.Mock).mockResolvedValue(
+      membershipWithRole('OWNER', 'SUSPENDED'),
+    );
+
+    const service = new MembershipService(prisma);
+
+    await expect(service.validateAdminAccess('user-1', 'business-1')).rejects.toThrow(
+      ForbiddenException,
     );
   });
 });

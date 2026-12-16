@@ -1,0 +1,255 @@
+import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
+import { EmployeesService } from './employees.service';
+import type { PrismaService } from '../database/prisma.service';
+import type { MembershipService } from '../business/services/membership.service';
+
+const BIZ = '11111111-1111-1111-1111-111111111111';
+const EMP = '22222222-2222-2222-2222-222222222222';
+const BR = '33333333-3333-3333-3333-333333333333';
+
+function employeeRow(over: Record<string, unknown> = {}) {
+  return {
+    id: EMP,
+    businessId: BIZ,
+    userId: null,
+    employeeCode: 'EMP-0001',
+    fullName: 'Aster Bekele',
+    phone: null,
+    email: null,
+    status: 'ACTIVE',
+    hiredAt: null,
+    createdAt: new Date('2025-01-01'),
+    updatedAt: new Date('2025-01-01'),
+    branchAssignments: [],
+    ...over,
+  };
+}
+
+type MockPrisma = ReturnType<typeof buildMockPrisma>;
+
+function buildMockPrisma() {
+  return {
+    employee: {
+      findMany: jest.fn(),
+      findFirst: jest.fn(),
+      count: jest.fn(),
+      create: jest.fn(),
+      update: jest.fn(),
+    },
+    employeeBranchAssignment: {
+      findMany: jest.fn(),
+      updateMany: jest.fn(),
+      createMany: jest.fn(),
+    },
+    employmentStatusHistory: { create: jest.fn() },
+    membership: { findMany: jest.fn() },
+    branch: { count: jest.fn() },
+    role: { findFirst: jest.fn() },
+    invitation: { findFirst: jest.fn(), create: jest.fn() },
+    $transaction: jest.fn((fn: (tx: unknown) => Promise<unknown>) => fn(mockTx())),
+  } as unknown as jest.Mocked<PrismaService>;
+}
+
+function mockTx() {
+  return {
+    employee: { update: jest.fn().mockResolvedValue({}) },
+    employeeBranchAssignment: {
+      findMany: jest.fn(),
+      updateMany: jest.fn(),
+      createMany: jest.fn(),
+    },
+    employmentStatusHistory: { create: jest.fn() },
+  };
+}
+
+function mockPrisma(): MockPrisma {
+  return buildMockPrisma();
+}
+
+function mockMembership(): jest.Mocked<MembershipService> {
+  return {
+    validateBusinessAccess: jest.fn().mockResolvedValue({
+      membershipId: 'mem-1',
+      roleCode: 'OWNER',
+      isOwner: true,
+      status: 'ACTIVE',
+    }),
+  } as unknown as jest.Mocked<MembershipService>;
+}
+
+describe('EmployeesService', () => {
+  let prisma: ReturnType<typeof mockPrisma>;
+  let membership: ReturnType<typeof mockMembership>;
+  let service: EmployeesService;
+
+  beforeEach(() => {
+    prisma = mockPrisma();
+    membership = mockMembership();
+    service = new EmployeesService(prisma, membership);
+  });
+
+  it('lists employees scoped to the business with branch data', async () => {
+    (prisma.employee.findMany as jest.Mock).mockResolvedValue([
+      employeeRow({
+        branchAssignments: [{ branch: { id: BR, name: 'Main' } }],
+      }),
+    ]);
+    (prisma.membership.findMany as jest.Mock).mockResolvedValue([]);
+
+    const res = await service.list(BIZ, {});
+    expect(prisma.employee.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: expect.objectContaining({ businessId: BIZ }) }),
+    );
+    expect(res).toHaveLength(1);
+    expect(res[0]!.branches).toEqual([{ id: BR, name: 'Main' }]);
+    expect(res[0]!.roleCode).toBeUndefined();
+  });
+
+  it('attaches the membership role code for linked accounts', async () => {
+    (prisma.employee.findMany as jest.Mock).mockResolvedValue([employeeRow({ userId: 'user-9' })]);
+    (prisma.membership.findMany as jest.Mock).mockResolvedValue([
+      { userId: 'user-9', role: { code: 'MANAGER' } },
+    ]);
+    const res = await service.list(BIZ, {});
+    expect(res[0]!.roleCode).toBe('MANAGER');
+  });
+
+  it('creates an employee with generated code and branch assignments', async () => {
+    (prisma.branch.count as jest.Mock).mockResolvedValue(1);
+    (prisma.employee.count as jest.Mock).mockResolvedValue(0);
+    (prisma.employee.findFirst as jest.Mock).mockResolvedValue(null);
+    (prisma.employee.create as jest.Mock).mockImplementation(({ data }) =>
+      Promise.resolve(
+        employeeRow({
+          employeeCode: data.employeeCode,
+          fullName: data.fullName,
+          branchAssignments: (data.branchAssignments?.create ?? []).map(
+            (c: { branchId: string }) => ({
+              branch: { id: c.branchId, name: 'Main' },
+            }),
+          ),
+        }),
+      ),
+    );
+
+    const res = await service.create(BIZ, {
+      fullName: '  New Hire  ',
+      branchIds: [BR],
+    });
+    expect(res.employeeCode).toBe('EMP-0001');
+    expect(res.fullName).toBe('New Hire');
+    expect(res.branches).toEqual([{ id: BR, name: 'Main' }]);
+    expect(prisma.employee.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ businessId: BIZ, employeeCode: 'EMP-0001' }),
+      }),
+    );
+  });
+
+  it('rejects invalid branch ids and duplicate codes', async () => {
+    (prisma.branch.count as jest.Mock).mockResolvedValue(0);
+    await expect(service.create(BIZ, { fullName: 'X', branchIds: [BR] })).rejects.toBeInstanceOf(
+      BadRequestException,
+    );
+
+    (prisma.branch.count as jest.Mock).mockResolvedValue(1);
+    (prisma.employee.count as jest.Mock).mockResolvedValue(0);
+    (prisma.employee.findFirst as jest.Mock).mockResolvedValue({ id: 'other' });
+    await expect(
+      service.create(BIZ, { fullName: 'X', employeeCode: 'EMP-0001' }),
+    ).rejects.toBeInstanceOf(ConflictException);
+  });
+
+  it('throws NotFound for employees outside the tenant', async () => {
+    (prisma.employee.findFirst as jest.Mock).mockResolvedValue(null);
+    await expect(service.get(BIZ, EMP)).rejects.toBeInstanceOf(NotFoundException);
+    await expect(service.update(BIZ, EMP, { fullName: 'Y' })).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
+    await expect(service.setStatus(BIZ, EMP, 'SUSPENDED')).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
+  });
+
+  it('suspends and reactivates with status history', async () => {
+    (prisma.employee.findFirst as jest.Mock).mockResolvedValue({
+      id: EMP,
+      status: 'ACTIVE',
+    });
+    (prisma.employee.update as jest.Mock).mockResolvedValue({});
+    const tx = {
+      employee: { update: jest.fn().mockResolvedValue({}) },
+      employmentStatusHistory: { create: jest.fn().mockResolvedValue({}) },
+    };
+    (prisma.$transaction as jest.Mock).mockImplementation((fn: (t: unknown) => unknown) => fn(tx));
+    // get() after transaction
+    (prisma.employee.findFirst as jest.Mock)
+      .mockResolvedValueOnce({ id: EMP, status: 'ACTIVE' })
+      .mockResolvedValueOnce(
+        employeeRow({
+          status: 'SUSPENDED',
+          branchAssignments: [{ branch: { id: BR, name: 'Main' } }],
+        }),
+      );
+
+    const res = await service.setStatus(BIZ, EMP, 'SUSPENDED', 'user-1');
+    expect(res.status).toBe('SUSPENDED');
+    expect(tx.employmentStatusHistory.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        employeeId: EMP,
+        status: 'SUSPENDED',
+        changedByUserId: 'user-1',
+      }),
+    });
+  });
+
+  it('blocks edits and status changes on terminated employees', async () => {
+    (prisma.employee.findFirst as jest.Mock).mockResolvedValue({
+      id: EMP,
+      status: 'TERMINATED',
+    });
+    await expect(service.update(BIZ, EMP, { fullName: 'Y' })).rejects.toBeInstanceOf(
+      BadRequestException,
+    );
+    await expect(service.setStatus(BIZ, EMP, 'ACTIVE')).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('creates a hashed-token invitation for a known role', async () => {
+    (prisma.role.findFirst as jest.Mock).mockResolvedValue({ id: 'role-1', code: 'MANAGER' });
+    (prisma.invitation.findFirst as jest.Mock).mockResolvedValue(null);
+    (prisma.invitation.create as jest.Mock).mockImplementation(({ data }) =>
+      Promise.resolve({
+        id: 'inv-1',
+        email: data.email,
+        status: 'PENDING',
+        expiresAt: data.expiresAt,
+        role: { code: 'MANAGER' },
+      }),
+    );
+
+    const res = await service.invite('user-1', BIZ, {
+      fullName: 'Hanna',
+      email: 'Hanna@Demo.Example',
+      roleCode: 'MANAGER',
+    });
+    expect(res.status).toBe('PENDING');
+    expect(res.roleCode).toBe('MANAGER');
+    const createArg = (prisma.invitation.create as jest.Mock).mock.calls[0]![0];
+    expect(createArg.data.tokenHash).toMatch(/^[a-f0-9]{64}$/);
+    expect(createArg.data.invitedByMembershipId).toBe('mem-1');
+    expect(membership.validateBusinessAccess).toHaveBeenCalledWith('user-1', BIZ);
+  });
+
+  it('rejects invitations for unknown roles and duplicate pendings', async () => {
+    (prisma.role.findFirst as jest.Mock).mockResolvedValue(null);
+    await expect(
+      service.invite('user-1', BIZ, { fullName: 'X', email: 'x@y.z', roleCode: 'NOPE' }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+
+    (prisma.role.findFirst as jest.Mock).mockResolvedValue({ id: 'r', code: 'CASHIER' });
+    (prisma.invitation.findFirst as jest.Mock).mockResolvedValue({ id: 'inv-old' });
+    await expect(
+      service.invite('user-1', BIZ, { fullName: 'X', email: 'x@y.z', roleCode: 'CASHIER' }),
+    ).rejects.toBeInstanceOf(ConflictException);
+  });
+});

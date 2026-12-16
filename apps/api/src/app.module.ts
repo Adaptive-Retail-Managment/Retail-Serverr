@@ -1,12 +1,17 @@
 import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { ConfigModule } from '@nestjs/config';
+import { ThrottlerModule } from '@nestjs/throttler';
 import { validateEnv } from './config/env.validation';
 import { RequestCorrelationMiddleware } from './common/middleware/request-correlation.middleware';
+import { OriginGuard } from './common/guards/origin.guard';
 import { DatabaseModule } from './database/prisma.module';
 import { HealthModule } from './health/health.module';
 import { IdentityModule } from './identity/identity.module';
 import { BusinessModule } from './business/business.module';
+import { EmployeesModule } from './employees/employees.module';
+import { ProductsModule } from './products/products.module';
+import { ReportsModule } from './reports/reports.module';
 import { JwtAuthGuard } from './identity/guards/jwt-auth.guard';
 
 @Module({
@@ -18,10 +23,18 @@ import { JwtAuthGuard } from './identity/guards/jwt-auth.guard';
       envFilePath: ['.env', '../../.env'],
       validate: validateEnv,
     }),
+    // Global baseline rate limit: 100 requests/minute per IP. Auth endpoints
+    // tighten this further with @Throttle overrides in AuthController.
+    ThrottlerModule.forRoot({
+      throttlers: [{ name: 'default', ttl: 60_000, limit: 100 }],
+    }),
     DatabaseModule,
     HealthModule,
     IdentityModule,
     BusinessModule,
+    EmployeesModule,
+    ProductsModule,
+    ReportsModule,
   ],
   providers: [
     // Global JWT guard — protects every route unless decorated with @Public().
@@ -30,6 +43,12 @@ import { JwtAuthGuard } from './identity/guards/jwt-auth.guard';
     {
       provide: APP_GUARD,
       useClass: JwtAuthGuard,
+    },
+    // CSRF defense-in-depth: rejects state-changing requests whose Origin
+    // header is present and not in the CORS allowlist.
+    {
+      provide: APP_GUARD,
+      useClass: OriginGuard,
     },
   ],
 })

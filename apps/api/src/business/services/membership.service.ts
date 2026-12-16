@@ -179,12 +179,18 @@ export class MembershipService {
 
   /**
    * Get all branches for a business that the user has access to
-   * If the user has branch assignments, only return those branches
-   * Otherwise, return all active branches for the business
+   *
+   * Role-based access policy:
+   * - OWNER: Can access all active branches without assignments
+   * - BUSINESS_ADMIN: Can access all active branches without assignments (for viewing)
+   * - MANAGER: Must have explicit branch assignments; no assignments means no access
+   * - CASHIER: Must have explicit branch assignments; no assignments means no access
+   * - Other roles: Follow least-privilege; must have assignments
    */
   async getAccessibleBranches(userId: string, businessId: string): Promise<BranchSummary[]> {
-    // First validate business access
-    await this.validateBusinessAccess(userId, businessId);
+    // First validate business access and get role
+    const membership = await this.validateBusinessAccess(userId, businessId);
+    const roleCode = membership.roleCode;
 
     // Check if user has specific branch assignments
     const branchAssignments = await this.prisma.membershipBranchAssignment.findMany({
@@ -208,7 +214,7 @@ export class MembershipService {
       },
     });
 
-    // If user has branch assignments, return only those
+    // If user has branch assignments, return only those (regardless of role)
     if (branchAssignments.length > 0) {
       return branchAssignments.map((ba) => ({
         id: ba.branch.id,
@@ -219,33 +225,51 @@ export class MembershipService {
       }));
     }
 
-    // Otherwise, return all active branches for the business
-    const branches = await this.prisma.branch.findMany({
-      where: {
-        businessId,
-        isActive: true,
-      },
-      select: {
-        id: true,
-        businessId: true,
-        name: true,
-        code: true,
-        isActive: true,
-      },
-      orderBy: {
-        name: 'asc',
-      },
-    });
+    // If no assignments, check role-based policy
+    // OWNER and BUSINESS_ADMIN can access all branches without assignments
+    if (roleCode === 'OWNER' || roleCode === 'BUSINESS_ADMIN') {
+      const branches = await this.prisma.branch.findMany({
+        where: {
+          businessId,
+          isActive: true,
+        },
+        select: {
+          id: true,
+          businessId: true,
+          name: true,
+          code: true,
+          isActive: true,
+        },
+        orderBy: {
+          name: 'asc',
+        },
+      });
 
-    return branches;
+      return branches;
+    }
+
+    // MANAGER, CASHIER, and other roles MUST have branch assignments
+    // No assignments means no branch access
+    this.logger.warn(
+      `User ${userId} with role ${roleCode} has no branch assignments in business ${businessId}`,
+    );
+    return [];
   }
 
   /**
    * Validate that a user has access to a specific branch
+   *
+   * Role-based access policy:
+   * - OWNER: Can access any active branch without assignments
+   * - BUSINESS_ADMIN: Can access any active branch without assignments (for viewing)
+   * - MANAGER: Must have explicit branch assignment to the branch
+   * - CASHIER: Must have explicit branch assignment to the branch
+   * - Other roles: Follow least-privilege; must have assignment
    */
   async validateBranchAccess(userId: string, businessId: string, branchId: string): Promise<void> {
-    // First validate business access
-    await this.validateBusinessAccess(userId, businessId);
+    // First validate business access and get role
+    const membership = await this.validateBusinessAccess(userId, businessId);
+    const roleCode = membership.roleCode;
 
     // Check if user has specific branch assignments
     const branchAssignments = await this.prisma.membershipBranchAssignment.findMany({
@@ -271,23 +295,79 @@ export class MembershipService {
       return;
     }
 
-    // Otherwise, check if branch exists and belongs to the business
-    const branch = await this.prisma.branch.findUnique({
-      where: {
-        businessId_id: {
-          businessId,
-          id: branchId,
+    // If no assignments, check role-based policy
+    // OWNER and BUSINESS_ADMIN can access any branch without assignments
+    if (roleCode === 'OWNER' || roleCode === 'BUSINESS_ADMIN') {
+      // Check if branch exists and belongs to the business
+      const branch = await this.prisma.branch.findUnique({
+        where: {
+          businessId_id: {
+            businessId,
+            id: branchId,
+          },
         },
+      });
+
+      if (!branch) {
+        throw new NotFoundException('Branch not found');
+      }
+
+      if (!branch.isActive) {
+        throw new ForbiddenException('Branch is not active');
+      }
+
+      return;
+    }
+
+    // MANAGER, CASHIER, and other roles MUST have branch assignments
+    // No assignments means no branch access
+    this.logger.warn(
+      `User ${userId} with role ${roleCode} attempted to access branch ${branchId} without assignment in business ${businessId}`,
+    );
+    throw new ForbiddenException('You do not have access to this branch');
+  }
+
+  /**
+   * Validate that a user holds an administrative role (OWNER or
+   * BUSINESS_ADMIN) with an ACTIVE membership in the given business.
+   *
+   * Used for business/branch administration: branch creation, branch status
+   * changes, and business status changes. MANAGER, CASHIER and other
+   * non-admin roles are rejected even when they hold branch assignments —
+   * assignments grant operational access, not administrative control.
+   *
+   * Returns the validated membership info for callers that need the role.
+   */
+  async validateAdminAccess(
+    userId: string,
+    businessId: string,
+  ): Promise<{ membershipId: string; roleCode: string; isOwner: boolean; status: string }> {
+    const membership = await this.validateBusinessAccess(userId, businessId);
+
+    if (membership.roleCode !== 'OWNER' && membership.roleCode !== 'BUSINESS_ADMIN') {
+      this.logger.warn(
+        `User ${userId} with role ${membership.roleCode} attempted an admin operation on business ${businessId}`,
+      );
+      throw new ForbiddenException('You do not have administrative access to this business');
+    }
+
+    return membership;
+  }
+
+  /**
+   * Branch ids explicitly assigned to the user's membership in a business.
+   * Empty array means unrestricted branch access (all active branches).
+   */
+  async getBranchAssignmentIds(userId: string, businessId: string): Promise<string[]> {
+    const assignments = await this.prisma.membershipBranchAssignment.findMany({
+      where: {
+        businessId,
+        membership: { userId },
+        revokedAt: null,
       },
+      select: { branchId: true },
     });
-
-    if (!branch) {
-      throw new NotFoundException('Branch not found');
-    }
-
-    if (!branch.isActive) {
-      throw new ForbiddenException('Branch is not active');
-    }
+    return assignments.map((a) => a.branchId);
   }
 
   /**

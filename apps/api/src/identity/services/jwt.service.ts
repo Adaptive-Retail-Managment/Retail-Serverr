@@ -1,7 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService as NestJwtService } from '@nestjs/jwt';
-import * as argon2 from 'argon2';
+import { createHash, randomUUID } from 'node:crypto';
 
 @Injectable()
 export class JwtService {
@@ -31,6 +31,11 @@ export class JwtService {
     }
   }
 
+  /** Access-token lifetime in seconds (JWT_ACCESS_EXPIRY, default 900). */
+  getAccessTokenTtlSeconds(): number {
+    return this.config.get<number>('JWT_ACCESS_EXPIRY', 900);
+  }
+
   /**
    * Generate a refresh token
    * Refresh tokens are stored hashed in the database
@@ -38,7 +43,10 @@ export class JwtService {
   async generateRefreshToken(): Promise<string> {
     try {
       return await this.jwtService.signAsync(
-        {},
+        // jti guarantees uniqueness: an empty payload would produce identical
+        // tokens (and identical refreshHash values) for sessions created in
+        // the same second, violating the refreshHash unique constraint.
+        { jti: randomUUID() },
         {
           expiresIn: '7d', // 7 days
         },
@@ -74,14 +82,16 @@ export class JwtService {
   }
 
   /**
-   * Hash a refresh token for database storage
+   * Hash a refresh token for database storage/lookup.
+   *
+   * MUST be deterministic: the same token has to produce the same hash at
+   * store time (createSession) and lookup time (validateSession /
+   * rotateRefreshToken). argon2 is intentionally NOT used here — its random
+   * salt would make every lookup miss. Refresh tokens are high-entropy
+   * JWTs, so a plain SHA-256 is the correct primitive (argon2 remains in
+   * use for password hashing only).
    */
   async hashRefreshToken(token: string): Promise<string> {
-    return await argon2.hash(token, {
-      type: argon2.argon2id,
-      memoryCost: 65536,
-      timeCost: 2,
-      parallelism: 2,
-    });
+    return createHash('sha256').update(token, 'utf8').digest('hex');
   }
 }

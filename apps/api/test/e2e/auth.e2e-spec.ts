@@ -318,7 +318,7 @@ describe('POST /api/v1/auth/login', () => {
     if (app) await app.close();
   });
 
-  it('returns 200 with accessToken, refreshToken and user on valid credentials', async () => {
+  it('returns 200 with accessToken and user; refresh token only via httpOnly cookie', async () => {
     const user = {
       ...ACTIVE_USER,
       credential: { ...ACTIVE_USER.credential, passwordHash: realPasswordHash },
@@ -341,7 +341,11 @@ describe('POST /api/v1/auth/login', () => {
       .expect(200);
 
     expect(typeof res.body.accessToken).toBe('string');
-    expect(typeof res.body.refreshToken).toBe('string');
+    // Refresh token must NOT appear in the body — it travels only in the
+    // httpOnly cookie.
+    expect(res.body.refreshToken).toBeUndefined();
+    const setCookie = res.headers['set-cookie'];
+    expect(Array.isArray(setCookie) ? setCookie.join(';') : String(setCookie)).toContain('arp_rt=');
     expect(res.body.user).toMatchObject({ id: user.id, email: user.email });
     // Tokens must not be empty
     expect(res.body.accessToken.length).toBeGreaterThan(20);

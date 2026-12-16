@@ -122,6 +122,7 @@ export class AuthService {
    */
   async login(dto: LoginDto): Promise<{
     accessToken: string;
+    expiresIn: number;
     refreshToken: string;
     user: { id: string; email: string; fullName: string };
   }> {
@@ -165,12 +166,12 @@ export class AuthService {
 
     this.logger.log(`User logged in: ${user.email}`);
 
-    // Return refresh token (hash is stored in DB, we return the raw token)
-    // Note: In production, the refresh token should be set as an httpOnly cookie
-    // For now, we return the raw token in the response body
+    // The controller moves the refresh token into an httpOnly cookie and
+    // strips it from the response body — it is never exposed to page script.
 
     return {
       accessToken,
+      expiresIn: this.jwt.getAccessTokenTtlSeconds(),
       refreshToken,
       user: {
         id: user.id,
@@ -183,7 +184,9 @@ export class AuthService {
   /**
    * Refresh access token using refresh token
    */
-  async refresh(refreshToken: string): Promise<{ accessToken: string; refreshToken: string }> {
+  async refresh(
+    refreshToken: string,
+  ): Promise<{ accessToken: string; expiresIn: number; refreshToken: string }> {
     const result = await this.session.validateSession(refreshToken);
     if (!result) {
       throw new UnauthorizedException('Invalid refresh token');
@@ -200,6 +203,7 @@ export class AuthService {
 
     return {
       accessToken,
+      expiresIn: this.jwt.getAccessTokenTtlSeconds(),
       refreshToken: rotation.newRefreshToken,
     };
   }

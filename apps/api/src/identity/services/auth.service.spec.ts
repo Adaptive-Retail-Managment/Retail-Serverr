@@ -36,6 +36,7 @@ function mockJwtSvc(overrides: Partial<JwtService> = {}): jest.Mocked<JwtService
     verifyAccessToken: jest.fn(),
     verifyRefreshToken: jest.fn(),
     hashRefreshToken: jest.fn(),
+    getAccessTokenTtlSeconds: jest.fn().mockReturnValue(900),
     ...overrides,
   } as unknown as jest.Mocked<JwtService>;
 }

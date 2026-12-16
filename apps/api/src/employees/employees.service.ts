@@ -1,0 +1,353 @@
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
+import { createHash, randomBytes } from 'crypto';
+import { Prisma } from '@prisma/client';
+import { PrismaService } from '../database/prisma.service';
+import { MembershipService } from '../business/services/membership.service';
+import type {
+  CreateEmployeeDto,
+  CreateInvitationDto,
+  EmployeeQueryDto,
+  EmployeeResponseDto,
+  InvitationResponseDto,
+  UpdateEmployeeDto,
+} from './dto/employee.dto';
+
+const INVITATION_TTL_DAYS = 7;
+const TERMINAL_STATUSES = new Set(['TERMINATED']);
+
+interface EmployeeWithRelations {
+  id: string;
+  businessId: string;
+  userId: string | null;
+  employeeCode: string;
+  fullName: string;
+  phone: string | null;
+  email: string | null;
+  status: string;
+  hiredAt: Date | null;
+  createdAt: Date;
+  updatedAt: Date;
+  branchAssignments: {
+    branch: { id: string; name: string };
+  }[];
+}
+
+/**
+ * Employees module — HR records plus digital-account invitations.
+ *
+ tenants are isolated by `businessId` on every query; the route guards
+ * (BusinessAccessGuard + PermissionGuard with `employees.manage`) enforce
+ * authentication and permission before this service runs.
+ */
+@Injectable()
+export class EmployeesService {
+  private readonly logger = new Logger(EmployeesService.name);
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly membershipService: MembershipService,
+  ) {}
+
+  private toResponse(e: EmployeeWithRelations, roleCode?: string): EmployeeResponseDto {
+    return {
+      id: e.id,
+      businessId: e.businessId,
+      employeeCode: e.employeeCode,
+      fullName: e.fullName,
+      phone: e.phone ?? undefined,
+      email: e.email ?? undefined,
+      status: e.status,
+      hiredAt: e.hiredAt?.toISOString().slice(0, 10),
+      createdAt: e.createdAt.toISOString(),
+      updatedAt: e.updatedAt.toISOString(),
+      roleCode,
+      branches: e.branchAssignments.map((ba) => ({
+        id: ba.branch.id,
+        name: ba.branch.name,
+      })),
+    };
+  }
+
+  /** Role codes for employees that have a linked user account. */
+  private async roleCodesFor(
+    businessId: string,
+    userIds: (string | null)[],
+  ): Promise<Map<string, string>> {
+    const ids = [...new Set(userIds.filter((u): u is string => !!u))];
+    if (ids.length === 0) return new Map();
+    const memberships = await this.prisma.membership.findMany({
+      where: { businessId, userId: { in: ids }, status: 'ACTIVE' },
+      select: { userId: true, role: { select: { code: true } } },
+    });
+    return new Map(memberships.map((m) => [m.userId, m.role.code]));
+  }
+
+  private async validateBranches(businessId: string, branchIds: string[]): Promise<void> {
+    if (branchIds.length === 0) return;
+    const count = await this.prisma.branch.count({
+      where: { businessId, id: { in: branchIds }, isActive: true },
+    });
+    if (count !== new Set(branchIds).size) {
+      throw new BadRequestException('One or more branches are invalid for this business');
+    }
+  }
+
+  private async nextEmployeeCode(businessId: string): Promise<string> {
+    const count = await this.prisma.employee.count({ where: { businessId } });
+    for (let i = count + 1; i < count + 1000; i++) {
+      const code = `EMP-${String(i).padStart(4, '0')}`;
+      const exists = await this.prisma.employee.findFirst({
+        where: { businessId, employeeCode: code },
+        select: { id: true },
+      });
+      if (!exists) return code;
+    }
+    throw new ConflictException('Could not allocate an employee code');
+  }
+
+  async list(businessId: string, query: EmployeeQueryDto): Promise<EmployeeResponseDto[]> {
+    const employees = (await this.prisma.employee.findMany({
+      where: {
+        businessId,
+        ...(query.status ? { status: query.status } : {}),
+        ...(query.search
+          ? {
+              OR: [
+                { fullName: { contains: query.search, mode: 'insensitive' } },
+                { employeeCode: { contains: query.search, mode: 'insensitive' } },
+                { email: { contains: query.search, mode: 'insensitive' } },
+              ],
+            }
+          : {}),
+      },
+      include: {
+        branchAssignments: {
+          where: { endAt: null },
+          include: { branch: { select: { id: true, name: true } } },
+        },
+      },
+      orderBy: { employeeCode: 'asc' },
+    })) as EmployeeWithRelations[];
+
+    const roles = await this.roleCodesFor(
+      businessId,
+      employees.map((e) => e.userId),
+    );
+    return employees.map((e) => this.toResponse(e, e.userId ? roles.get(e.userId) : undefined));
+  }
+
+  async get(businessId: string, employeeId: string): Promise<EmployeeResponseDto> {
+    const employee = (await this.prisma.employee.findFirst({
+      where: { businessId, id: employeeId },
+      include: {
+        branchAssignments: {
+          where: { endAt: null },
+          include: { branch: { select: { id: true, name: true } } },
+        },
+      },
+    })) as EmployeeWithRelations | null;
+    if (!employee) throw new NotFoundException('Employee not found');
+    const roles = await this.roleCodesFor(businessId, [employee.userId]);
+    return this.toResponse(employee, employee.userId ? roles.get(employee.userId) : undefined);
+  }
+
+  async create(businessId: string, dto: CreateEmployeeDto): Promise<EmployeeResponseDto> {
+    await this.validateBranches(businessId, dto.branchIds ?? []);
+
+    const employeeCode = dto.employeeCode?.trim() || (await this.nextEmployeeCode(businessId));
+    const clash = await this.prisma.employee.findFirst({
+      where: { businessId, employeeCode },
+      select: { id: true },
+    });
+    if (clash) throw new ConflictException('Employee code already exists');
+
+    try {
+      const created = (await this.prisma.employee.create({
+        data: {
+          businessId,
+          employeeCode,
+          fullName: dto.fullName.trim(),
+          phone: dto.phone,
+          email: dto.email?.toLowerCase(),
+          hiredAt: dto.hiredAt ? new Date(dto.hiredAt) : undefined,
+          branchAssignments: dto.branchIds?.length
+            ? {
+                create: dto.branchIds.map((branchId) => ({ businessId, branchId })),
+              }
+            : undefined,
+        },
+        include: {
+          branchAssignments: {
+            include: { branch: { select: { id: true, name: true } } },
+          },
+        },
+      })) as EmployeeWithRelations;
+      return this.toResponse(created);
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+        throw new ConflictException('Employee code already exists');
+      }
+      throw error;
+    }
+  }
+
+  async update(
+    businessId: string,
+    employeeId: string,
+    dto: UpdateEmployeeDto,
+  ): Promise<EmployeeResponseDto> {
+    const existing = await this.prisma.employee.findFirst({
+      where: { businessId, id: employeeId },
+      select: { id: true, status: true },
+    });
+    if (!existing) throw new NotFoundException('Employee not found');
+    if (existing.status === 'TERMINATED') {
+      throw new BadRequestException('Terminated employees cannot be edited');
+    }
+    if (dto.branchIds) await this.validateBranches(businessId, dto.branchIds);
+
+    await this.prisma.$transaction(async (tx) => {
+      await tx.employee.update({
+        where: { businessId_id: { businessId, id: employeeId } },
+        data: {
+          ...(dto.fullName !== undefined ? { fullName: dto.fullName.trim() } : {}),
+          ...(dto.phone !== undefined ? { phone: dto.phone } : {}),
+          ...(dto.email !== undefined ? { email: dto.email?.toLowerCase() || null } : {}),
+          ...(dto.hiredAt !== undefined
+            ? { hiredAt: dto.hiredAt ? new Date(dto.hiredAt) : null }
+            : {}),
+        },
+      });
+
+      if (dto.branchIds) {
+        const wanted = new Set(dto.branchIds);
+        const current = await tx.employeeBranchAssignment.findMany({
+          where: { businessId, employeeId, endAt: null },
+          select: { id: true, branchId: true },
+        });
+        const currentIds = new Set(current.map((c) => c.branchId));
+        const toEnd = current.filter((c) => !wanted.has(c.branchId)).map((c) => c.id);
+        const toAdd = dto.branchIds.filter((id) => !currentIds.has(id));
+        if (toEnd.length > 0) {
+          await tx.employeeBranchAssignment.updateMany({
+            where: { id: { in: toEnd } },
+            data: { endAt: new Date() },
+          });
+        }
+        if (toAdd.length > 0) {
+          await tx.employeeBranchAssignment.createMany({
+            data: toAdd.map((branchId) => ({ businessId, employeeId, branchId })),
+          });
+        }
+      }
+    });
+
+    return this.get(businessId, employeeId);
+  }
+
+  async setStatus(
+    businessId: string,
+    employeeId: string,
+    status: 'ACTIVE' | 'SUSPENDED' | 'TERMINATED',
+    actorUserId?: string,
+  ): Promise<EmployeeResponseDto> {
+    const existing = await this.prisma.employee.findFirst({
+      where: { businessId, id: employeeId },
+      select: { id: true, status: true },
+    });
+    if (!existing) throw new NotFoundException('Employee not found');
+    if (existing.status === status) return this.get(businessId, employeeId);
+    if (TERMINAL_STATUSES.has(existing.status)) {
+      throw new BadRequestException('Terminated employees cannot change status');
+    }
+
+    await this.prisma.$transaction(async (tx) => {
+      await tx.employee.update({
+        where: { businessId_id: { businessId, id: employeeId } },
+        data: {
+          status,
+          deactivatedAt: status === 'ACTIVE' ? null : new Date(),
+        },
+      });
+      await tx.employmentStatusHistory.create({
+        data: {
+          employeeId,
+          status,
+          reason: `changed from ${existing.status}`,
+          changedByUserId: actorUserId,
+        },
+      });
+    });
+
+    this.logger.log(`Employee ${employeeId} status ${existing.status} -> ${status}`);
+    return this.get(businessId, employeeId);
+  }
+
+  async invite(
+    userId: string,
+    businessId: string,
+    dto: CreateInvitationDto,
+  ): Promise<InvitationResponseDto> {
+    const membership = await this.membershipService.validateBusinessAccess(userId, businessId);
+
+    const role = await this.prisma.role.findFirst({
+      where: {
+        code: dto.roleCode,
+        OR: [{ businessId }, { businessId: null, isSystem: true }],
+      },
+      orderBy: { businessId: 'desc' },
+      select: { id: true, code: true },
+    });
+    if (!role) throw new BadRequestException(`Unknown role code: ${dto.roleCode}`);
+
+    const email = dto.email.toLowerCase();
+    const pending = await this.prisma.invitation.findFirst({
+      where: { businessId, email, status: 'PENDING' },
+      select: { id: true },
+    });
+    if (pending) throw new ConflictException('A pending invitation already exists for this email');
+
+    if (dto.branchIds?.length) await this.validateBranches(businessId, dto.branchIds);
+
+    const token = randomBytes(32).toString('base64url');
+    const tokenHash = createHash('sha256').update(token).digest('hex');
+    const expiresAt = new Date(Date.now() + INVITATION_TTL_DAYS * 86_400_000);
+
+    const invitation = await this.prisma.invitation.create({
+      data: {
+        businessId,
+        email,
+        roleId: role.id,
+        invitedByMembershipId: membership.membershipId,
+        tokenHash,
+        expiresAt,
+      },
+      select: {
+        id: true,
+        email: true,
+        status: true,
+        expiresAt: true,
+        role: { select: { code: true } },
+      },
+    });
+
+    // NOTE: the raw token is returned once for delivery out-of-band; only its
+    // hash is persisted. Branch assignments for the invitee are applied when
+    // the invitation is accepted (acceptance endpoint lands with identity).
+    void dto.branchIds;
+    this.logger.log(`Invitation ${invitation.id} created for ${email} in business ${businessId}`);
+    return {
+      id: invitation.id,
+      email: invitation.email,
+      roleCode: invitation.role.code,
+      status: invitation.status,
+      expiresAt: invitation.expiresAt.toISOString(),
+    };
+  }
+}

@@ -13,8 +13,22 @@ async function bootstrap(): Promise<void> {
   const logger = new Logger('Bootstrap');
 
   app.use(helmet());
+  const allowedOrigins = new Set(config.getOrThrow<string[]>('CORS_ORIGINS'));
   app.enableCors({
-    origin: config.getOrThrow<string[]>('CORS_ORIGINS'),
+    // 'null' is the Origin sent by the packaged Electron renderer (file://)
+    // and other non-web embedding contexts; it cannot be used by a remote
+    // website to ride a victim's cookies because such requests would have
+    // to originate from a null-origin context already.
+    origin: (
+      origin: string | undefined,
+      callback: (err: Error | null, allow?: boolean) => void,
+    ) => {
+      if (!origin || origin === 'null' || allowedOrigins.has(origin)) {
+        callback(null, true);
+        return;
+      }
+      callback(null, false);
+    },
     credentials: true,
   });
   app.setGlobalPrefix('api', { exclude: ['health', 'ready'] });
