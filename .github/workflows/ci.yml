@@ -33,7 +33,7 @@ jobs:
     env:
       NODE_ENV: test
       DATABASE_URL: postgresql://arp:ci_ephemeral_pass@localhost:5432/adaptive_retail?schema=public
-      CORS_ORIGINS: http://localhost:5173
+      CORS_ORIGINS: http://localhost:5173,http://localhost:5175
       APP_VERSION: ci
     steps:
       - uses: actions/checkout@v4
@@ -56,6 +56,9 @@ jobs:
 
       - name: Validate Prisma schema
         run: pnpm prisma:validate
+
+      - name: Prepare test database schema
+        run: pnpm --filter @arp/api exec prisma db push --schema prisma/schema.prisma --skip-generate
 
       - name: Check formatting
         run: pnpm format:check

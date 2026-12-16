@@ -685,3 +685,72 @@ describe('MembershipService.getBusinessContext', () => {
     );
   });
 });
+
+// ---------------------------------------------------------------------------
+// MembershipService.validateAdminAccess
+// ---------------------------------------------------------------------------
+
+describe('MembershipService.validateAdminAccess', () => {
+  function membershipWithRole(roleCode: string, status = 'ACTIVE') {
+    return {
+      id: 'membership-1',
+      role: { code: roleCode },
+      isOwner: roleCode === 'OWNER',
+      status,
+    };
+  }
+
+  it.each(['OWNER', 'BUSINESS_ADMIN'])('allows %s', async (roleCode) => {
+    const prisma = mockPrisma();
+    (prisma.membership.findUnique as jest.Mock).mockResolvedValue(membershipWithRole(roleCode));
+
+    const service = new MembershipService(prisma);
+    const result = await service.validateAdminAccess('user-1', 'business-1');
+
+    expect(result.roleCode).toBe(roleCode);
+  });
+
+  it.each(['MANAGER', 'CASHIER', 'STAFF'])(
+    'rejects non-admin role %s even with branch assignments',
+    async (roleCode) => {
+      const prisma = mockPrisma();
+      (prisma.membership.findUnique as jest.Mock).mockResolvedValue(membershipWithRole(roleCode));
+      // Branch assignments must NOT grant admin access — the method must not
+      // even consult them.
+      (prisma.membershipBranchAssignment.findMany as jest.Mock).mockResolvedValue([
+        { branchId: 'branch-1' },
+      ]);
+
+      const service = new MembershipService(prisma);
+
+      await expect(service.validateAdminAccess('user-1', 'business-1')).rejects.toThrow(
+        ForbiddenException,
+      );
+      expect(prisma.membershipBranchAssignment.findMany).not.toHaveBeenCalled();
+    },
+  );
+
+  it('rejects when user has no membership', async () => {
+    const prisma = mockPrisma();
+    (prisma.membership.findUnique as jest.Mock).mockResolvedValue(null);
+
+    const service = new MembershipService(prisma);
+
+    await expect(service.validateAdminAccess('user-1', 'business-1')).rejects.toThrow(
+      ForbiddenException,
+    );
+  });
+
+  it('rejects suspended membership even for OWNER role', async () => {
+    const prisma = mockPrisma();
+    (prisma.membership.findUnique as jest.Mock).mockResolvedValue(
+      membershipWithRole('OWNER', 'SUSPENDED'),
+    );
+
+    const service = new MembershipService(prisma);
+
+    await expect(service.validateAdminAccess('user-1', 'business-1')).rejects.toThrow(
+      ForbiddenException,
+    );
+  });
+});

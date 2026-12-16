@@ -3,6 +3,7 @@ import { PrismaService } from '../../database/prisma.service';
 import { PasswordService } from '../../identity/services/password.service';
 import { SessionService } from '../../identity/services/session.service';
 import { JwtService } from '../../identity/services/jwt.service';
+import { MembershipService } from './membership.service';
 
 interface CreateBusinessDto {
   name: string;
@@ -52,6 +53,7 @@ export class OnboardingService {
     private readonly passwordService: PasswordService,
     private readonly sessionService: SessionService,
     private readonly jwtService: JwtService,
+    private readonly membershipService: MembershipService,
   ) {}
 
   /**
@@ -242,9 +244,12 @@ export class OnboardingService {
   }
 
   /**
-   * Create an additional branch for an existing business
+   * Create an additional branch for an existing business.
+   * Restricted to OWNER / BUSINESS_ADMIN members of that business.
    */
-  async createBranch(businessId: string, name: string, code: string) {
+  async createBranch(userId: string, businessId: string, name: string, code: string) {
+    await this.membershipService.validateAdminAccess(userId, businessId);
+
     const branch = await this.prisma.branch.create({
       data: {
         businessId,
@@ -260,9 +265,16 @@ export class OnboardingService {
   }
 
   /**
-   * Update business status
+   * Update business status.
+   * Restricted to OWNER / BUSINESS_ADMIN members of that business.
    */
-  async updateBusinessStatus(businessId: string, status: 'ACTIVE' | 'SUSPENDED' | 'ARCHIVED') {
+  async updateBusinessStatus(
+    userId: string,
+    businessId: string,
+    status: 'ACTIVE' | 'SUSPENDED' | 'ARCHIVED',
+  ) {
+    await this.membershipService.validateAdminAccess(userId, businessId);
+
     const business = await this.prisma.business.update({
       where: { id: businessId },
       data: { status },
@@ -274,16 +286,34 @@ export class OnboardingService {
   }
 
   /**
-   * Update branch status
+   * Update branch status.
+   *
+   * Authorization: the branch's owning business is resolved server-side from
+   * the branch record — never trusted from the client. The caller must hold
+   * an OWNER or BUSINESS_ADMIN membership in that business. MANAGER, CASHIER
+   * and other roles are forbidden even with branch assignments, and the
+   * check does not require the branch to be currently active so that
+   * administrators can reactivate it.
    */
-  async updateBranchStatus(branchId: string, isActive: boolean) {
-    const branch = await this.prisma.branch.update({
+  async updateBranchStatus(userId: string, branchId: string, isActive: boolean) {
+    const branch = await this.prisma.branch.findUnique({
+      where: { id: branchId },
+      select: { id: true, businessId: true },
+    });
+
+    if (!branch) {
+      throw new NotFoundException('Branch not found');
+    }
+
+    await this.membershipService.validateAdminAccess(userId, branch.businessId);
+
+    const updated = await this.prisma.branch.update({
       where: { id: branchId },
       data: { isActive },
     });
 
     this.logger.log(`Branch status updated: ${branchId} to ${isActive ? 'ACTIVE' : 'INACTIVE'}`);
 
-    return branch;
+    return updated;
   }
 }

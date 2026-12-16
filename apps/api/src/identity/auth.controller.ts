@@ -1,11 +1,30 @@
-import { Controller, Post, Body, HttpCode, HttpStatus, UseGuards, Req, Get } from '@nestjs/common';
+import {
+  Controller,
+  Post,
+  Body,
+  HttpCode,
+  HttpStatus,
+  UseGuards,
+  Req,
+  Res,
+  Get,
+  BadRequestException,
+} from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
+import { Throttle } from '@nestjs/throttler';
 import { AuthService } from './services/auth.service';
 import { LoginDto } from './dto/login.dto';
 import { RefreshDto } from './dto/refresh.dto';
 import { LogoutDto } from './dto/logout.dto';
 import { RegisterDto } from './dto/register.dto';
 import { JwtAuthGuard, Public } from './guards/jwt-auth.guard';
+import {
+  clearRefreshCookie,
+  readRefreshCookie,
+  setRefreshCookie,
+  type CookieBearingRequest,
+  type CookieBearingResponse,
+} from './auth-cookies';
 
 interface AuthenticatedRequest {
   user: { userId: string };
@@ -18,6 +37,7 @@ export class AuthController {
 
   @Post('register')
   @Public()
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({ summary: 'Register a new user' })
   @ApiResponse({ status: 201, description: 'User registered successfully' })
@@ -28,12 +48,19 @@ export class AuthController {
 
   @Post('login')
   @Public()
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Login with email and password' })
   @ApiResponse({ status: 200, description: 'Login successful' })
   @ApiResponse({ status: 401, description: 'Invalid credentials' })
-  async login(@Body() dto: LoginDto) {
-    return this.authService.login(dto);
+  async login(@Body() dto: LoginDto, @Res({ passthrough: true }) res: CookieBearingResponse) {
+    const result = await this.authService.login(dto);
+    // Web transport: httpOnly cookie only — the refresh token is never
+    // returned in the response body (XSS-readable). Cookie attributes are
+    // defined in auth-cookies.ts.
+    setRefreshCookie(res, result.refreshToken);
+    const { refreshToken: _rt, ...body } = result;
+    return body;
   }
 
   @Get('me')
@@ -48,12 +75,24 @@ export class AuthController {
 
   @Post('refresh')
   @Public()
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Refresh access token' })
+  @ApiOperation({ summary: 'Refresh access token (cookie or body transport)' })
   @ApiResponse({ status: 200, description: 'Token refreshed' })
   @ApiResponse({ status: 401, description: 'Invalid refresh token' })
-  async refresh(@Body() dto: RefreshDto) {
-    return this.authService.refresh(dto.refreshToken);
+  async refresh(
+    @Body() dto: RefreshDto,
+    @Req() req: CookieBearingRequest,
+    @Res({ passthrough: true }) res: CookieBearingResponse,
+  ) {
+    const refreshToken = dto.refreshToken ?? readRefreshCookie(req);
+    if (!refreshToken) {
+      throw new BadRequestException('Refresh token required (body or arp_rt cookie)');
+    }
+    const result = await this.authService.refresh(refreshToken);
+    setRefreshCookie(res, result.refreshToken);
+    const { refreshToken: _rt, ...body } = result;
+    return body;
   }
 
   @Post('logout')
@@ -63,8 +102,19 @@ export class AuthController {
   @ApiOperation({ summary: 'Logout current session' })
   @ApiResponse({ status: 200, description: 'Logout successful' })
   @ApiResponse({ status: 401, description: 'Missing or invalid token' })
-  async logout(@Req() req: AuthenticatedRequest, @Body() dto: LogoutDto) {
-    await this.authService.logoutSession(req.user.userId, dto.refreshToken);
+  async logout(
+    @Req() req: AuthenticatedRequest & CookieBearingRequest,
+    @Body() dto: LogoutDto,
+    @Res({ passthrough: true }) res: CookieBearingResponse,
+  ) {
+    const refreshToken = dto.refreshToken ?? readRefreshCookie(req);
+    if (!refreshToken) {
+      // Without the refresh token we cannot identify which session to
+      // revoke — fail loudly rather than silently leaving it alive.
+      throw new BadRequestException('Refresh token required (body or arp_rt cookie)');
+    }
+    await this.authService.logoutSession(req.user.userId, refreshToken);
+    clearRefreshCookie(res);
     return { message: 'Logout successful' };
   }
 

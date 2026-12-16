@@ -46,7 +46,7 @@ export class CategoryService {
         throw new ConflictException('Cannot add child to archived parent category');
       }
 
-      parentPath = parent.path ? `${parent.path} > ${parent.name}` : parent.name;
+      parentPath = parent.path || parent.name;
     }
 
     // Calculate path
@@ -142,7 +142,7 @@ export class CategoryService {
             },
           }
         : undefined,
-      orderBy: { sortOrder: 'asc', name: 'asc' },
+      orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
     });
 
     return categories.map((cat) => {
@@ -203,15 +203,18 @@ export class CategoryService {
           throw new ConflictException('Circular reference detected in category hierarchy');
         }
 
-        const parentPath = parent.path ? `${parent.path} > ${parent.name}` : parent.name;
-        path = `${parentPath} > ${existing.name}`;
+        path = `${parent.path || parent.name} > ${existing.name}`;
       }
     }
 
-    // Update name and recalculate path if name changed
+    // Update name and recalculate path if name changed. Use the effective
+    // parent (dto.parentId when provided, otherwise the existing one) so a
+    // simultaneous reparent+rename does not rebuild the path from the stale
+    // parent.
     if (dto.name && dto.name !== existing.name) {
-      const parentPath = existing.parentId
-        ? await this.getParentPath(existing.parentId, businessId)
+      const effectiveParentId = dto.parentId !== undefined ? dto.parentId : existing.parentId;
+      const parentPath = effectiveParentId
+        ? await this.getParentPath(effectiveParentId, businessId)
         : '';
       path = parentPath ? `${parentPath} > ${dto.name}` : dto.name;
     }

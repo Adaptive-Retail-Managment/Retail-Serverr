@@ -328,6 +328,49 @@ export class MembershipService {
   }
 
   /**
+   * Validate that a user holds an administrative role (OWNER or
+   * BUSINESS_ADMIN) with an ACTIVE membership in the given business.
+   *
+   * Used for business/branch administration: branch creation, branch status
+   * changes, and business status changes. MANAGER, CASHIER and other
+   * non-admin roles are rejected even when they hold branch assignments —
+   * assignments grant operational access, not administrative control.
+   *
+   * Returns the validated membership info for callers that need the role.
+   */
+  async validateAdminAccess(
+    userId: string,
+    businessId: string,
+  ): Promise<{ membershipId: string; roleCode: string; isOwner: boolean; status: string }> {
+    const membership = await this.validateBusinessAccess(userId, businessId);
+
+    if (membership.roleCode !== 'OWNER' && membership.roleCode !== 'BUSINESS_ADMIN') {
+      this.logger.warn(
+        `User ${userId} with role ${membership.roleCode} attempted an admin operation on business ${businessId}`,
+      );
+      throw new ForbiddenException('You do not have administrative access to this business');
+    }
+
+    return membership;
+  }
+
+  /**
+   * Branch ids explicitly assigned to the user's membership in a business.
+   * Empty array means unrestricted branch access (all active branches).
+   */
+  async getBranchAssignmentIds(userId: string, businessId: string): Promise<string[]> {
+    const assignments = await this.prisma.membershipBranchAssignment.findMany({
+      where: {
+        businessId,
+        membership: { userId },
+        revokedAt: null,
+      },
+      select: { branchId: true },
+    });
+    return assignments.map((a) => a.branchId);
+  }
+
+  /**
    * Get the user's permissions for a business
    */
   async getUserPermissions(userId: string, businessId: string): Promise<string[]> {

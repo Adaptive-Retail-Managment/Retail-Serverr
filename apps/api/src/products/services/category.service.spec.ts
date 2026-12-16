@@ -236,7 +236,7 @@ describe('CategoryService', () => {
       expect(mockPrisma.category.findMany).toHaveBeenCalledWith({
         where: { businessId, archivedAt: null },
         include: undefined,
-        orderBy: { sortOrder: 'asc', name: 'asc' },
+        orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
       });
     });
 
@@ -252,7 +252,7 @@ describe('CategoryService', () => {
       expect(mockPrisma.category.findMany).toHaveBeenCalledWith({
         where: { businessId },
         include: undefined,
-        orderBy: { sortOrder: 'asc', name: 'asc' },
+        orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
       });
     });
   });

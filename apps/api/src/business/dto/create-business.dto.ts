@@ -1,122 +1,63 @@
-import { ApiProperty } from '@nestjs/swagger';
 import {
-  IsEmail,
-  IsNotEmpty,
-  IsString,
-  MinLength,
+  IsIn,
+  IsObject,
   IsOptional,
-  MaxLength,
-  IsEnum,
+  IsString,
   Matches,
+  MaxLength,
+  MinLength,
+  ValidateNested,
 } from 'class-validator';
+import { Type } from 'class-transformer';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
-export class CreateBusinessDto {
-  @ApiProperty({
-    description: 'Business name',
-    example: 'My Grocery Store',
-  })
+export const BUSINESS_TYPES = ['GROCERY', 'FASHION', 'PHARMACY', 'COSMETICS'] as const;
+export type BusinessTypeValue = (typeof BUSINESS_TYPES)[number];
+
+export class FirstBranchDto {
+  @ApiProperty({ example: 'Main Branch' })
   @IsString()
-  @IsNotEmpty()
+  @MinLength(2)
   @MaxLength(200)
   name!: string;
 
-  @ApiProperty({
-    description: 'Business slug (URL-friendly identifier)',
-    example: 'my-grocery-store',
-  })
+  @ApiProperty({ example: 'MAIN' })
   @IsString()
-  @IsNotEmpty()
-  @MaxLength(80)
-  @Matches(/^[a-z0-9-]+$/, {
-    message: 'Slug must contain only lowercase letters, numbers, and hyphens',
-  })
-  slug!: string;
-
-  @ApiProperty({
-    description: 'Business type',
-    enum: ['GROCERY', 'FASHION', 'PHARMACY', 'COSMETICS'],
-    example: 'GROCERY',
-  })
-  @IsEnum(['GROCERY', 'FASHION', 'PHARMACY', 'COSMETICS'])
-  type!: 'GROCERY' | 'FASHION' | 'PHARMACY' | 'COSMETICS';
-
-  @ApiProperty({
-    description: 'Owner email',
-    example: 'owner@example.com',
-  })
-  @IsEmail()
-  @IsNotEmpty()
-  ownerEmail!: string;
-
-  @ApiProperty({
-    description: 'Owner full name',
-    example: 'John Doe',
-  })
-  @IsString()
-  @IsNotEmpty()
-  @MaxLength(200)
-  ownerFullName!: string;
-
-  @ApiProperty({
-    description: 'Owner password',
-    example: 'SecurePassword123!',
-  })
-  @IsString()
-  @IsNotEmpty()
-  @MinLength(8)
-  ownerPassword!: string;
-
-  @ApiProperty({
-    description: 'Owner phone (optional)',
-    example: '+251911234567',
-    required: false,
-  })
-  @IsString()
-  @IsOptional()
+  @MinLength(2)
   @MaxLength(32)
-  @Matches(/^\+?[0-9]{10,15}$/, {
-    message: 'Phone must be a valid international phone number',
+  @Matches(/^[A-Za-z0-9][A-Za-z0-9_-]*$/, {
+    message: 'Branch code may only contain letters, digits, dashes and underscores',
   })
-  ownerPhone?: string;
+  code!: string;
+}
 
-  @ApiProperty({
-    description: 'Default branch name',
-    example: 'Head Office',
-  })
+export class CreateBusinessDto {
+  @ApiProperty({ example: 'Selam Mart' })
   @IsString()
-  @IsNotEmpty()
+  @MinLength(2)
   @MaxLength(200)
-  defaultBranchName!: string;
+  name!: string;
 
-  @ApiProperty({
-    description: 'Default branch code',
-    example: 'HO01',
-  })
-  @IsString()
-  @IsNotEmpty()
-  @MaxLength(32)
-  @Matches(/^[A-Z0-9-]+$/, {
-    message: 'Branch code must contain only uppercase letters, numbers, and hyphens',
-  })
-  defaultBranchCode!: string;
+  @ApiProperty({ enum: BUSINESS_TYPES, example: 'GROCERY' })
+  @IsIn(BUSINESS_TYPES)
+  businessType!: BusinessTypeValue;
 
-  @ApiProperty({
-    description: 'Default currency',
-    example: 'ETB',
-    required: false,
-  })
-  @IsString()
+  @ApiPropertyOptional({ example: 'ETB', default: 'ETB' })
   @IsOptional()
+  @IsString()
+  @MinLength(3)
   @MaxLength(3)
-  defaultCurrency?: string;
+  currency?: string;
 
-  @ApiProperty({
-    description: 'Timezone',
-    example: 'Africa/Addis_Ababa',
-    required: false,
-  })
-  @IsString()
+  @ApiPropertyOptional({ example: 'Africa/Addis_Ababa' })
   @IsOptional()
+  @IsString()
   @MaxLength(64)
   timezone?: string;
+
+  @ApiProperty({ type: FirstBranchDto })
+  @IsObject()
+  @ValidateNested()
+  @Type(() => FirstBranchDto)
+  firstBranch!: FirstBranchDto;
 }

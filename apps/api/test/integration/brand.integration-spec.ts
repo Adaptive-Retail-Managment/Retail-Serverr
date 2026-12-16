@@ -1,4 +1,10 @@
 import { Test, TestingModule } from '@nestjs/testing';
+import { ConfigModule } from '@nestjs/config';
+import { randomUUID } from 'node:crypto';
+
+let TEST_USER_ID: string;
+let TEST_MEMBERSHIP_ID: string;
+let testRoleId: string;
 import { INestApplication } from '@nestjs/common';
 import { PrismaService } from '../../src/database/prisma.service';
 import { BrandService } from '../../src/products/services/brand.service';
@@ -13,6 +19,7 @@ describe('BrandService Integration', () => {
 
   beforeAll(async () => {
     const module: TestingModule = await Test.createTestingModule({
+      imports: [ConfigModule.forRoot()],
       providers: [PrismaService, BrandService],
     }).compile();
 
@@ -25,6 +32,7 @@ describe('BrandService Integration', () => {
     // Create test business
     const business = await prisma.business.create({
       data: {
+        id: randomUUID(),
         name: 'Test Business',
         slug: 'test-brand-business',
         type: 'GROCERY',
@@ -32,13 +40,43 @@ describe('BrandService Integration', () => {
       },
     });
     testBusinessId = business.id;
+
+    // Audit events FK to Membership(businessId, id) — create a real
+    // user + role + membership so actor ids satisfy the constraint.
+    const role = await prisma.role.create({
+      data: { id: randomUUID(), code: 'IT_OWNER_BRAND', name: 'IT Owner Brand', isSystem: true },
+    });
+    const user = await prisma.user.create({
+      data: {
+        id: randomUUID(),
+        email: `it-test-brand-business@example.com`,
+        fullName: 'Integration Tester',
+      },
+    });
+    const membership = await prisma.membership.create({
+      data: {
+        id: randomUUID(),
+        businessId: testBusinessId,
+        userId: user.id,
+        roleId: role.id,
+        status: 'ACTIVE',
+        isOwner: true,
+        joinedAt: new Date(),
+      },
+    });
+    testRoleId = role.id;
+    TEST_USER_ID = user.id;
+    TEST_MEMBERSHIP_ID = membership.id;
   });
 
   afterAll(async () => {
     // Cleanup test data
     await prisma.auditEvent.deleteMany({ where: { businessId: testBusinessId } });
     await prisma.brand.deleteMany({ where: { businessId: testBusinessId } });
-    await prisma.business.delete({ where: { id: testBusinessId } });
+    await prisma.membership.deleteMany({ where: { businessId: testBusinessId } });
+    await prisma.user.deleteMany({ where: { email: `it-test-brand-business@example.com` } });
+    await prisma.role.deleteMany({ where: { id: testRoleId } });
+    await prisma.business.deleteMany({ where: { id: testBusinessId } });
 
     await app.close();
   });
@@ -53,8 +91,8 @@ describe('BrandService Integration', () => {
       const result = await service.createBrand(
         testBusinessId,
         dto,
-        'test-user-id',
-        'test-membership-id',
+        TEST_USER_ID,
+        TEST_MEMBERSHIP_ID,
       );
 
       expect(result).toBeDefined();
@@ -93,7 +131,7 @@ describe('BrandService Integration', () => {
       };
 
       await expect(
-        service.createBrand(testBusinessId, dto, 'test-user-id', 'test-membership-id'),
+        service.createBrand(testBusinessId, dto, TEST_USER_ID, TEST_MEMBERSHIP_ID),
       ).rejects.toThrow();
     });
   });
@@ -119,8 +157,8 @@ describe('BrandService Integration', () => {
       await service.createBrand(
         testBusinessId,
         { code: 'ADIDAS', name: 'Adidas' },
-        'test-user-id',
-        'test-membership-id',
+        TEST_USER_ID,
+        TEST_MEMBERSHIP_ID,
       );
 
       const result = await service.listBrands(testBusinessId, {});
@@ -136,8 +174,8 @@ describe('BrandService Integration', () => {
         testBusinessId,
         testBrandId,
         { archived: true },
-        'test-user-id',
-        'test-membership-id',
+        TEST_USER_ID,
+        TEST_MEMBERSHIP_ID,
       );
 
       const result = await service.listBrands(testBusinessId, {
@@ -151,8 +189,8 @@ describe('BrandService Integration', () => {
         testBusinessId,
         testBrandId,
         { archived: false },
-        'test-user-id',
-        'test-membership-id',
+        TEST_USER_ID,
+        TEST_MEMBERSHIP_ID,
       );
     });
 
@@ -181,8 +219,8 @@ describe('BrandService Integration', () => {
         testBusinessId,
         testBrandId,
         dto,
-        'test-user-id',
-        'test-membership-id',
+        TEST_USER_ID,
+        TEST_MEMBERSHIP_ID,
       );
 
       expect(result.name).toBe(dto.name);
@@ -212,8 +250,8 @@ describe('BrandService Integration', () => {
         testBusinessId,
         testBrandId,
         { archived: true },
-        'test-user-id',
-        'test-membership-id',
+        TEST_USER_ID,
+        TEST_MEMBERSHIP_ID,
       );
 
       expect(result.archivedAt).toBeDefined();
@@ -242,8 +280,8 @@ describe('BrandService Integration', () => {
         testBusinessId,
         testBrandId,
         { archived: false },
-        'test-user-id',
-        'test-membership-id',
+        TEST_USER_ID,
+        TEST_MEMBERSHIP_ID,
       );
 
       expect(result.archivedAt).toBeNull();

@@ -1,0 +1,134 @@
+import { randomUUID } from 'node:crypto';
+import { BadRequestException, Injectable, Logger } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
+import { PrismaService } from '../../database/prisma.service';
+import { CreateBusinessDto } from '../dto/create-business.dto';
+
+export interface CreatedBusiness {
+  business: { id: string; name: string; businessType: string; status: string };
+  membership: { id: string; role: string; branchAccess: 'all' | string[] };
+  branch: { id: string; name: string; code: string };
+}
+
+function slugify(name: string): string {
+  const slug = name
+    .toLowerCase()
+    .normalize('NFKD')
+    .replace(/[̀-ͯ]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 60);
+  return slug.length >= 2 ? slug : 'business';
+}
+
+/**
+ * Business onboarding: creates Business + Owner Membership + first Branch +
+ * BusinessConfiguration in ONE transaction, then links the circular
+ * Business.ownerMembershipId relation.
+ */
+@Injectable()
+export class BusinessOnboardingService {
+  private readonly logger = new Logger(BusinessOnboardingService.name);
+
+  constructor(private readonly prisma: PrismaService) {}
+
+  async createBusiness(userId: string, dto: CreateBusinessDto): Promise<CreatedBusiness> {
+    const ownerRole = await this.prisma.role.findFirst({
+      where: { businessId: null, isSystem: true, code: 'OWNER' },
+      select: { id: true },
+    });
+    if (!ownerRole) {
+      throw new BadRequestException(
+        'Platform roles are not initialized — run the platform init script first',
+      );
+    }
+
+    const currency = (dto.currency ?? 'ETB').toUpperCase();
+    const timezone = dto.timezone ?? 'Africa/Addis_Ababa';
+    const branchCode = dto.firstBranch.code.toUpperCase();
+
+    try {
+      const created = await this.prisma.$transaction(async (tx) => {
+        // Unique slug: base slug plus -2, -3, … on collision.
+        const base = slugify(dto.name);
+        let slug = base;
+        for (let attempt = 2; ; attempt++) {
+          const clash = await tx.business.findUnique({ where: { slug }, select: { id: true } });
+          if (!clash) break;
+          slug = `${base}-${attempt}`;
+        }
+
+        const business = await tx.business.create({
+          data: {
+            // Business.id must be supplied explicitly: the model's composite
+            // owner-membership relation (@@unique([id, ownerMembershipId]))
+            // prevents Prisma Client from auto-generating @default(uuid(7)).
+            id: randomUUID(),
+            name: dto.name.trim(),
+            slug,
+            type: dto.businessType,
+            status: 'ACTIVE',
+            defaultCurrency: currency,
+            timezone,
+          },
+          select: { id: true, name: true, type: true, status: true },
+        });
+
+        // Owner membership (circular ownerMembershipId resolved after).
+        const membership = await tx.membership.create({
+          data: {
+            businessId: business.id,
+            userId,
+            roleId: ownerRole.id,
+            status: 'ACTIVE',
+            isOwner: true,
+            joinedAt: new Date(),
+          },
+          select: { id: true },
+        });
+
+        const branch = await tx.branch.create({
+          data: {
+            businessId: business.id,
+            name: dto.firstBranch.name.trim(),
+            code: branchCode,
+          },
+          select: { id: true, name: true, code: true },
+        });
+
+        await tx.business.update({
+          where: { id: business.id },
+          data: { ownerMembershipId: membership.id },
+        });
+
+        await tx.businessConfiguration.create({
+          data: {
+            businessId: business.id,
+            businessType: dto.businessType,
+            currency,
+            timezone,
+          },
+        });
+
+        return { business, membership, branch };
+      });
+
+      this.logger.log(`Business created: ${created.business.id} by user ${userId}`);
+      return {
+        business: {
+          id: created.business.id,
+          name: created.business.name,
+          businessType: created.business.type,
+          status: created.business.status,
+        },
+        membership: { id: created.membership.id, role: 'OWNER', branchAccess: 'all' },
+        branch: created.branch,
+      };
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+        throw new BadRequestException('A conflicting record already exists for this business');
+      }
+      throw error;
+    }
+  }
+}
