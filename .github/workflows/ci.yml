@@ -33,7 +33,7 @@ jobs:
     env:
       NODE_ENV: test
       DATABASE_URL: postgresql://arp:ci_ephemeral_pass@localhost:5432/adaptive_retail?schema=public
-      CORS_ORIGINS: http://localhost:5173
+      CORS_ORIGINS: http://localhost:5173,http://localhost:5175
       APP_VERSION: ci
     steps:
       - uses: actions/checkout@v4
