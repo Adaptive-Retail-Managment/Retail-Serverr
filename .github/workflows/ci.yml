@@ -57,6 +57,9 @@ jobs:
       - name: Validate Prisma schema
         run: pnpm prisma:validate
 
+      - name: Prepare test database schema
+        run: pnpm --filter @arp/api exec prisma db push --schema prisma/schema.prisma --skip-generate
+
       - name: Check formatting
         run: pnpm format:check
 
