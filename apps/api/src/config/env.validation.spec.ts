@@ -46,4 +46,46 @@ describe('validateEnv', () => {
       validateEnv({ DATABASE_URL: validDatabaseUrl, CORS_ORIGINS: 'not-a-url' }),
     ).toThrow(/CORS_ORIGINS/);
   });
+
+  describe('production secrets', () => {
+    const prodEnv = { DATABASE_URL: validDatabaseUrl, NODE_ENV: 'production' };
+
+    it('rejects production startup when secrets are missing (defaults applied)', () => {
+      expect(() => validateEnv(prodEnv)).toThrow(/JWT_SECRET/);
+      expect(() => validateEnv(prodEnv)).toThrow(/PASSWORD_PEPPER/);
+    });
+
+    it('rejects production startup when secrets equal the insecure default', () => {
+      expect(() =>
+        validateEnv({
+          ...prodEnv,
+          JWT_SECRET: 'change-this-in-production',
+          PASSWORD_PEPPER: 'change-this-in-production',
+        }),
+      ).toThrow(/JWT_SECRET/);
+    });
+
+    it('rejects production secrets that are too short', () => {
+      expect(() =>
+        validateEnv({ ...prodEnv, JWT_SECRET: 'x'.repeat(31), PASSWORD_PEPPER: 'y'.repeat(20) }),
+      ).toThrow(/JWT_SECRET/);
+      expect(() =>
+        validateEnv({ ...prodEnv, JWT_SECRET: 'x'.repeat(32), PASSWORD_PEPPER: 'y'.repeat(15) }),
+      ).toThrow(/PASSWORD_PEPPER/);
+    });
+
+    it('accepts production startup with strong unique secrets', () => {
+      const env = validateEnv({
+        ...prodEnv,
+        JWT_SECRET: 'a'.repeat(64),
+        PASSWORD_PEPPER: 'b'.repeat(32),
+      });
+      expect(env.NODE_ENV).toBe('production');
+    });
+
+    it('still allows insecure defaults outside production', () => {
+      const env = validateEnv({ DATABASE_URL: validDatabaseUrl, NODE_ENV: 'test' });
+      expect(env.JWT_SECRET).toBe('change-this-in-production');
+    });
+  });
 });

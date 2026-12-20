@@ -96,6 +96,12 @@ describe('Foundation live integration (real DB)', () => {
       data: { ownerMembershipId: null },
     });
     await prisma.membership.deleteMany({ where: { businessId: { in: businessIds } } });
+    // Industry seed bootstrap creates reference rows for every business.
+    await prisma.attributeDefinition.deleteMany({
+      where: { businessId: { in: businessIds } },
+    });
+    await prisma.unit.deleteMany({ where: { businessId: { in: businessIds } } });
+    await prisma.category.deleteMany({ where: { businessId: { in: businessIds } } });
     await prisma.business.deleteMany({ where: { id: { in: businessIds } } });
     await prisma.userSession.deleteMany({ where: { userId: { in: userIds } } });
     await prisma.userCredential.deleteMany({ where: { userId: { in: userIds } } });
@@ -514,8 +520,7 @@ describe('Foundation live integration (real DB)', () => {
 
     // ------------------------------------------------- foreign / no membership
     it('foreign-tenant user cannot update branch status or create branches (403, no mutation)', async () => {
-      // user B owns business B but has NO membership in business A yet
-      // (the BUSINESS_ADMIN grant happens later in this suite).
+      // user B owns business B but has NO membership in business A.
       const before = await branchIsActive(branchIdA2);
       const res = await patchBranchStatus(accessTokenB, branchIdA2, false);
       expect(res.status).toBe(403);
@@ -588,10 +593,12 @@ describe('Foundation live integration (real DB)', () => {
       await patchBusinessStatus(tokenCashier, 'SUSPENDED').expect(403);
     });
 
-    // -------------------------------------------------------- BUSINESS_ADMIN
-    it('BUSINESS_ADMIN member can update branch status and create branches', async () => {
+    // -------------------------------------------------------- OWNER second account
+    it('second OWNER membership can update branch status and create branches', async () => {
+      // userB already has an OWNER membership in businessB (created by registration).
+      // Add an OWNER membership for businessA to test owner admin operations.
       const userB = await prisma.user.findUniqueOrThrow({ where: { email: emailB } });
-      await addMembership(userB.id, 'BUSINESS_ADMIN');
+      await addMembership(userB.id, 'OWNER');
 
       await patchBranchStatus(accessTokenB, branchIdA2, false).expect(200);
       expect(await branchIsActive(branchIdA2)).toBe(false);
@@ -602,7 +609,7 @@ describe('Foundation live integration (real DB)', () => {
       expect(res.body.businessId).toBe(businessIdA);
     });
 
-    it('BUSINESS_ADMIN can suspend and restore business status', async () => {
+    it('second OWNER can suspend and restore business status', async () => {
       await patchBusinessStatus(accessTokenB, 'SUSPENDED').expect(200);
       expect((await prisma.business.findUniqueOrThrow({ where: { id: businessIdA } })).status).toBe(
         'SUSPENDED',
@@ -615,7 +622,7 @@ describe('Foundation live integration (real DB)', () => {
     });
 
     it('suspended membership loses all admin access (403, no mutation)', async () => {
-      // Suspend user B's BUSINESS_ADMIN membership in business A.
+      // Suspend user B's OWNER membership in business A.
       const adminMembership = await prisma.membership.findFirstOrThrow({
         where: { businessId: businessIdA, user: { email: emailB } },
       });

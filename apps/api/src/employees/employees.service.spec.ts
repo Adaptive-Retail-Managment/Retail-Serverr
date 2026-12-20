@@ -252,4 +252,14 @@ describe('EmployeesService', () => {
       service.invite('user-1', BIZ, { fullName: 'X', email: 'x@y.z', roleCode: 'CASHIER' }),
     ).rejects.toBeInstanceOf(ConflictException);
   });
+
+  it('never grants OWNER via invitation', async () => {
+    await expect(
+      service.invite('user-1', BIZ, { fullName: 'X', email: 'x@y.z', roleCode: 'OWNER' }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    await expect(
+      service.invite('user-1', BIZ, { fullName: 'X', email: 'x@y.z', roleCode: 'owner' }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(prisma.invitation.create).not.toHaveBeenCalled();
+  });
 });

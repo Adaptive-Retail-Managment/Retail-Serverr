@@ -296,9 +296,17 @@ export class EmployeesService {
   ): Promise<InvitationResponseDto> {
     const membership = await this.membershipService.validateBusinessAccess(userId, businessId);
 
+    // Ownership is never delegable: the OWNER role is established only at
+    // business creation. Invitations may grant MANAGER,
+    // CASHIER or staff-level roles — never OWNER.
+    if (dto.roleCode.trim().toUpperCase() === 'OWNER') {
+      throw new BadRequestException('The OWNER role cannot be granted via invitation');
+    }
+
+    const roleCode = dto.roleCode.trim().toUpperCase();
     const role = await this.prisma.role.findFirst({
       where: {
-        code: dto.roleCode,
+        code: roleCode,
         OR: [{ businessId }, { businessId: null, isSystem: true }],
       },
       orderBy: { businessId: 'desc' },

@@ -1,11 +1,15 @@
-import { Controller, Get, Param, Query, UseGuards, Req } from '@nestjs/common';
+import { BadRequestException, Controller, Get, Param, Query, UseGuards, Req } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { BusinessAccessGuard } from '../../business/guards/business-access.guard';
 import { PermissionGuard } from '../../business/guards/permission.guard';
-import { RequirePermissions } from '../../business/decorators/require-permissions.decorator';
+import { RequireAnyPermissions } from '../../business/decorators/require-permissions.decorator';
 import { ReportsService } from '../services/reports.service';
-import { DateRangeQueryDto } from '../dto/query/date-range.dto';
 import { BranchFilterQueryDto } from '../dto/query/branch-filter.dto';
+import {
+  ReportMetaQueryDto,
+  StockMovementQueryDto,
+  ValuationQueryDto,
+} from '../dto/query/report-query.dto';
 import { ReportMetadataDto } from '../dto/response/common.dto';
 import {
   StockBalanceReportResponseDto,
@@ -22,22 +26,24 @@ interface AuthenticatedRequest {
  * Base controller for all report endpoints.
  * Demonstrates the authorization pattern that all report controllers should follow.
  *
- * NOTE: Permission-based authorization uses the existing seeded permissions:
- * - report.view: Permission to view business-level reports (BUSINESS scope)
- * - report.branch: Permission to view branch-level reports (BRANCH scope)
- * - inventory.view: Permission to view inventory reports (BRANCH scope)
+ * NOTE: Permission-based authorization uses the seeded platform permissions:
+ * - reports.view: Permission to view business-wide reports (BUSINESS scope, OWNER)
+ * - reports.branch: Permission to view branch-scoped reports (BRANCH scope, MANAGER)
+ *
+ * Report data is branch-filtered server-side via getAccessibleBranchIds —
+ * the permission only gates entry; actual rows are limited to branches the
+ * user can access. CASHIER/SELLER hold neither permission and receive 403.
  *
  * Permission Mapping:
- * - Business-wide reports use: report.view
- * - Branch-scoped reports use: report.branch
- * - Inventory reports use: inventory.view
+ * - All report endpoints use: reports.view OR reports.branch
+ *   (mirrors the client nav gate in apps/web features/shell/nav.ts)
  *
  * BranchAccessGuard is only used on endpoints that have branchId in their route parameters.
  * The permission alone does not grant access to branches; the guard validates actual branch assignments.
  */
 @ApiTags('Reports')
 @ApiBearerAuth()
-@Controller('businesses/:businessId/reports')
+@Controller('v1/businesses/:businessId/reports')
 @UseGuards(BusinessAccessGuard, PermissionGuard)
 export class ReportsController {
   constructor(private readonly reportsService: ReportsService) {}
@@ -51,7 +57,7 @@ export class ReportsController {
     summary: 'Reports module health check',
     description: 'Returns business configuration to verify access to reports module',
   })
-  @RequirePermissions('report.view')
+  @RequireAnyPermissions('reports.view', 'reports.branch')
   async health(
     @Param('businessId') businessId: string,
     @Req() _req: AuthenticatedRequest,
@@ -74,16 +80,15 @@ export class ReportsController {
     summary: 'Get report metadata',
     description: 'Returns report metadata including currency, timezone, and generated timestamp',
   })
-  @RequirePermissions('report.view')
+  @RequireAnyPermissions('reports.view', 'reports.branch')
   async getReportMetadata(
     @Param('businessId') businessId: string,
-    @Query() dateRange: DateRangeQueryDto,
-    @Query() _branchFilter: BranchFilterQueryDto,
+    @Query() query: ReportMetaQueryDto,
     @Req() _req: AuthenticatedRequest,
   ): Promise<ReportMetadataDto> {
     // Validate date range
-    this.reportsService.parseDate(dateRange.startDate);
-    this.reportsService.parseDate(dateRange.endDate);
+    this.reportsService.parseDate(query.startDate);
+    this.reportsService.parseDate(query.endDate);
 
     // Get business config
     const config = await this.reportsService.getBusinessConfig(businessId);
@@ -99,14 +104,14 @@ export class ReportsController {
   /**
    * Stock balance report endpoint.
    * Returns current stock levels across branches.
-   * Uses inventory.view permission (BRANCH scope).
+   * Uses reports.view or reports.branch (branch rows filtered server-side).
    */
   @Get('inventory/stock-balance')
   @ApiOperation({
     summary: 'Stock balance report',
     description: 'Returns current stock levels across branches',
   })
-  @RequirePermissions('inventory.view')
+  @RequireAnyPermissions('reports.view', 'reports.branch')
   async getStockBalanceReport(
     @Param('businessId') businessId: string,
     @Query() branchFilter: BranchFilterQueryDto,
@@ -135,14 +140,14 @@ export class ReportsController {
   /**
    * Low stock report endpoint.
    * Returns items below their minimum stock threshold.
-   * Uses inventory.view permission (BRANCH scope).
+   * Uses reports.view or reports.branch (branch rows filtered server-side).
    */
   @Get('inventory/low-stock')
   @ApiOperation({
     summary: 'Low stock report',
     description: 'Returns items below their minimum stock threshold',
   })
-  @RequirePermissions('inventory.view')
+  @RequireAnyPermissions('reports.view', 'reports.branch')
   async getLowStockReport(
     @Param('businessId') businessId: string,
     @Query() branchFilter: BranchFilterQueryDto,
@@ -171,30 +176,32 @@ export class ReportsController {
   /**
    * Stock movement history report endpoint.
    * Returns stock movement history with optional date range filter.
-   * Uses inventory.view permission (BRANCH scope).
+   * Uses reports.view or reports.branch (branch rows filtered server-side).
    */
   @Get('inventory/stock-movements')
   @ApiOperation({
     summary: 'Stock movement history report',
     description: 'Returns stock movement history with optional date range filter',
   })
-  @RequirePermissions('inventory.view')
+  @RequireAnyPermissions('reports.view', 'reports.branch')
   async getStockMovementReport(
     @Param('businessId') businessId: string,
-    @Query() branchFilter: BranchFilterQueryDto,
-    @Query() dateRange: DateRangeQueryDto,
+    @Query() query: StockMovementQueryDto,
     @Req() req: AuthenticatedRequest,
   ): Promise<StockMovementReportResponseDto> {
+    if ((query.startDate == null) !== (query.endDate == null)) {
+      throw new BadRequestException('startDate and endDate must be provided together');
+    }
     const config = await this.reportsService.getBusinessConfig(businessId);
     const accessibleBranchIds = await this.reportsService.getAccessibleBranchIds(
       req.user.userId,
       businessId,
     );
-    const startDate = dateRange ? this.reportsService.parseDate(dateRange.startDate) : null;
-    const endDate = dateRange ? this.reportsService.parseDate(dateRange.endDate) : null;
+    const startDate = query.startDate ? this.reportsService.parseDate(query.startDate) : null;
+    const endDate = query.endDate ? this.reportsService.parseDate(query.endDate) : null;
     const data = await this.reportsService.getStockMovementReport(
       businessId,
-      branchFilter.branchId || null,
+      query.branchId || null,
       accessibleBranchIds,
       startDate,
       endDate,
@@ -212,7 +219,7 @@ export class ReportsController {
   /**
    * Inventory valuation report endpoint.
    * Returns inventory valuation snapshots.
-   * Uses inventory.view permission (BRANCH scope).
+   * Uses reports.view or reports.branch (branch rows filtered server-side).
    * Returns empty results if no valuation snapshots exist.
    */
   @Get('inventory/valuation')
@@ -221,22 +228,21 @@ export class ReportsController {
     description:
       'Returns inventory valuation snapshots. Returns empty results if no valuation snapshots exist.',
   })
-  @RequirePermissions('inventory.view')
+  @RequireAnyPermissions('reports.view', 'reports.branch')
   async getInventoryValuationReport(
     @Param('businessId') businessId: string,
-    @Query() branchFilter: BranchFilterQueryDto,
+    @Query() query: ValuationQueryDto,
     @Req() req: AuthenticatedRequest,
-    @Query('asOfDate') asOfDateStr?: string,
   ): Promise<InventoryValuationReportResponseDto> {
     const config = await this.reportsService.getBusinessConfig(businessId);
     const accessibleBranchIds = await this.reportsService.getAccessibleBranchIds(
       req.user.userId,
       businessId,
     );
-    const asOfDate = asOfDateStr ? this.reportsService.parseDate(asOfDateStr) : null;
+    const asOfDate = query.asOfDate ? this.reportsService.parseDate(query.asOfDate) : null;
     const { items, totalValue } = await this.reportsService.getInventoryValuationReport(
       businessId,
-      branchFilter.branchId || null,
+      query.branchId || null,
       accessibleBranchIds,
       asOfDate,
     );

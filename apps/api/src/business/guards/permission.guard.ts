@@ -1,7 +1,10 @@
 import { Injectable, CanActivate, ExecutionContext, ForbiddenException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { MembershipService } from '../services/membership.service';
-import { REQUIRED_PERMISSIONS_KEY } from '../decorators/require-permissions.decorator';
+import {
+  REQUIRED_PERMISSIONS_KEY,
+  REQUIRED_ANY_PERMISSIONS_KEY,
+} from '../decorators/require-permissions.decorator';
 
 interface PermissionRequest {
   user: { userId: string };
@@ -32,9 +35,16 @@ export class PermissionGuard implements CanActivate {
       REQUIRED_PERMISSIONS_KEY,
       [context.getHandler(), context.getClass()],
     );
+    const requiredAnyPermissions = this.reflector.getAllAndOverride<string[]>(
+      REQUIRED_ANY_PERMISSIONS_KEY,
+      [context.getHandler(), context.getClass()],
+    );
 
     // If no permissions are required, allow access
-    if (!requiredPermissions || requiredPermissions.length === 0) {
+    if (
+      (!requiredPermissions || requiredPermissions.length === 0) &&
+      (!requiredAnyPermissions || requiredAnyPermissions.length === 0)
+    ) {
       return true;
     }
 
@@ -53,12 +63,17 @@ export class PermissionGuard implements CanActivate {
     try {
       const userPermissions = await this.membershipService.getUserPermissions(userId, businessId);
 
-      // Check if user has all required permissions
-      const hasAllPermissions = requiredPermissions.every((permission) =>
-        userPermissions.includes(permission),
-      );
+      // Check all-of and any-of permission requirements
+      const hasAllPermissions =
+        !requiredPermissions ||
+        requiredPermissions.length === 0 ||
+        requiredPermissions.every((permission) => userPermissions.includes(permission));
+      const hasAnyPermission =
+        !requiredAnyPermissions ||
+        requiredAnyPermissions.length === 0 ||
+        requiredAnyPermissions.some((permission) => userPermissions.includes(permission));
 
-      if (!hasAllPermissions) {
+      if (!hasAllPermissions || !hasAnyPermission) {
         throw new ForbiddenException('Insufficient permissions');
       }
 

@@ -1,66 +1,52 @@
 # Reports Module - Permission Documentation
 
-## Final Permission Mapping (Milestone 1)
+## Permission Mapping (current)
 
-The Reports module uses the existing seeded permissions from `prisma/seed.ts` as the source of truth.
+The authoritative permission catalog is `src/platform-init/catalog.ts`
+(`PERMISSION_CATALOG`), seeded by platform initialization. The legacy
+`prisma/seed.ts` permission codes (`report.view`, `report.branch`,
+`inventory.view`, ...) are NOT part of the catalog and must not be used —
+`PermissionGuard` resolves codes from role permissions, so unknown codes
+deny every request.
 
-## Seeded Permissions (prisma/seed.ts)
-
-| Permission Code | Resource | Scope    | Description           |
-| --------------- | -------- | -------- | --------------------- |
-| `report.view`   | report   | BUSINESS | View business reports |
-| `report.branch` | report   | BRANCH   | View branch reports   |
+| Permission Code   | Resource | Scope    | Roles                          |
+| ----------------- | -------- | -------- | ------------------------------ |
+| `reports.view`    | reports  | BUSINESS | OWNER                          |
+| `reports.branch`  | reports  | BRANCH   | MANAGER                        |
 
 **Role Assignments:**
 
-- **OWNER**: All permissions (including `report.view`, `report.branch`)
-- **BUSINESS_ADMIN**: All non-physical permissions (including `report.view`, `report.branch`)
-- **MANAGER**: All permissions except `purchase.approve` (including `report.view`, `report.branch`)
-- **CASHIER**: POS-only access (NO report permissions)
+- **OWNER**: `reports.view` (plus `inventory.manage`, `sales.view`, ...)
+- **MANAGER**: `reports.branch` (plus `inventory.physical`, `pos.access`, ...)
+- **CASHIER**: `pos.access` only — NO report permissions
+- **SELLER**: no digital permissions
+- **PLATFORM_OWNER**: platform-level role, not a business member
 
 ## Reports Module Permission Usage
 
-The Reports module maps its authorization requirements to the seeded permissions as follows:
+All report endpoints require ANY of `reports.view` / `reports.branch`
+(`@RequireAnyPermissions`), mirroring the client nav gate
+(`apps/web features/shell/nav.ts`).
 
-| Report Type                                                        | Permission Used | Scope    | Guard Required                                          |
-| ------------------------------------------------------------------ | --------------- | -------- | ------------------------------------------------------- |
-| Business-level reports (health, metadata)                          | `report.view`   | BUSINESS | BusinessAccessGuard, PermissionGuard                    |
-| Branch-scoped reports (future inventory reports)                   | `report.branch` | BRANCH   | BusinessAccessGuard, BranchAccessGuard, PermissionGuard |
-| Business-wide aggregated reports (future product/category reports) | `report.view`   | BUSINESS | BusinessAccessGuard, PermissionGuard                    |
+| Endpoint                                             | Permission                    | Guards                          |
+| ---------------------------------------------------- | ----------------------------- | ------------------------------- |
+| `GET .../reports/health`                             | reports.view / reports.branch | BusinessAccessGuard, PermissionGuard |
+| `GET .../reports/meta`                               | reports.view / reports.branch | BusinessAccessGuard, PermissionGuard |
+| `GET .../reports/inventory/stock-balance`            | reports.view / reports.branch | BusinessAccessGuard, PermissionGuard |
+| `GET .../reports/inventory/low-stock`                | reports.view / reports.branch | BusinessAccessGuard, PermissionGuard |
+| `GET .../reports/inventory/stock-movements`          | reports.view / reports.branch | BusinessAccessGuard, PermissionGuard |
+| `GET .../reports/inventory/valuation`                | reports.view / reports.branch | BusinessAccessGuard, PermissionGuard |
 
-## Current Implementation (Milestone 1)
+## Security Notes
 
-| Endpoint                                     | Permission    | Guards                                                  |
-| -------------------------------------------- | ------------- | ------------------------------------------------------- |
-| `GET /businesses/:businessId/reports/health` | `report.view` | BusinessAccessGuard, BranchAccessGuard, PermissionGuard |
-| `GET /businesses/:businessId/reports/meta`   | `report.view` | BusinessAccessGuard, BranchAccessGuard, PermissionGuard |
+1. **Branch filtering is enforced in the service, not the guard**: report
+   endpoints have no `branchId` route param, so `BranchAccessGuard` does not
+   apply. `ReportsService.getAccessibleBranchIds` limits every query to the
+   branches the user can actually access; a `branchId` outside that set
+   yields no rows.
 
-## Important Security Notes
+2. **Business isolation is always enforced**: `BusinessAccessGuard`
+   validates business membership before `PermissionGuard` checks codes.
 
-1. **`report.branch` does not replace BranchAccessGuard**: The `report.branch` permission indicates the user is authorized to view branch-level reports, but `BranchAccessGuard` is still required to validate that the user has access to the specific branch being queried. The permission alone does not grant access to all branches.
-
-2. **Business isolation is always enforced**: All report endpoints use `BusinessAccessGuard` to validate that the user is a member of the business before checking permissions.
-
-3. **Branch filtering cannot be bypassed**: When a user specifies a `branchId` query parameter, `BranchAccessGuard` validates access. When no `branchId` is specified, the service filters to the user's accessible branches only.
-
-## Future Milestones
-
-**Milestone 2 (Inventory Reports):**
-
-- Branch-scoped inventory reports will use `report.branch` permission
-- Will use `BranchAccessGuard` to validate branch access
-- Will filter data by accessible branches when no specific branch is requested
-
-**Milestone 3 (Product/Category Reports):**
-
-- Business-wide product and category reports will use `report.view` permission
-- Will not use `BranchAccessGuard` (business-level reports aggregate across branches)
-- Will still enforce business isolation via `BusinessAccessGuard`
-
-## References
-
-- Seed file: `apps/api/prisma/seed.ts`
-- Permission guard: `apps/api/src/business/guards/permission.guard.ts`
-- Membership service: `apps/api/src/business/services/membership.service.ts`
-- Reports module: `apps/api/src/reports/reports.module.ts`
-- Reports controller: `apps/api/src/reports/controllers/reports.controller.ts`
+3. **Permission alone never grants branch access**: `reports.branch` only
+   gates entry; row-level scoping comes from `getAccessibleBranchIds`.

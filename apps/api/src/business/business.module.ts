@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { MembershipService } from './services/membership.service';
 import { OnboardingService } from './services/onboarding.service';
 import { BusinessOnboardingService } from './services/business-onboarding.service';
+import { IndustrySeedService } from './services/industry-seed.service';
 import { BusinessController } from './business.controller';
 import { MeController } from './me.controller';
 import { BusinessAccessGuard } from './guards/business-access.guard';
@@ -16,6 +17,7 @@ import { IdentityModule } from '../identity/identity.module';
     MembershipService,
     OnboardingService,
     BusinessOnboardingService,
+    IndustrySeedService,
     BusinessAccessGuard,
     BranchAccessGuard,
     PermissionGuard,
@@ -24,6 +26,7 @@ import { IdentityModule } from '../identity/identity.module';
     MembershipService,
     OnboardingService,
     BusinessOnboardingService,
+    IndustrySeedService,
     BusinessAccessGuard,
     BranchAccessGuard,
     PermissionGuard,

@@ -12,6 +12,9 @@ export class BranchFilterQueryDto {
     required: false,
   })
   @IsOptional()
-  @IsUUID('7', { message: 'branchId must be a valid UUID v7' })
+  // Entity ids are uuid(7) by schema default but several services create
+  // rows with randomUUID() (v4) — accept any UUID version, matching the
+  // ParseUUIDPipe convention used on route params.
+  @IsUUID('all', { message: 'branchId must be a valid UUID' })
   branchId?: string;
 }

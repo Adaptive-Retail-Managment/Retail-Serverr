@@ -1,4 +1,9 @@
-import { Injectable, NotFoundException, ConflictException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+  ConflictException,
+} from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service';
 import { AuditActorType, AuditOutcome, Prisma } from '@prisma/client';
 import { CreateBrandDto, UpdateBrandDto, BrandDto, ListBrandsQueryDto } from '../dto/brand.dto';
@@ -50,6 +55,30 @@ export class BrandService {
       },
     });
 
+    return this.toDto(brand);
+  }
+
+  /**
+   * Find-or-create a brand by display name. The code is derived from the
+   * name so repeat calls never duplicate; existing rows are returned
+   * unchanged (never overwrites a user's rename).
+   */
+  async upsertBrandByName(businessId: string, name: string): Promise<BrandDto> {
+    const trimmed = name.trim();
+    if (!trimmed) {
+      throw new BadRequestException('Brand name is required');
+    }
+    const code = trimmed
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 40)
+      .toUpperCase();
+    const brand = await this.prisma.brand.upsert({
+      where: { businessId_code: { businessId, code } },
+      update: {},
+      create: { businessId, code, name: trimmed },
+    });
     return this.toDto(brand);
   }
 

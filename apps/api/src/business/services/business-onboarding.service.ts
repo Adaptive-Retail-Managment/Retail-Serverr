@@ -3,6 +3,7 @@ import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import { CreateBusinessDto } from '../dto/create-business.dto';
+import { IndustrySeedService } from './industry-seed.service';
 
 export interface CreatedBusiness {
   business: { id: string; name: string; businessType: string; status: string };
@@ -30,7 +31,10 @@ function slugify(name: string): string {
 export class BusinessOnboardingService {
   private readonly logger = new Logger(BusinessOnboardingService.name);
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly industrySeed: IndustrySeedService,
+  ) {}
 
   async createBusiness(userId: string, dto: CreateBusinessDto): Promise<CreatedBusiness> {
     const ownerRole = await this.prisma.role.findFirst({
@@ -109,6 +113,10 @@ export class BusinessOnboardingService {
             timezone,
           },
         });
+
+        // Industry starter catalog (categories, units, attribute definitions)
+        // inside the same transaction — idempotent upserts only.
+        await this.industrySeed.seedBusinessCatalog(business.id, dto.businessType, tx);
 
         return { business, membership, branch };
       });

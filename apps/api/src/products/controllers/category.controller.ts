@@ -15,7 +15,10 @@ import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagg
 import { CategoryService } from '../services/category.service';
 import { BusinessAccessGuard } from '../../business/guards/business-access.guard';
 import { PermissionGuard } from '../../business/guards/permission.guard';
-import { RequirePermissions } from '../../business/decorators/require-permissions.decorator';
+import {
+  RequireAnyPermissions,
+  RequirePermissions,
+} from '../../business/decorators/require-permissions.decorator';
 import {
   CreateCategoryDto,
   UpdateCategoryDto,
@@ -36,7 +39,7 @@ export class CategoryController {
   constructor(private readonly categoryService: CategoryService) {}
 
   @Get()
-  @RequirePermissions('product.view')
+  @RequireAnyPermissions('catalog.view', 'catalog.manage')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'List categories for the business' })
   @ApiResponse({ status: 200, description: 'List of categories', type: [CategoryDto] })
@@ -50,7 +53,7 @@ export class CategoryController {
   }
 
   @Get(':categoryId')
-  @RequirePermissions('product.view')
+  @RequireAnyPermissions('catalog.view', 'catalog.manage')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Get a category by ID' })
   @ApiResponse({ status: 200, description: 'Category details', type: CategoryDto })
@@ -70,7 +73,7 @@ export class CategoryController {
   }
 
   @Post()
-  @RequirePermissions('product.create')
+  @RequirePermissions('catalog.manage')
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({ summary: 'Create a new category' })
   @ApiResponse({ status: 201, description: 'Category created successfully', type: CategoryDto })
@@ -90,7 +93,7 @@ export class CategoryController {
   }
 
   @Patch(':categoryId')
-  @RequirePermissions('product.edit')
+  @RequirePermissions('catalog.manage')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Update a category' })
   @ApiResponse({ status: 200, description: 'Category updated successfully', type: CategoryDto })
@@ -112,7 +115,7 @@ export class CategoryController {
   }
 
   @Patch(':categoryId/archive')
-  @RequirePermissions('product.archive')
+  @RequirePermissions('catalog.manage')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Archive or restore a category' })
   @ApiResponse({ status: 200, description: 'Category archive status updated', type: CategoryDto })
