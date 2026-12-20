@@ -1023,6 +1023,7 @@ model Membership {
   branchAssignments         MembershipBranchAssignment[]
   sentInvitations           Invitation[]                 @relation("InvitationInviter")
   shifts                    CashierShift[]
+  closedShifts              CashierShift[]               @relation("ShiftClosedBy")
   sales                     Sale[]
   reconciliationAssignments ReconciliationException[]    @relation("ReconciliationAssignee")
   reconciliationCashiers    ReconciliationException[]    @relation("ReconciliationCashier")
@@ -1611,6 +1612,82 @@ model Category {
   @@index([businessId, parentId, sortOrder])
 }
 
+/**
+ * Shared, industry-scoped product templates — reusable reference data, NOT
+ * business records. Seeded once per BusinessType; businesses never own rows
+ * here. Products created from a template are normal business Product rows.
+ */
+model ProductTemplate {
+  id          String       @id @default(uuid(7)) @db.Uuid
+  industry    BusinessType
+  key         String       @db.VarChar(80)
+  name        String       @db.VarChar(200)
+  description String?
+  productType ProductType  @default(STANDARD)
+  unitCode    String?      @db.VarChar(32)
+  /** Slug of the seeded starter category this template suggests. */
+  categoryKey String?      @db.VarChar(120)
+  /** Key of the IndustryProductType this template suggests (e.g. 'rice'). */
+  typeKey     String?      @db.VarChar(80)
+  attributes  Json?
+  sortOrder   Int          @default(0)
+  isActive    Boolean      @default(true)
+  createdAt   DateTime     @default(now()) @db.Timestamptz(6)
+  updatedAt   DateTime     @updatedAt @db.Timestamptz(6)
+
+  @@unique([industry, key])
+  @@index([industry, isActive, sortOrder])
+}
+
+/**
+ * Shared, industry-scoped retail product-type reference data (e.g. Grocery
+ * "Fresh Produce", Pharmacy "Tablets"). Distinct from the ProductType enum,
+ * which is the structural product kind (STANDARD/VARIANT/SERVICE/BUNDLE).
+ * Products and templates reference rows by their stable per-industry `key`.
+ */
+model IndustryProductType {
+  id        String       @id @default(uuid(7)) @db.Uuid
+  industry  BusinessType
+  key       String       @db.VarChar(80)
+  name       String       @db.VarChar(160)
+  sortOrder Int          @default(0)
+  isActive  Boolean      @default(true)
+  createdAt DateTime     @default(now()) @db.Timestamptz(6)
+  updatedAt DateTime     @updatedAt @db.Timestamptz(6)
+
+  @@unique([industry, key])
+  @@index([industry, isActive, sortOrder])
+}
+
+/**
+ * Shared, industry-scoped brand reference catalog — verified real brands a
+ * business can pick from when creating products. Selecting a reference brand
+ * materializes a business-owned Brand row (Brand stays the ownership model);
+ * this table never leaks one business's custom brands to another.
+ * `countryOfOrigin` is set only where verified — market availability is not
+ * origin. `isPopular` drives "popular first" ordering in pickers.
+ */
+model IndustryBrandReference {
+  id              String       @id @default(uuid(7)) @db.Uuid
+  industry        BusinessType
+  /** Stable per-industry slug key. */
+  key             String       @db.VarChar(80)
+  name            String       @db.VarChar(160)
+  /** Lowercased name for case-insensitive dedupe/search. */
+  normalizedName  String       @db.VarChar(160)
+  countryOfOrigin String?      @db.VarChar(80)
+  /** Optional grouping hint (e.g. template category key or segment). */
+  categoryKey     String?      @db.VarChar(120)
+  isPopular       Boolean      @default(false)
+  isActive        Boolean      @default(true)
+  createdAt       DateTime     @default(now()) @db.Timestamptz(6)
+  updatedAt       DateTime     @updatedAt @db.Timestamptz(6)
+
+  @@unique([industry, key])
+  @@unique([industry, normalizedName])
+  @@index([industry, isActive, isPopular, name])
+}
+
 model Product {
   id              String                  @id @default(uuid(7)) @db.Uuid
   businessId      String                  @db.Uuid
@@ -1618,6 +1695,8 @@ model Product {
   name            String                  @db.VarChar(200)
   description     String?
   productType     ProductType             @default(STANDARD)
+  /** IndustryProductType key for this business's industry (retail classification). */
+  productTypeKey  String?                 @db.VarChar(80)
   status          ProductStatus           @default(DRAFT)
   brandId         String?                 @db.Uuid
   categoryId      String?                 @db.Uuid
@@ -3403,26 +3482,28 @@ model PosTerminal {
 }
 
 model CashierShift {
-  id                  String              @id @default(uuid(7)) @db.Uuid
-  businessId          String              @db.Uuid
-  branchId            String              @db.Uuid
-  terminalId          String              @db.Uuid
-  cashierMembershipId String              @db.Uuid
-  status              ShiftStatus         @default(OPEN)
-  openingCash         Decimal             @db.Decimal(18, 2)
-  closingCash         Decimal?            @db.Decimal(18, 2)
-  expectedCash        Decimal?            @db.Decimal(18, 2)
-  variance            Decimal?            @db.Decimal(18, 2)
-  currency            String              @default("ETB") @db.VarChar(3)
-  openedAt            DateTime            @default(now()) @db.Timestamptz(6)
-  closedAt            DateTime?           @db.Timestamptz(6)
-  version             Int                 @default(1)
-  business            Business            @relation(fields: [businessId], references: [id], onDelete: Restrict)
-  branch              Branch              @relation(fields: [businessId, branchId], references: [businessId, id], onDelete: Restrict)
-  terminal            PosTerminal         @relation(fields: [businessId, branchId, terminalId], references: [businessId, branchId, id], onDelete: Restrict)
-  cashierMembership   Membership          @relation(fields: [businessId, cashierMembershipId], references: [businessId, id], onDelete: Restrict)
-  sales               Sale[]
-  cashMovements       ShiftCashMovement[]
+  id                   String              @id @default(uuid(7)) @db.Uuid
+  businessId           String              @db.Uuid
+  branchId             String              @db.Uuid
+  terminalId           String              @db.Uuid
+  cashierMembershipId  String              @db.Uuid
+  status               ShiftStatus         @default(OPEN)
+  openingCash          Decimal             @db.Decimal(18, 2)
+  closingCash          Decimal?            @db.Decimal(18, 2)
+  expectedCash         Decimal?            @db.Decimal(18, 2)
+  variance             Decimal?            @db.Decimal(18, 2)
+  currency             String              @default("ETB") @db.VarChar(3)
+  openedAt             DateTime            @default(now()) @db.Timestamptz(6)
+  closedAt             DateTime?           @db.Timestamptz(6)
+  closedByMembershipId String?             @db.Uuid
+  version              Int                 @default(1)
+  business             Business            @relation(fields: [businessId], references: [id], onDelete: Restrict)
+  branch               Branch              @relation(fields: [businessId, branchId], references: [businessId, id], onDelete: Restrict)
+  terminal             PosTerminal         @relation(fields: [businessId, branchId, terminalId], references: [businessId, branchId, id], onDelete: Restrict)
+  cashierMembership    Membership          @relation(fields: [businessId, cashierMembershipId], references: [businessId, id], onDelete: Restrict)
+  closedByMembership   Membership?         @relation("ShiftClosedBy", fields: [businessId, closedByMembershipId], references: [businessId, id], onDelete: Restrict)
+  sales                Sale[]
+  cashMovements        ShiftCashMovement[]
 
   @@unique([businessId, id])
   @@unique([businessId, branchId, id])

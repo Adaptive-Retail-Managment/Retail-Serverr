@@ -7,10 +7,10 @@
  * shape navigation directly. Enforcement is always server-side.
  *
  * Role boundaries (MASTER_PROJECT_REQUIREMENTS §3):
- *  - OWNER: full business authority incl. subscription/billing.
- *  - BUSINESS_ADMIN: digital administration only — NO physical stock ops.
- *  - MANAGER: assigned-branch physical stock operations.
+ *  - OWNER: full business authority incl. subscription/billing, POS access.
+ *  - MANAGER: assigned-branch physical stock operations and POS access.
  *  - CASHIER: POS access only — NO inventory permissions at all.
+ *  - SELLER: physical-only staff — NO digital access.
  */
 
 export interface PermissionSeed {
@@ -78,6 +78,15 @@ export interface RoleSeed {
 
 export const SYSTEM_ROLES: readonly RoleSeed[] = [
   {
+    code: 'PLATFORM_OWNER',
+    name: 'Platform Owner / Super Administrator',
+    description: 'Platform-wide administrative authority (not a business-level role)',
+    permissionCodes: [
+      // Platform owners operate at platform level, not business level
+      // Platform-specific permissions would be defined here when platform admin features are implemented
+    ],
+  },
+  {
     code: 'OWNER',
     name: 'Business Owner',
     description: 'Business ownership, subscriptions and global settings',
@@ -93,27 +102,13 @@ export const SYSTEM_ROLES: readonly RoleSeed[] = [
       'reports.view',
       'ai.insights',
       'sales.view',
-    ],
-  },
-  {
-    code: 'BUSINESS_ADMIN',
-    name: 'Business Admin',
-    description: 'Digital business administration without physical stock operations',
-    permissionCodes: [
-      'business.settings.digital',
-      'catalog.manage',
-      'inventory.records',
-      'employees.manage',
-      'purchasing.records',
-      'suppliers.manage',
-      'reports.view',
-      'sales.view',
+      'pos.access', // Owner can access POS in their business
     ],
   },
   {
     code: 'MANAGER',
-    name: 'Branch Manager',
-    description: 'Physical stock operations and branch management',
+    name: 'Manager',
+    description: 'Operational management within assigned branches',
     permissionCodes: [
       'branch.operations',
       'inventory.physical',
@@ -121,12 +116,21 @@ export const SYSTEM_ROLES: readonly RoleSeed[] = [
       'purchasing.prepare',
       'reports.branch',
       'sales.view',
+      'pos.access', // Managers can access POS in their assigned branches
+    ],
+  },
+  {
+    code: 'SELLER',
+    name: 'Seller',
+    description: 'Physical sales staff without digital system access',
+    permissionCodes: [
+      // Sellers are physical-only staff with no digital permissions
     ],
   },
   {
     code: 'CASHIER',
     name: 'Cashier',
-    description: 'Point-of-sale access only',
+    description: 'Digital POS user with cashier operations access',
     permissionCodes: ['pos.access'],
   },
 ];

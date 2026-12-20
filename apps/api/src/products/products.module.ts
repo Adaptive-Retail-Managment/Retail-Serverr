@@ -7,7 +7,7 @@ import { DatabaseModule } from '../database/prisma.module';
 import { CategoryController } from './controllers/category.controller';
 import { BrandController } from './controllers/brand.controller';
 // import { UnitController } from './controllers/unit.controller';
-// import { ProductController } from './controllers/product.controller';
+import { ProductController } from './controllers/product.controller';
 // import { PricingController } from './controllers/pricing.controller';
 // import { AttributeController } from './controllers/attribute.controller';
 // import { MediaController } from './controllers/media.controller';
@@ -17,7 +17,8 @@ import { BrandController } from './controllers/brand.controller';
 import { CategoryService } from './services/category.service';
 import { BrandService } from './services/brand.service';
 // import { UnitService } from './services/unit.service';
-// import { ProductService } from './services/product.service';
+import { ProductService } from './services/product.service';
+import { CatalogReferenceService } from './services/catalog-reference.service';
 // import { VariantService } from './services/variant.service';
 // import { BarcodeService } from './services/barcode.service';
 // import { PricingService } from './services/pricing.service';
@@ -34,7 +35,7 @@ import { BrandService } from './services/brand.service';
     CategoryController,
     BrandController,
     // UnitController,
-    // ProductController,
+    ProductController,
     // PricingController,
     // AttributeController,
     // MediaController,
@@ -44,7 +45,8 @@ import { BrandService } from './services/brand.service';
     CategoryService,
     BrandService,
     // UnitService,
-    // ProductService,
+    ProductService,
+    CatalogReferenceService,
     // VariantService,
     // BarcodeService,
     // PricingService,
@@ -57,7 +59,8 @@ import { BrandService } from './services/brand.service';
     CategoryService,
     BrandService,
     // UnitService,
-    // ProductService,
+    ProductService,
+    CatalogReferenceService,
     // VariantService,
     // BarcodeService,
     // PricingService,

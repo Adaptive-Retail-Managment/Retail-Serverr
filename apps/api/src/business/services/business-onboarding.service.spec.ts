@@ -1,6 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
 import type { PrismaService } from '../../database/prisma.service';
 import { BusinessOnboardingService } from './business-onboarding.service';
+import type { IndustrySeedService } from './industry-seed.service';
 import type { CreateBusinessDto } from '../dto/create-business.dto';
 
 const USER_ID = 'user-1';
@@ -41,13 +42,16 @@ function setup(roleFound = true) {
     },
     $transaction: jest.fn(async (cb: (t: typeof tx) => Promise<unknown>) => cb(tx)),
   } as unknown as jest.Mocked<PrismaService>;
-  return { prisma, tx };
+  const industrySeed = {
+    seedBusinessCatalog: jest.fn().mockResolvedValue(undefined),
+  } as unknown as IndustrySeedService;
+  return { prisma, tx, industrySeed };
 }
 
 describe('BusinessOnboardingService.createBusiness', () => {
   it('creates business, owner membership, branch and configuration in one transaction', async () => {
-    const { prisma, tx } = setup();
-    const service = new BusinessOnboardingService(prisma);
+    const { prisma, tx, industrySeed } = setup();
+    const service = new BusinessOnboardingService(prisma, industrySeed);
 
     const result = await service.createBusiness(USER_ID, VALID_DTO);
 
@@ -88,6 +92,8 @@ describe('BusinessOnboardingService.createBusiness', () => {
         data: expect.objectContaining({ businessId: 'biz-1', businessType: 'GROCERY' }),
       }),
     );
+    // Industry starter catalog seeded inside the same transaction.
+    expect(industrySeed.seedBusinessCatalog).toHaveBeenCalledWith('biz-1', 'GROCERY', tx);
     expect(result).toEqual({
       business: { id: 'biz-1', name: 'Selam Mart', businessType: 'GROCERY', status: 'ACTIVE' },
       membership: { id: 'mem-1', role: 'OWNER', branchAccess: 'all' },
@@ -96,11 +102,11 @@ describe('BusinessOnboardingService.createBusiness', () => {
   });
 
   it('generates a unique slug on collision', async () => {
-    const { prisma, tx } = setup();
+    const { prisma, tx, industrySeed } = setup();
     tx.business.findUnique
       .mockResolvedValueOnce({ id: 'other' }) // selam-mart taken
       .mockResolvedValueOnce(null); // selam-mart-2 free
-    const service = new BusinessOnboardingService(prisma);
+    const service = new BusinessOnboardingService(prisma, industrySeed);
 
     await service.createBusiness(USER_ID, VALID_DTO);
 
@@ -112,15 +118,15 @@ describe('BusinessOnboardingService.createBusiness', () => {
   });
 
   it('fails clearly when platform roles are not initialized', async () => {
-    const { prisma } = setup(false);
-    const service = new BusinessOnboardingService(prisma);
+    const { prisma, industrySeed } = setup(false);
+    const service = new BusinessOnboardingService(prisma, industrySeed);
     await expect(service.createBusiness(USER_ID, VALID_DTO)).rejects.toThrow(BadRequestException);
     expect(prisma.$transaction).not.toHaveBeenCalled();
   });
 
   it('uppercases currency and branch code', async () => {
-    const { prisma, tx } = setup();
-    const service = new BusinessOnboardingService(prisma);
+    const { prisma, tx, industrySeed } = setup();
+    const service = new BusinessOnboardingService(prisma, industrySeed);
     await service.createBusiness(USER_ID, {
       ...VALID_DTO,
       currency: 'etb',

@@ -239,12 +239,12 @@ describe('MembershipService.getAccessibleBranches', () => {
     });
   });
 
-  it('returns all active branches for BUSINESS_ADMIN with no assignments', async () => {
+  it('returns all active branches for OWNER with no assignments (via isOwner flag)', async () => {
     const prisma = mockPrisma();
     (prisma.membership.findUnique as jest.Mock).mockResolvedValue({
       id: 'membership-1',
-      role: { code: 'BUSINESS_ADMIN' },
-      isOwner: false,
+      role: { code: 'OWNER' },
+      isOwner: true,
       status: 'ACTIVE',
     });
     (prisma.membershipBranchAssignment.findMany as jest.Mock).mockResolvedValue([]);
@@ -399,22 +399,22 @@ describe('MembershipService.validateBranchAccess', () => {
     ).resolves.toBeUndefined();
   });
 
-  it('allows access for BUSINESS_ADMIN with no assignments when branch exists and is active', async () => {
+  it('allows access for MANAGER with no assignments to branch (throws ForbiddenException)', async () => {
     const prisma = mockPrisma();
     (prisma.membership.findUnique as jest.Mock).mockResolvedValue({
       id: 'membership-1',
-      role: { code: 'BUSINESS_ADMIN' },
+      role: { code: 'MANAGER' },
       isOwner: false,
       status: 'ACTIVE',
     });
     (prisma.membershipBranchAssignment.findMany as jest.Mock).mockResolvedValue([]);
-    (prisma.branch.findUnique as jest.Mock).mockResolvedValue(ACTIVE_BRANCH);
 
     const service = new MembershipService(prisma);
 
-    await expect(
-      service.validateBranchAccess('user-1', 'business-1', 'branch-1'),
-    ).resolves.toBeUndefined();
+    await expect(service.validateBranchAccess('user-1', 'business-1', 'branch-1')).rejects.toThrow(
+      ForbiddenException,
+    );
+    expect(prisma.branch.findUnique).not.toHaveBeenCalled();
   });
 
   it('throws ForbiddenException for MANAGER with no assignments', async () => {
@@ -700,7 +700,7 @@ describe('MembershipService.validateAdminAccess', () => {
     };
   }
 
-  it.each(['OWNER', 'BUSINESS_ADMIN'])('allows %s', async (roleCode) => {
+  it.each(['OWNER'])('allows %s', async (roleCode) => {
     const prisma = mockPrisma();
     (prisma.membership.findUnique as jest.Mock).mockResolvedValue(membershipWithRole(roleCode));
 

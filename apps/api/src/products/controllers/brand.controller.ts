@@ -15,7 +15,10 @@ import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagg
 import { BrandService } from '../services/brand.service';
 import { BusinessAccessGuard } from '../../business/guards/business-access.guard';
 import { PermissionGuard } from '../../business/guards/permission.guard';
-import { RequirePermissions } from '../../business/decorators/require-permissions.decorator';
+import {
+  RequireAnyPermissions,
+  RequirePermissions,
+} from '../../business/decorators/require-permissions.decorator';
 import {
   CreateBrandDto,
   UpdateBrandDto,
@@ -36,7 +39,7 @@ export class BrandController {
   constructor(private readonly brandService: BrandService) {}
 
   @Get()
-  @RequirePermissions('product.view')
+  @RequireAnyPermissions('catalog.view', 'catalog.manage')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'List brands for the business' })
   @ApiResponse({ status: 200, description: 'List of brands', type: [BrandDto] })
@@ -50,7 +53,7 @@ export class BrandController {
   }
 
   @Get(':brandId')
-  @RequirePermissions('product.view')
+  @RequireAnyPermissions('catalog.view', 'catalog.manage')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Get a brand by ID' })
   @ApiResponse({ status: 200, description: 'Brand details', type: BrandDto })
@@ -65,7 +68,7 @@ export class BrandController {
   }
 
   @Post()
-  @RequirePermissions('product.create')
+  @RequirePermissions('catalog.manage')
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({ summary: 'Create a new brand' })
   @ApiResponse({ status: 201, description: 'Brand created successfully', type: BrandDto })
@@ -85,7 +88,7 @@ export class BrandController {
   }
 
   @Patch(':brandId')
-  @RequirePermissions('product.edit')
+  @RequirePermissions('catalog.manage')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Update a brand' })
   @ApiResponse({ status: 200, description: 'Brand updated successfully', type: BrandDto })
@@ -107,7 +110,7 @@ export class BrandController {
   }
 
   @Patch(':brandId/archive')
-  @RequirePermissions('product.archive')
+  @RequirePermissions('catalog.manage')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Archive or restore a brand' })
   @ApiResponse({ status: 200, description: 'Brand archive status updated', type: BrandDto })

@@ -147,11 +147,10 @@ describe('platform catalog integrity', () => {
     expect(cashier.permissionCodes.some((c) => c.startsWith('inventory'))).toBe(false);
   });
 
-  it('business admin receives no physical stock-operation permissions', () => {
-    const admin = SYSTEM_ROLES.find((r) => r.code === 'BUSINESS_ADMIN')!;
-    const physical = new Set(PERMISSION_CATALOG.filter((p) => p.isPhysical).map((p) => p.code));
-    expect(admin.permissionCodes.some((c) => physical.has(c))).toBe(false);
-    expect(admin.permissionCodes).not.toContain('pos.access');
+  it('seller role has no permissions', () => {
+    const seller = SYSTEM_ROLES.find((r) => r.code === 'SELLER')!;
+    expect(seller).toBeTruthy();
+    expect(seller.permissionCodes).toHaveLength(0);
   });
 
   it('manager holds the physical stock permissions', () => {

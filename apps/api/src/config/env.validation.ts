@@ -24,23 +24,46 @@ const csvOrigins = z
       .min(1, 'At least one CORS origin is required'),
   );
 
-const envSchema = z.object({
-  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
-  PORT: z.coerce.number().int().min(1).max(65535).default(4000),
-  APP_VERSION: z.string().min(1).default('0.0.0'),
-  DATABASE_URL: z
-    .string()
-    .min(1)
-    .refine(
-      (value) => value.startsWith('postgresql://') || value.startsWith('postgres://'),
-      'DATABASE_URL must be a PostgreSQL connection string',
-    ),
-  READINESS_TIMEOUT_MS: z.coerce.number().int().min(100).max(60000).default(3000),
-  CORS_ORIGINS: csvOrigins,
-  JWT_SECRET: z.string().min(32).default('change-this-in-production'),
-  JWT_ACCESS_EXPIRY: z.coerce.number().int().min(60).default(900),
-  PASSWORD_PEPPER: z.string().min(16).default('change-this-in-production'),
-});
+const INSECURE_DEFAULT_SECRET = 'change-this-in-production';
+
+const envSchema = z
+  .object({
+    NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+    PORT: z.coerce.number().int().min(1).max(65535).default(4000),
+    APP_VERSION: z.string().min(1).default('0.0.0'),
+    DATABASE_URL: z
+      .string()
+      .min(1)
+      .refine(
+        (value) => value.startsWith('postgresql://') || value.startsWith('postgres://'),
+        'DATABASE_URL must be a PostgreSQL connection string',
+      ),
+    READINESS_TIMEOUT_MS: z.coerce.number().int().min(100).max(60000).default(3000),
+    CORS_ORIGINS: csvOrigins,
+    JWT_SECRET: z.string().min(32).default('change-this-in-production'),
+    JWT_ACCESS_EXPIRY: z.coerce.number().int().min(60).default(900),
+    PASSWORD_PEPPER: z.string().min(16).default('change-this-in-production'),
+  })
+  .superRefine((env, ctx) => {
+    // Development/test keep the documented defaults; production must provide
+    // real secrets. The insecure default is rejected whether it came from a
+    // missing variable (default applied) or was set explicitly.
+    if (env.NODE_ENV !== 'production') return;
+    if (env.JWT_SECRET === INSECURE_DEFAULT_SECRET || env.JWT_SECRET.length < 32) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['JWT_SECRET'],
+        message: 'JWT_SECRET must be a unique secret of at least 32 characters',
+      });
+    }
+    if (env.PASSWORD_PEPPER === INSECURE_DEFAULT_SECRET || env.PASSWORD_PEPPER.length < 16) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['PASSWORD_PEPPER'],
+        message: 'PASSWORD_PEPPER must be a unique secret of at least 16 characters',
+      });
+    }
+  });
 
 export type AppEnv = z.infer<typeof envSchema>;
 

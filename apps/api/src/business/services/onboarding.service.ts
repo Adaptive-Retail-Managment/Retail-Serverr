@@ -1,9 +1,11 @@
+import { randomUUID } from 'node:crypto';
 import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service';
 import { PasswordService } from '../../identity/services/password.service';
 import { SessionService } from '../../identity/services/session.service';
 import { JwtService } from '../../identity/services/jwt.service';
 import { MembershipService } from './membership.service';
+import { IndustrySeedService } from './industry-seed.service';
 
 interface CreateBusinessDto {
   name: string;
@@ -54,6 +56,7 @@ export class OnboardingService {
     private readonly sessionService: SessionService,
     private readonly jwtService: JwtService,
     private readonly membershipService: MembershipService,
+    private readonly industrySeed: IndustrySeedService,
   ) {}
 
   /**
@@ -113,6 +116,10 @@ export class OnboardingService {
       // Create business
       const business = await tx.business.create({
         data: {
+          // Business.id must be supplied explicitly: the composite
+          // owner-membership relation (@@unique([id, ownerMembershipId]))
+          // prevents Prisma Client from auto-generating @default(uuid(7)).
+          id: randomUUID(),
           name: dto.name,
           slug: dto.slug,
           type: dto.type,
@@ -131,6 +138,10 @@ export class OnboardingService {
           isActive: true,
         },
       });
+
+      // Industry starter catalog (categories, units, attribute definitions)
+      // inside the same transaction — idempotent upserts only.
+      await this.industrySeed.seedBusinessCatalog(business.id, business.type, tx);
 
       // Get or create OWNER role for this business
       let ownerRole = await tx.role.findFirst({
@@ -245,7 +256,7 @@ export class OnboardingService {
 
   /**
    * Create an additional branch for an existing business.
-   * Restricted to OWNER / BUSINESS_ADMIN members of that business.
+   * Restricted to OWNER members of that business.
    */
   async createBranch(userId: string, businessId: string, name: string, code: string) {
     await this.membershipService.validateAdminAccess(userId, businessId);
@@ -266,7 +277,7 @@ export class OnboardingService {
 
   /**
    * Update business status.
-   * Restricted to OWNER / BUSINESS_ADMIN members of that business.
+   * Restricted to OWNER members of that business.
    */
   async updateBusinessStatus(
     userId: string,
@@ -290,7 +301,7 @@ export class OnboardingService {
    *
    * Authorization: the branch's owning business is resolved server-side from
    * the branch record — never trusted from the client. The caller must hold
-   * an OWNER or BUSINESS_ADMIN membership in that business. MANAGER, CASHIER
+   * an OWNER membership in that business. MANAGER, CASHIER
    * and other roles are forbidden even with branch assignments, and the
    * check does not require the branch to be currently active so that
    * administrators can reactivate it.

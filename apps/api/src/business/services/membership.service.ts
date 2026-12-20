@@ -182,7 +182,6 @@ export class MembershipService {
    *
    * Role-based access policy:
    * - OWNER: Can access all active branches without assignments
-   * - BUSINESS_ADMIN: Can access all active branches without assignments (for viewing)
    * - MANAGER: Must have explicit branch assignments; no assignments means no access
    * - CASHIER: Must have explicit branch assignments; no assignments means no access
    * - Other roles: Follow least-privilege; must have assignments
@@ -226,8 +225,8 @@ export class MembershipService {
     }
 
     // If no assignments, check role-based policy
-    // OWNER and BUSINESS_ADMIN can access all branches without assignments
-    if (roleCode === 'OWNER' || roleCode === 'BUSINESS_ADMIN') {
+    // OWNER can access all branches without assignments
+    if (roleCode === 'OWNER') {
       const branches = await this.prisma.branch.findMany({
         where: {
           businessId,
@@ -261,7 +260,6 @@ export class MembershipService {
    *
    * Role-based access policy:
    * - OWNER: Can access any active branch without assignments
-   * - BUSINESS_ADMIN: Can access any active branch without assignments (for viewing)
    * - MANAGER: Must have explicit branch assignment to the branch
    * - CASHIER: Must have explicit branch assignment to the branch
    * - Other roles: Follow least-privilege; must have assignment
@@ -296,8 +294,8 @@ export class MembershipService {
     }
 
     // If no assignments, check role-based policy
-    // OWNER and BUSINESS_ADMIN can access any branch without assignments
-    if (roleCode === 'OWNER' || roleCode === 'BUSINESS_ADMIN') {
+    // OWNER can access any branch without assignments
+    if (roleCode === 'OWNER') {
       // Check if branch exists and belongs to the business
       const branch = await this.prisma.branch.findUnique({
         where: {
@@ -328,12 +326,12 @@ export class MembershipService {
   }
 
   /**
-   * Validate that a user holds an administrative role (OWNER or
-   * BUSINESS_ADMIN) with an ACTIVE membership in the given business.
+   * Validate that a user holds the OWNER role with an ACTIVE membership in
+   * the given business.
    *
    * Used for business/branch administration: branch creation, branch status
    * changes, and business status changes. MANAGER, CASHIER and other
-   * non-admin roles are rejected even when they hold branch assignments —
+   * non-owner roles are rejected even when they hold branch assignments —
    * assignments grant operational access, not administrative control.
    *
    * Returns the validated membership info for callers that need the role.
@@ -344,7 +342,7 @@ export class MembershipService {
   ): Promise<{ membershipId: string; roleCode: string; isOwner: boolean; status: string }> {
     const membership = await this.validateBusinessAccess(userId, businessId);
 
-    if (membership.roleCode !== 'OWNER' && membership.roleCode !== 'BUSINESS_ADMIN') {
+    if (membership.roleCode !== 'OWNER') {
       this.logger.warn(
         `User ${userId} with role ${membership.roleCode} attempted an admin operation on business ${businessId}`,
       );

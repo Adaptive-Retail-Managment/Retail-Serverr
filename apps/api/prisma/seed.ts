@@ -5,7 +5,20 @@ const prisma = new PrismaClient();
 async function main() {
   console.warn('Starting database seed...');
 
-  // Create default roles
+  // Create platform-level role
+  const platformOwnerRole = await prisma.role.upsert({
+    where: { businessId_code: { businessId: null, code: 'PLATFORM_OWNER' } },
+    update: {},
+    create: {
+      businessId: null,
+      code: 'PLATFORM_OWNER',
+      name: 'Platform Owner / Super Administrator',
+      description: 'Platform-wide administrative authority for MODERNMANAGE SaaS platform',
+      isSystem: true,
+    },
+  });
+
+  // Create business-level roles
   const ownerRole = await prisma.role.upsert({
     where: { businessId_code: { businessId: null, code: 'OWNER' } },
     update: {},
@@ -18,26 +31,26 @@ async function main() {
     },
   });
 
-  const businessAdminRole = await prisma.role.upsert({
-    where: { businessId_code: { businessId: null, code: 'BUSINESS_ADMIN' } },
-    update: {},
-    create: {
-      businessId: null,
-      code: 'BUSINESS_ADMIN',
-      name: 'Business Administrator',
-      description: 'Administrative access without physical stock operations',
-      isSystem: true,
-    },
-  });
-
   const managerRole = await prisma.role.upsert({
     where: { businessId_code: { businessId: null, code: 'MANAGER' } },
     update: {},
     create: {
       businessId: null,
       code: 'MANAGER',
-      name: 'Branch Manager',
-      description: 'Branch management without purchase order approval',
+      name: 'Manager',
+      description: 'Operational management within assigned branches',
+      isSystem: true,
+    },
+  });
+
+  const sellerRole = await prisma.role.upsert({
+    where: { businessId_code: { businessId: null, code: 'SELLER' } },
+    update: {},
+    create: {
+      businessId: null,
+      code: 'SELLER',
+      name: 'Seller',
+      description: 'Physical sales staff without digital system access',
       isSystem: true,
     },
   });
@@ -49,15 +62,16 @@ async function main() {
       businessId: null,
       code: 'CASHIER',
       name: 'Cashier',
-      description: 'POS-only access',
+      description: 'Digital POS user with cashier operations access',
       isSystem: true,
     },
   });
 
-  console.warn('Created default roles:', {
+  console.warn('Created platform and business roles:', {
+    platformOwner: platformOwnerRole.code,
     owner: ownerRole.code,
-    businessAdmin: businessAdminRole.code,
     manager: managerRole.code,
+    seller: sellerRole.code,
     cashier: cashierRole.code,
   });
 
@@ -361,7 +375,11 @@ async function main() {
 
   // Assign permissions to roles
 
-  // OWNER: All permissions
+  // PLATFORM_OWNER: Platform-wide permissions (to be defined when platform admin features are implemented)
+  // For now, platform owner gets no business-level permissions as they operate at platform level
+  console.warn('Platform Owner role created (no business permissions assigned)');
+
+  // OWNER: All business permissions
   const ownerPermissions = createdPermissions.map((p) => ({
     roleId: ownerRole.id,
     permissionId: p.id,
@@ -372,22 +390,9 @@ async function main() {
   });
   console.warn(`Assigned ${ownerPermissions.length} permissions to OWNER role`);
 
-  // BUSINESS_ADMIN: No physical operations, no purchase approval
-  const businessAdminPermissions = createdPermissions
-    .filter((p) => !p.isPhysical && p.code !== 'purchase.approve')
-    .map((p) => ({
-      roleId: businessAdminRole.id,
-      permissionId: p.id,
-    }));
-  await prisma.rolePermission.createMany({
-    data: businessAdminPermissions,
-    skipDuplicates: true,
-  });
-  console.warn(`Assigned ${businessAdminPermissions.length} permissions to BUSINESS_ADMIN role`);
-
-  // MANAGER: No purchase approval, can resolve reconciliation
+  // MANAGER: Operational management, can perform physical operations
   const managerPermissions = createdPermissions
-    .filter((p) => p.code !== 'purchase.approve')
+    .filter((p) => p.code !== 'purchase.approve') // Cannot approve purchase orders
     .map((p) => ({
       roleId: managerRole.id,
       permissionId: p.id,
@@ -397,6 +402,9 @@ async function main() {
     skipDuplicates: true,
   });
   console.warn(`Assigned ${managerPermissions.length} permissions to MANAGER role`);
+
+  // SELLER: No digital permissions (physical-only role, no system access)
+  console.warn('SELLER role created (no digital permissions - physical staff only)');
 
   // CASHIER: POS-only access
   const cashierPermissions = createdPermissions

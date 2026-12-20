@@ -12,6 +12,10 @@ import { BusinessModule } from './business/business.module';
 import { EmployeesModule } from './employees/employees.module';
 import { ProductsModule } from './products/products.module';
 import { ReportsModule } from './reports/reports.module';
+import { InventoryModule } from './inventory/inventory.module';
+import { SalesModule } from './sales/sales.module';
+import { PurchasingModule } from './purchasing/purchasing.module';
+import { AiModule } from './ai/ai.module';
 import { JwtAuthGuard } from './identity/guards/jwt-auth.guard';
 
 @Module({
@@ -35,6 +39,10 @@ import { JwtAuthGuard } from './identity/guards/jwt-auth.guard';
     EmployeesModule,
     ProductsModule,
     ReportsModule,
+    InventoryModule,
+    SalesModule,
+    PurchasingModule,
+    AiModule,
   ],
   providers: [
     // Global JWT guard — protects every route unless decorated with @Public().

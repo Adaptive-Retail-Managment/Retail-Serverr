@@ -6,9 +6,9 @@ import { PrismaService } from '../../database/prisma.service';
  * Base service for all report operations.
  * Handles authorization, business/branch access validation, and common reporting utilities.
  *
- * NOTE: Permission-based authorization uses the existing seeded permissions:
- * - report.view: Permission to view business-level reports (BUSINESS scope)
- * - report.branch: Permission to view branch-level reports (BRANCH scope)
+ * NOTE: Permission-based authorization uses the seeded platform permissions:
+ * - reports.view: Permission to view business-level reports (BUSINESS scope)
+ * - reports.branch: Permission to view branch-scoped reports (BRANCH scope)
  *
  * The permission guard enforces these permissions based on the user's role in the business.
  */
@@ -47,7 +47,10 @@ export class ReportsService {
    * Validates that the user has access to the specified branch and that it's in the accessible branches list.
    * This is used when branchId is provided as a query parameter to ensure the user can't bypass branch access.
    */
-  async validateBranchInAccessibleList(branchId: string | null, accessibleBranchIds: string[]) {
+  // Synchronous on purpose: callers invoke it without `await`, so an async
+  // signature would turn the ForbiddenException into an unhandled rejection
+  // and silently bypass branch filtering.
+  validateBranchInAccessibleList(branchId: string | null, accessibleBranchIds: string[]) {
     if (!branchId) {
       return;
     }
