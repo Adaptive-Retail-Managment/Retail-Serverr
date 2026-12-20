@@ -411,9 +411,9 @@ describe('MembershipService.validateBranchAccess', () => {
 
     const service = new MembershipService(prisma);
 
-    await expect(
-      service.validateBranchAccess('user-1', 'business-1', 'branch-1'),
-    ).rejects.toThrow(ForbiddenException);
+    await expect(service.validateBranchAccess('user-1', 'business-1', 'branch-1')).rejects.toThrow(
+      ForbiddenException,
+    );
     expect(prisma.branch.findUnique).not.toHaveBeenCalled();
   });
 

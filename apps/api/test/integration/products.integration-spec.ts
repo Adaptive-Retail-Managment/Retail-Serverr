@@ -74,8 +74,7 @@ describe('Products live integration (real PostgreSQL)', () => {
     list: () => api(t).get(`/api/v1/businesses/${biz}/products`),
     create: (b: unknown) => api(t).post(`/api/v1/businesses/${biz}/products`, b),
     get: (id: string) => api(t).get(`/api/v1/businesses/${biz}/products/${id}`),
-    update: (id: string, b: unknown) =>
-      api(t).patch(`/api/v1/businesses/${biz}/products/${id}`, b),
+    update: (id: string, b: unknown) => api(t).patch(`/api/v1/businesses/${biz}/products/${id}`, b),
     types: () => api(t).get(`/api/v1/businesses/${biz}/products/product-types`),
     templates: () => api(t).get(`/api/v1/businesses/${biz}/products/templates`),
     brandRefs: (q = '') =>
@@ -360,7 +359,9 @@ describe('Products live integration (real PostgreSQL)', () => {
         ...baseProduct(sku, { name: 'Renamed Product', sellingPrice: 175 }),
         // Keep only the first non-default variant.
         variants: created.body.variants
-          .filter((v: { id: string }) => v.id === created.body.variants[0].id || v.id === nonDefault[0])
+          .filter(
+            (v: { id: string }) => v.id === created.body.variants[0].id || v.id === nonDefault[0],
+          )
           .map((v: { id: string; sku: string; name: string; sellingPrice?: number }) => ({
             id: v.id,
             sku: v.sku,

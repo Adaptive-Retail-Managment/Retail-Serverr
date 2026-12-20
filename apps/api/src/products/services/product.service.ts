@@ -178,10 +178,7 @@ export class ProductService {
 
   /** Maps the (businessId, sku) unique-index race to a clean 409. */
   private rethrowSkuConflict(error: unknown): never {
-    if (
-      error instanceof Prisma.PrismaClientKnownRequestError &&
-      error.code === 'P2002'
-    ) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
       throw new ConflictException('SKU already exists in this business');
     }
     throw error;
@@ -298,10 +295,7 @@ export class ProductService {
    * stock columns of their own — balances are the single authority, so the
    * DTO exposes live on-hand/reserved per branch for list and detail views.
    */
-  private async stockByVariant(
-    businessId: string,
-    variantIds: string[],
-  ): Promise<StockByVariant> {
+  private async stockByVariant(businessId: string, variantIds: string[]): Promise<StockByVariant> {
     const map: StockByVariant = new Map();
     if (variantIds.length === 0) return map;
     const rows = await this.prisma.stockBalance.findMany({
@@ -533,71 +527,71 @@ export class ProductService {
     const product = await this.prisma
       .$transaction(async (tx) => {
         const created = await tx.product.create({
-        data: {
-          businessId,
-          sku,
-          name: dto.name.trim(),
-          description: dto.description?.trim() || null,
-          productType: (dto.productType ?? 'STANDARD') as ProductType,
-          productTypeKey: typeKey,
-          status: ProductStatus.ACTIVE,
-          categoryId: dto.categoryId ?? null,
-          brandId: brand?.id ?? null,
-          unitId: unit.id,
-          isPerishable: dto.isPerishable ?? false,
-          shelfLifeDays: dto.shelfLifeDays ?? null,
-        },
-      });
+          data: {
+            businessId,
+            sku,
+            name: dto.name.trim(),
+            description: dto.description?.trim() || null,
+            productType: (dto.productType ?? 'STANDARD') as ProductType,
+            productTypeKey: typeKey,
+            status: ProductStatus.ACTIVE,
+            categoryId: dto.categoryId ?? null,
+            brandId: brand?.id ?? null,
+            unitId: unit.id,
+            isPerishable: dto.isPerishable ?? false,
+            shelfLifeDays: dto.shelfLifeDays ?? null,
+          },
+        });
 
-      // Default variant carries the product-level price (ProductPrice is
-      // keyed by variant, and the schema has no product-level price column).
-      const defaultVariant = await tx.productVariant.create({
-        data: {
-          businessId,
-          productId: created.id,
-          sku,
-          name: dto.name.trim(),
-          status: ProductStatus.ACTIVE,
-          unitId: unit.id,
-          isDefault: true,
-        },
-      });
-      await this.syncPrice(tx, businessId, defaultVariant.id, dto.sellingPrice);
-
-      await this.syncAttributeValues(
-        tx,
-        businessId,
-        AttributeEntityType.PRODUCT,
-        {
-          productId: created.id,
-        },
-        allAttrs,
-      );
-
-      for (const v of dto.variants ?? []) {
-        const variant = await tx.productVariant.create({
+        // Default variant carries the product-level price (ProductPrice is
+        // keyed by variant, and the schema has no product-level price column).
+        const defaultVariant = await tx.productVariant.create({
           data: {
             businessId,
             productId: created.id,
-            sku: v.sku.trim(),
-            name: v.name.trim(),
+            sku,
+            name: dto.name.trim(),
             status: ProductStatus.ACTIVE,
-            unitId: v.unit ? (await this.ensureUnit(businessId, v.unit)).id : unit.id,
+            unitId: unit.id,
+            isDefault: true,
           },
         });
-        await this.syncPrice(tx, businessId, variant.id, v.sellingPrice);
-        if (v.attributes && Object.keys(v.attributes).length) {
-          await this.syncAttributeValues(
-            tx,
-            businessId,
-            AttributeEntityType.VARIANT,
-            {
-              variantId: variant.id,
+        await this.syncPrice(tx, businessId, defaultVariant.id, dto.sellingPrice);
+
+        await this.syncAttributeValues(
+          tx,
+          businessId,
+          AttributeEntityType.PRODUCT,
+          {
+            productId: created.id,
+          },
+          allAttrs,
+        );
+
+        for (const v of dto.variants ?? []) {
+          const variant = await tx.productVariant.create({
+            data: {
+              businessId,
+              productId: created.id,
+              sku: v.sku.trim(),
+              name: v.name.trim(),
+              status: ProductStatus.ACTIVE,
+              unitId: v.unit ? (await this.ensureUnit(businessId, v.unit)).id : unit.id,
             },
-            v.attributes,
-          );
+          });
+          await this.syncPrice(tx, businessId, variant.id, v.sellingPrice);
+          if (v.attributes && Object.keys(v.attributes).length) {
+            await this.syncAttributeValues(
+              tx,
+              businessId,
+              AttributeEntityType.VARIANT,
+              {
+                variantId: variant.id,
+              },
+              v.attributes,
+            );
+          }
         }
-      }
 
         return created;
       })
@@ -654,109 +648,109 @@ export class ProductService {
 
     await this.prisma
       .$transaction(async (tx) => {
-      await tx.product.update({
-        where: { businessId_id: { businessId, id: productId } },
-        data: {
-          sku,
-          name: dto.name.trim(),
-          description: dto.description?.trim() || null,
-          productType: (dto.productType ?? 'STANDARD') as ProductType,
-          productTypeKey: typeKey,
-          categoryId: dto.categoryId ?? null,
-          brandId: brand?.id ?? null,
-          unitId: unit.id,
-          isPerishable: dto.isPerishable ?? false,
-          shelfLifeDays: dto.shelfLifeDays ?? null,
-        },
-      });
-
-      const defaultVariant = await tx.productVariant.findFirst({
-        where: { businessId, productId, isDefault: true },
-      });
-      if (defaultVariant) {
-        // The default variant mirrors the product — keep name/SKU aligned
-        // and carry the product-level selling price.
-        await tx.productVariant.update({
-          where: { businessId_id: { businessId, id: defaultVariant.id } },
-          data: { name: dto.name.trim(), sku },
+        await tx.product.update({
+          where: { businessId_id: { businessId, id: productId } },
+          data: {
+            sku,
+            name: dto.name.trim(),
+            description: dto.description?.trim() || null,
+            productType: (dto.productType ?? 'STANDARD') as ProductType,
+            productTypeKey: typeKey,
+            categoryId: dto.categoryId ?? null,
+            brandId: brand?.id ?? null,
+            unitId: unit.id,
+            isPerishable: dto.isPerishable ?? false,
+            shelfLifeDays: dto.shelfLifeDays ?? null,
+          },
         });
-        await this.syncPrice(tx, businessId, defaultVariant.id, dto.sellingPrice);
-      }
 
-      await this.syncAttributeValues(
-        tx,
-        businessId,
-        AttributeEntityType.PRODUCT,
-        {
-          productId,
-        },
-        allAttrs,
-      );
-
-      // Variants: upsert by id when provided, otherwise create. Variants
-      // omitted from the payload are archived (never hard-deleted — stock
-      // balances, movements and sales history keep referencing them). The
-      // default variant is exempt: it is the product's sellable face and is
-      // managed through the product SKU, not the variants list.
-      const keptVariantIds = payloadVariants
-        .map((v) => v.id)
-        .filter((id): id is string => Boolean(id));
-      for (const v of payloadVariants) {
-        const vUnit = v.unit ? await this.ensureUnit(businessId, v.unit) : unit;
-        let variantId = v.id;
-        if (variantId) {
-          const owned = await tx.productVariant.findUnique({
-            where: { businessId_id: { businessId, id: variantId } },
-            select: { id: true, productId: true },
-          });
-          if (!owned || owned.productId !== productId) {
-            throw new BadRequestException('Variant does not belong to this product');
-          }
+        const defaultVariant = await tx.productVariant.findFirst({
+          where: { businessId, productId, isDefault: true },
+        });
+        if (defaultVariant) {
+          // The default variant mirrors the product — keep name/SKU aligned
+          // and carry the product-level selling price.
           await tx.productVariant.update({
-            where: { businessId_id: { businessId, id: variantId } },
-            data: {
-              sku: v.sku.trim(),
-              name: v.name.trim(),
-              unitId: vUnit.id,
-            },
+            where: { businessId_id: { businessId, id: defaultVariant.id } },
+            data: { name: dto.name.trim(), sku },
           });
-        } else {
-          const created = await tx.productVariant.create({
-            data: {
-              businessId,
-              productId,
-              sku: v.sku.trim(),
-              name: v.name.trim(),
-              status: ProductStatus.ACTIVE,
-              unitId: vUnit.id,
-            },
-          });
-          variantId = created.id;
+          await this.syncPrice(tx, businessId, defaultVariant.id, dto.sellingPrice);
         }
-        await this.syncPrice(tx, businessId, variantId, v.sellingPrice);
-        if (v.attributes && Object.keys(v.attributes).length) {
-          await this.syncAttributeValues(
-            tx,
-            businessId,
-            AttributeEntityType.VARIANT,
-            {
-              variantId,
-            },
-            v.attributes,
-          );
-        }
-      }
 
-      await tx.productVariant.updateMany({
-        where: {
+        await this.syncAttributeValues(
+          tx,
           businessId,
-          productId,
-          isDefault: false,
-          NOT: { status: ProductStatus.ARCHIVED },
-          ...(keptVariantIds.length > 0 ? { id: { notIn: keptVariantIds } } : {}),
-        },
-        data: { status: ProductStatus.ARCHIVED, archivedAt: new Date() },
-      });
+          AttributeEntityType.PRODUCT,
+          {
+            productId,
+          },
+          allAttrs,
+        );
+
+        // Variants: upsert by id when provided, otherwise create. Variants
+        // omitted from the payload are archived (never hard-deleted — stock
+        // balances, movements and sales history keep referencing them). The
+        // default variant is exempt: it is the product's sellable face and is
+        // managed through the product SKU, not the variants list.
+        const keptVariantIds = payloadVariants
+          .map((v) => v.id)
+          .filter((id): id is string => Boolean(id));
+        for (const v of payloadVariants) {
+          const vUnit = v.unit ? await this.ensureUnit(businessId, v.unit) : unit;
+          let variantId = v.id;
+          if (variantId) {
+            const owned = await tx.productVariant.findUnique({
+              where: { businessId_id: { businessId, id: variantId } },
+              select: { id: true, productId: true },
+            });
+            if (!owned || owned.productId !== productId) {
+              throw new BadRequestException('Variant does not belong to this product');
+            }
+            await tx.productVariant.update({
+              where: { businessId_id: { businessId, id: variantId } },
+              data: {
+                sku: v.sku.trim(),
+                name: v.name.trim(),
+                unitId: vUnit.id,
+              },
+            });
+          } else {
+            const created = await tx.productVariant.create({
+              data: {
+                businessId,
+                productId,
+                sku: v.sku.trim(),
+                name: v.name.trim(),
+                status: ProductStatus.ACTIVE,
+                unitId: vUnit.id,
+              },
+            });
+            variantId = created.id;
+          }
+          await this.syncPrice(tx, businessId, variantId, v.sellingPrice);
+          if (v.attributes && Object.keys(v.attributes).length) {
+            await this.syncAttributeValues(
+              tx,
+              businessId,
+              AttributeEntityType.VARIANT,
+              {
+                variantId,
+              },
+              v.attributes,
+            );
+          }
+        }
+
+        await tx.productVariant.updateMany({
+          where: {
+            businessId,
+            productId,
+            isDefault: false,
+            NOT: { status: ProductStatus.ARCHIVED },
+            ...(keptVariantIds.length > 0 ? { id: { notIn: keptVariantIds } } : {}),
+          },
+          data: { status: ProductStatus.ARCHIVED, archivedAt: new Date() },
+        });
       })
       .catch((e) => this.rethrowSkuConflict(e));
 

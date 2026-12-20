@@ -9,10 +9,10 @@ The authoritative permission catalog is `src/platform-init/catalog.ts`
 `PermissionGuard` resolves codes from role permissions, so unknown codes
 deny every request.
 
-| Permission Code   | Resource | Scope    | Roles                          |
-| ----------------- | -------- | -------- | ------------------------------ |
-| `reports.view`    | reports  | BUSINESS | OWNER                          |
-| `reports.branch`  | reports  | BRANCH   | MANAGER                        |
+| Permission Code  | Resource | Scope    | Roles   |
+| ---------------- | -------- | -------- | ------- |
+| `reports.view`   | reports  | BUSINESS | OWNER   |
+| `reports.branch` | reports  | BRANCH   | MANAGER |
 
 **Role Assignments:**
 
@@ -28,14 +28,14 @@ All report endpoints require ANY of `reports.view` / `reports.branch`
 (`@RequireAnyPermissions`), mirroring the client nav gate
 (`apps/web features/shell/nav.ts`).
 
-| Endpoint                                             | Permission                    | Guards                          |
-| ---------------------------------------------------- | ----------------------------- | ------------------------------- |
-| `GET .../reports/health`                             | reports.view / reports.branch | BusinessAccessGuard, PermissionGuard |
-| `GET .../reports/meta`                               | reports.view / reports.branch | BusinessAccessGuard, PermissionGuard |
-| `GET .../reports/inventory/stock-balance`            | reports.view / reports.branch | BusinessAccessGuard, PermissionGuard |
-| `GET .../reports/inventory/low-stock`                | reports.view / reports.branch | BusinessAccessGuard, PermissionGuard |
-| `GET .../reports/inventory/stock-movements`          | reports.view / reports.branch | BusinessAccessGuard, PermissionGuard |
-| `GET .../reports/inventory/valuation`                | reports.view / reports.branch | BusinessAccessGuard, PermissionGuard |
+| Endpoint                                    | Permission                    | Guards                               |
+| ------------------------------------------- | ----------------------------- | ------------------------------------ |
+| `GET .../reports/health`                    | reports.view / reports.branch | BusinessAccessGuard, PermissionGuard |
+| `GET .../reports/meta`                      | reports.view / reports.branch | BusinessAccessGuard, PermissionGuard |
+| `GET .../reports/inventory/stock-balance`   | reports.view / reports.branch | BusinessAccessGuard, PermissionGuard |
+| `GET .../reports/inventory/low-stock`       | reports.view / reports.branch | BusinessAccessGuard, PermissionGuard |
+| `GET .../reports/inventory/stock-movements` | reports.view / reports.branch | BusinessAccessGuard, PermissionGuard |
+| `GET .../reports/inventory/valuation`       | reports.view / reports.branch | BusinessAccessGuard, PermissionGuard |
 
 ## Security Notes
 
