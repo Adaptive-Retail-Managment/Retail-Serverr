@@ -5,10 +5,13 @@ import {
   ConflictException,
   BadRequestException,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../../database/prisma.service';
 import { PasswordService } from './password.service';
 import { JwtService } from './jwt.service';
 import { SessionService } from './session.service';
+import { EmailService } from '../../email/email.service';
+import { TokenService } from '../../email/token.service';
 import { LoginDto } from '../dto/login.dto';
 import { RegisterDto } from '../dto/register.dto';
 
@@ -21,6 +24,9 @@ export class AuthService {
     private readonly password: PasswordService,
     private readonly jwt: JwtService,
     private readonly session: SessionService,
+    private readonly email: EmailService,
+    private readonly token: TokenService,
+    private readonly config: ConfigService,
   ) {}
 
   /**
@@ -75,6 +81,14 @@ export class AuthService {
     });
 
     this.logger.log(`User registered: ${user.email}`);
+
+    // Send verification email
+    try {
+      await this.sendEmailVerification(user.id);
+    } catch (error) {
+      this.logger.error('Failed to send verification email after registration', error);
+      // Don't fail registration if email fails
+    }
 
     return {
       user: {
@@ -279,5 +293,147 @@ export class AuthService {
   async logoutAll(userId: string): Promise<void> {
     await this.session.revokeAllUserSessions(userId);
     this.logger.log(`All sessions revoked for user ${userId}`);
+  }
+
+  /**
+   * Send email verification with 6-digit code
+   */
+  async sendEmailVerification(userId: string): Promise<void> {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { id: true, email: true, fullName: true, emailVerifiedAt: true },
+    });
+
+    if (!user) {
+      throw new BadRequestException('User not found');
+    }
+
+    if (user.emailVerifiedAt) {
+      throw new BadRequestException('Email already verified');
+    }
+
+    // Invalidate any existing pending codes
+    await this.token.invalidateEmailVerificationCodes(userId);
+
+    // Generate new 6-digit code
+    const code = await this.token.createEmailVerificationCode(userId);
+
+    // Send verification email with code
+    await this.email.sendVerificationEmail(user.email, user.fullName, code);
+    this.logger.log(`Verification code sent to ${user.email}`);
+  }
+
+  /**
+   * Verify email with 6-digit code
+   */
+  async verifyEmail(code: string): Promise<{ success: boolean; message: string }> {
+    const userId = await this.token.verifyEmailVerificationCode(code);
+
+    if (!userId) {
+      return { success: false, message: 'Invalid or expired verification code' };
+    }
+
+    // Mark email as verified
+    await this.prisma.user.update({
+      where: { id: userId },
+      data: { emailVerifiedAt: new Date() },
+    });
+
+    this.logger.log(`Email verified for user ${userId}`);
+
+    // Send welcome email
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { email: true, fullName: true },
+    });
+
+    if (user) {
+      const appBaseUrl = this.config.get<string>('APP_BASE_URL');
+      const loginUrl = `${appBaseUrl}/login`;
+      await this.email.sendWelcomeEmail(user.email, user.fullName, loginUrl);
+    }
+
+    return { success: true, message: 'Email verified successfully' };
+  }
+
+  /**
+   * Resend email verification
+   */
+  async resendVerificationEmail(email: string): Promise<void> {
+    const user = await this.prisma.user.findUnique({
+      where: { email },
+      select: { id: true, email: true, fullName: true, emailVerifiedAt: true },
+    });
+
+    // Generic response to prevent email enumeration
+    if (!user) {
+      this.logger.warn(`Resend verification requested for non-existent email: ${email}`);
+      return;
+    }
+
+    if (user.emailVerifiedAt) {
+      this.logger.warn(`Resend verification requested for already verified email: ${email}`);
+      return;
+    }
+
+    await this.sendEmailVerification(user.id);
+  }
+
+  /**
+   * Request password reset
+   */
+  async forgotPassword(email: string): Promise<void> {
+    const user = await this.prisma.user.findUnique({
+      where: { email },
+      select: { id: true, email: true, fullName: true },
+    });
+
+    // Generic response to prevent email enumeration
+    if (!user) {
+      this.logger.warn(`Password reset requested for non-existent email: ${email}`);
+      return;
+    }
+
+    // Invalidate any existing pending tokens
+    await this.token.invalidatePasswordResetTokens(user.id);
+
+    // Generate new token
+    const token = await this.token.createPasswordResetToken(user.id);
+
+    // Send password reset email
+    const appBaseUrl = this.config.get<string>('APP_BASE_URL');
+    const resetUrl = `${appBaseUrl}/reset-password?token=${token}`;
+
+    await this.email.sendPasswordResetEmail(user.email, user.fullName, resetUrl);
+    this.logger.log(`Password reset email sent to ${user.email}`);
+  }
+
+  /**
+   * Reset password with token
+   */
+  async resetPassword(token: string, newPassword: string): Promise<{ success: boolean; message: string }> {
+    const userId = await this.token.verifyPasswordResetToken(token);
+
+    if (!userId) {
+      return { success: false, message: 'Invalid or expired reset token' };
+    }
+
+    // Hash new password
+    const passwordHash = await this.password.hash(newPassword);
+
+    // Update password
+    await this.prisma.userCredential.update({
+      where: { userId },
+      data: {
+        passwordHash,
+        changedAt: new Date(),
+      },
+    });
+
+    // Revoke all sessions for security
+    await this.session.revokeAllUserSessions(userId);
+
+    this.logger.log(`Password reset for user ${userId}`);
+    return { success: true, message: 'Password reset successfully' };
   }
 }

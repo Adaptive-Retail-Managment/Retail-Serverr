@@ -79,6 +79,8 @@ describe('validateEnv', () => {
         ...prodEnv,
         JWT_SECRET: 'a'.repeat(64),
         PASSWORD_PEPPER: 'b'.repeat(32),
+        BREVO_API_KEY: 'x'.repeat(32),
+        BREVO_SENDER_EMAIL: 'noreply@example.com',
       });
       expect(env.NODE_ENV).toBe('production');
     });

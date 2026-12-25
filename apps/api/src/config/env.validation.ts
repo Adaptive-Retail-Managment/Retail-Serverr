@@ -50,6 +50,11 @@ const envSchema = z
     // Public URLs used to build Chapa callback/return links.
     API_PUBLIC_URL: z.string().url().optional(),
     APP_PUBLIC_URL: z.string().url().optional(),
+    // Email (Brevo / Sendinblue)
+    APP_BASE_URL: z.string().url().default('http://localhost:5173'),
+    BREVO_API_KEY: z.string().min(1).default(''),
+    BREVO_SENDER_EMAIL: z.string().email().default(''),
+    BREVO_SENDER_NAME: z.string().min(1).default('Adaptive Retail'),
   })
   .superRefine((env, ctx) => {
     // Development/test keep the documented defaults; production must provide
@@ -68,6 +73,20 @@ const envSchema = z
         code: z.ZodIssueCode.custom,
         path: ['PASSWORD_PEPPER'],
         message: 'PASSWORD_PEPPER must be a unique secret of at least 16 characters',
+      });
+    }
+    if (!env.BREVO_API_KEY || env.BREVO_API_KEY.length === 0) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['BREVO_API_KEY'],
+        message: 'BREVO_API_KEY is required in production',
+      });
+    }
+    if (!env.BREVO_SENDER_EMAIL || env.BREVO_SENDER_EMAIL.length === 0) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['BREVO_SENDER_EMAIL'],
+        message: 'BREVO_SENDER_EMAIL is required in production',
       });
     }
   });
