@@ -60,6 +60,11 @@ export interface SeedAttributeDef {
   isVariantAxis?: boolean;
   /** SELECT/MULTI_SELECT vocabularies; TEXT/NUMBER defs omit this. */
   options?: SeedAttributeOption[];
+  /**
+   * Industry product-type keys (IndustryProductType.key) this attribute
+   * applies to. Omit/empty = shown for every product type in the industry.
+   */
+  productTypeKeys?: string[];
   sortOrder: number;
 }
 
@@ -75,6 +80,104 @@ const opts = (...pairs: [string, string][]): SeedAttributeOption[] =>
   pairs.map(([value, label]) => ({ value, label }));
 
 const yesNo = opts(['yes', 'Yes'], ['no', 'No']);
+
+/** Shared weight/volume vocabularies for Grocery and Cosmetics. */
+const WEIGHT_OPTIONS = opts(
+  ['50 g', '50 g'],
+  ['100 g', '100 g'],
+  ['250 g', '250 g'],
+  ['500 g', '500 g'],
+  ['750 g', '750 g'],
+  ['1 kg', '1 kg'],
+  ['2 kg', '2 kg'],
+  ['5 kg', '5 kg'],
+  ['10 kg', '10 kg'],
+  ['25 kg', '25 kg'],
+);
+
+const VOLUME_OPTIONS = opts(
+  ['50 ml', '50 ml'],
+  ['100 ml', '100 ml'],
+  ['250 ml', '250 ml'],
+  ['500 ml', '500 ml'],
+  ['750 ml', '750 ml'],
+  ['1 L', '1 L'],
+  ['1.5 L', '1.5 L'],
+  ['2 L', '2 L'],
+  ['5 L', '5 L'],
+);
+
+// Product-type key groups used to scope attribute definitions per industry.
+const GROCERY_FOOD_TYPES = [
+  'fresh-produce',
+  'fruits',
+  'vegetables',
+  'dairy',
+  'bakery',
+  'meat-poultry',
+  'fish-seafood',
+  'packaged-foods',
+  'grains-cereals',
+  'pulses-legumes',
+  'cooking-ingredients',
+  'cooking-oils',
+  'beverages',
+  'bottled-water',
+  'juices-soft-drinks',
+  'coffee-tea',
+  'snacks-confectionery',
+  'frozen-foods',
+];
+
+const PHARMACY_MED_TYPES = [
+  'prescription-medicines',
+  'otc-medicines',
+  'tablets',
+  'capsules',
+  'syrups-suspensions',
+  'injections',
+  'topical-medicines',
+  'eye-ear-preparations',
+  'vitamins-supplements',
+  'first-aid-products',
+  'wound-care-products',
+];
+
+const COSMETICS_SKIN_TYPES = [
+  'skincare',
+  'facial-cleansers',
+  'moisturizers',
+  'serums-treatments',
+  'sunscreen',
+  'makeup',
+  'face-makeup',
+  'eye-makeup',
+  'body-care',
+  'bath-shower',
+];
+
+const COSMETICS_MAKEUP_TYPES = ['makeup', 'lip-products', 'face-makeup', 'eye-makeup'];
+
+const COSMETICS_SUN_TYPES = [
+  'sunscreen',
+  'skincare',
+  'facial-cleansers',
+  'moisturizers',
+  'serums-treatments',
+];
+
+const COSMETICS_HAIR_TYPES = [
+  'haircare',
+  'shampoos-conditioners',
+  'hair-treatments',
+  'hair-styling',
+];
+
+const COSMETICS_FINISH_TYPES = [
+  ...COSMETICS_SKIN_TYPES.filter((k) => k !== 'body-care' && k !== 'bath-shower'),
+];
+
+const COSMETICS_FRAGRANCE_TYPES = ['fragrances-perfumes', 'body-care', 'bath-shower'];
 
 // ---------------------------------------------------------------------------
 // GROCERY & FOOD
@@ -468,8 +571,20 @@ const GROCERY_UNITS: SeedUnit[] = [
 ];
 
 const GROCERY_ATTRS: SeedAttributeDef[] = [
-  { key: 'weight', label: 'Weight / pack size', dataType: AttributeDataType.TEXT, sortOrder: 1 },
-  { key: 'volume', label: 'Volume', dataType: AttributeDataType.TEXT, sortOrder: 2 },
+  {
+    key: 'weight',
+    label: 'Weight / pack size',
+    dataType: AttributeDataType.SELECT,
+    options: WEIGHT_OPTIONS,
+    sortOrder: 1,
+  },
+  {
+    key: 'volume',
+    label: 'Volume',
+    dataType: AttributeDataType.SELECT,
+    options: VOLUME_OPTIONS,
+    sortOrder: 2,
+  },
   {
     key: 'packaging',
     label: 'Packaging',
@@ -497,18 +612,20 @@ const GROCERY_ATTRS: SeedAttributeDef[] = [
     label: 'Perishable',
     dataType: AttributeDataType.SELECT,
     options: yesNo,
+    productTypeKeys: GROCERY_FOOD_TYPES,
     sortOrder: 4,
   },
   {
     key: 'storage',
     label: 'Storage requirement',
-    dataType: AttributeDataType.SELECT,
+    dataType: AttributeDataType.MULTI_SELECT,
     options: opts(
       ['ambient', 'Ambient (room temperature)'],
       ['chilled', 'Chilled (refrigerated)'],
       ['frozen', 'Frozen'],
       ['dry', 'Dry store'],
     ),
+    productTypeKeys: GROCERY_FOOD_TYPES,
     sortOrder: 5,
   },
 ];
@@ -866,7 +983,7 @@ const FASHION_ATTRS: SeedAttributeDef[] = [
   {
     key: 'material',
     label: 'Material',
-    dataType: AttributeDataType.SELECT,
+    dataType: AttributeDataType.MULTI_SELECT,
     options: opts(
       ['cotton', 'Cotton'],
       ['polyester', 'Polyester'],
@@ -944,6 +1061,7 @@ const FASHION_ATTRS: SeedAttributeDef[] = [
     key: 'shoeSize',
     label: 'Shoe size (EU)',
     dataType: AttributeDataType.SELECT,
+    productTypeKeys: ['footwear'],
     options: opts(
       ['36', 'EU 36'],
       ['37', 'EU 37'],
@@ -1349,6 +1467,7 @@ const PHARMACY_ATTRS: SeedAttributeDef[] = [
       ['1%', '1%'],
       ['5%', '5%'],
     ),
+    productTypeKeys: PHARMACY_MED_TYPES,
     sortOrder: 1,
   },
   {
@@ -1370,6 +1489,7 @@ const PHARMACY_ATTRS: SeedAttributeDef[] = [
       ['inhaler', 'Inhaler'],
       ['lozenge', 'Lozenge'],
     ),
+    productTypeKeys: PHARMACY_MED_TYPES,
     sortOrder: 2,
   },
   {
@@ -1391,6 +1511,7 @@ const PHARMACY_ATTRS: SeedAttributeDef[] = [
       ['200 ml', '200 ml'],
       ['500 ml', '500 ml'],
     ),
+    productTypeKeys: PHARMACY_MED_TYPES,
     sortOrder: 3,
   },
   {
@@ -1402,12 +1523,14 @@ const PHARMACY_ATTRS: SeedAttributeDef[] = [
       ['PRESCRIPTION', 'Prescription only'],
       ['CONTROLLED', 'Controlled substance'],
     ),
+    productTypeKeys: PHARMACY_MED_TYPES,
     sortOrder: 4,
   },
   {
     key: 'activeIngredient',
     label: 'Active ingredient',
     dataType: AttributeDataType.TEXT,
+    productTypeKeys: PHARMACY_MED_TYPES,
     sortOrder: 5,
   },
   {
@@ -1424,12 +1547,13 @@ const PHARMACY_ATTRS: SeedAttributeDef[] = [
       ['rectal', 'Rectal'],
       ['vaginal', 'Vaginal'],
     ),
+    productTypeKeys: PHARMACY_MED_TYPES,
     sortOrder: 6,
   },
   {
     key: 'storage',
     label: 'Storage requirement',
-    dataType: AttributeDataType.SELECT,
+    dataType: AttributeDataType.MULTI_SELECT,
     options: opts(
       ['ambient', 'Ambient (room temperature)'],
       ['chilled', 'Chilled 2–8°C'],
@@ -1784,12 +1908,24 @@ const COSMETICS_UNITS: SeedUnit[] = [
 ];
 
 const COSMETICS_ATTRS: SeedAttributeDef[] = [
-  { key: 'volume', label: 'Volume', dataType: AttributeDataType.TEXT, sortOrder: 1 },
-  { key: 'weight', label: 'Weight', dataType: AttributeDataType.TEXT, sortOrder: 2 },
+  {
+    key: 'volume',
+    label: 'Volume',
+    dataType: AttributeDataType.SELECT,
+    options: VOLUME_OPTIONS,
+    sortOrder: 1,
+  },
+  {
+    key: 'weight',
+    label: 'Weight',
+    dataType: AttributeDataType.SELECT,
+    options: WEIGHT_OPTIONS,
+    sortOrder: 2,
+  },
   {
     key: 'skinType',
     label: 'Skin type',
-    dataType: AttributeDataType.SELECT,
+    dataType: AttributeDataType.MULTI_SELECT,
     options: opts(
       ['all', 'All skin types'],
       ['dry', 'Dry'],
@@ -1798,6 +1934,7 @@ const COSMETICS_ATTRS: SeedAttributeDef[] = [
       ['sensitive', 'Sensitive'],
       ['normal', 'Normal'],
     ),
+    productTypeKeys: COSMETICS_SKIN_TYPES,
     sortOrder: 3,
   },
   {
@@ -1805,6 +1942,7 @@ const COSMETICS_ATTRS: SeedAttributeDef[] = [
     label: 'Shade / color',
     dataType: AttributeDataType.SELECT,
     isVariantAxis: true,
+    productTypeKeys: COSMETICS_MAKEUP_TYPES,
     options: opts(
       ['Black', 'Black'],
       ['White', 'White'],
@@ -1829,6 +1967,7 @@ const COSMETICS_ATTRS: SeedAttributeDef[] = [
     key: 'spf',
     label: 'SPF',
     dataType: AttributeDataType.SELECT,
+    productTypeKeys: COSMETICS_SUN_TYPES,
     options: opts(['15', 'SPF 15'], ['30', 'SPF 30'], ['50', 'SPF 50'], ['none', 'No SPF']),
     sortOrder: 5,
   },
@@ -1859,7 +1998,7 @@ const COSMETICS_ATTRS: SeedAttributeDef[] = [
   {
     key: 'hairType',
     label: 'Hair type',
-    dataType: AttributeDataType.SELECT,
+    dataType: AttributeDataType.MULTI_SELECT,
     options: opts(
       ['straight', 'Straight'],
       ['wavy', 'Wavy'],
@@ -1867,6 +2006,7 @@ const COSMETICS_ATTRS: SeedAttributeDef[] = [
       ['coily', 'Coily'],
       ['all', 'All hair types'],
     ),
+    productTypeKeys: COSMETICS_HAIR_TYPES,
     sortOrder: 7,
   },
   {
@@ -1880,6 +2020,7 @@ const COSMETICS_ATTRS: SeedAttributeDef[] = [
       ['glossy', 'Glossy'],
       ['natural', 'Natural'],
     ),
+    productTypeKeys: COSMETICS_FINISH_TYPES,
     sortOrder: 8,
   },
   {
@@ -1895,12 +2036,13 @@ const COSMETICS_ATTRS: SeedAttributeDef[] = [
       ['fresh', 'Fresh'],
       ['unscented', 'Unscented'],
     ),
+    productTypeKeys: COSMETICS_FRAGRANCE_TYPES,
     sortOrder: 9,
   },
   {
     key: 'intendedUse',
     label: 'Intended use',
-    dataType: AttributeDataType.SELECT,
+    dataType: AttributeDataType.MULTI_SELECT,
     options: opts(
       ['face', 'Face'],
       ['body', 'Body'],

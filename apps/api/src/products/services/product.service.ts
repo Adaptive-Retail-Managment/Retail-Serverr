@@ -40,7 +40,6 @@ const PRODUCT_INCLUDE = {
   unit: { select: { id: true, code: true, name: true } },
   attributeValues: { include: { definition: { select: { key: true, dataType: true } } } },
   variants: {
-    where: { archivedAt: null },
     orderBy: { createdAt: 'asc' as const },
     include: {
       unit: { select: { id: true, code: true, name: true } },
@@ -137,10 +136,10 @@ export class ProductService {
   private async assertSkusAvailable(
     businessId: string,
     productSku: string,
-    variantInputs: { id?: string; sku: string }[],
+    variantInputs: { id?: string; sku?: string }[],
     defaultVariantId?: string | null,
   ) {
-    const variantSkus = variantInputs.map((v) => v.sku.trim()).filter(Boolean);
+    const variantSkus = variantInputs.map((v) => v.sku?.trim() ?? '').filter(Boolean);
     const seen = new Set<string>();
     for (const s of variantSkus) {
       if (seen.has(s)) {
@@ -164,7 +163,8 @@ export class ProductService {
     // variant (null on create — it does not exist yet, so any hit is foreign).
     const ownerBySku = new Map<string, string | null>();
     for (const v of variantInputs) {
-      if (v.id) ownerBySku.set(v.sku.trim(), v.id);
+      const s = v.sku?.trim();
+      if (v.id && s) ownerBySku.set(s, v.id);
     }
     ownerBySku.set(productSku, defaultVariantId ?? null);
 
@@ -182,6 +182,50 @@ export class ProductService {
       throw new ConflictException('SKU already exists in this business');
     }
     throw error;
+  }
+
+  /**
+   * Fills in missing variant SKUs before validation. Generated SKUs derive
+   * from the product SKU plus a slug of the variant name and are checked
+   * against BOTH the ProductVariant and Product tables — a variant SKU that
+   * duplicated another product's SKU would make till-side SKU lookups
+   * ambiguous even though the DB constraints are per-table.
+   */
+  private async resolveVariantSkus(
+    businessId: string,
+    productSku: string,
+    variants: { sku?: string; name: string }[],
+  ) {
+    const taken = new Set<string>();
+    for (const v of variants) {
+      const trimmed = v.sku?.trim();
+      if (trimmed) {
+        v.sku = trimmed;
+        taken.add(trimmed);
+        continue;
+      }
+      const base = `${productSku}-${slugify(v.name || 'variant')}`.slice(0, 80);
+      let candidate = base;
+      let suffix = 2;
+      while (true) {
+        const clash =
+          candidate === productSku ||
+          taken.has(candidate) ||
+          (await this.prisma.productVariant.findFirst({
+            where: { businessId, sku: candidate },
+            select: { id: true },
+          })) !== null ||
+          (await this.prisma.product.findFirst({
+            where: { businessId, sku: candidate },
+            select: { id: true },
+          })) !== null;
+        if (!clash) break;
+        candidate = `${base}-${suffix}`.slice(0, 80);
+        suffix += 1;
+      }
+      v.sku = candidate;
+      taken.add(candidate);
+    }
   }
 
   private async ensurePriceList(businessId: string) {
@@ -338,6 +382,9 @@ export class ProductService {
     stock?: StockByVariant,
   ): ProductVariantDto {
     const attributes: Record<string, string> = {};
+    // Variant cost price round-trips as a VARIANT attribute (same convention
+    // as the product-level costPrice) — surface it as a typed field instead.
+    let costPrice: number | undefined;
     for (const av of v.attributeValues) {
       const val =
         av.valueText ??
@@ -346,15 +393,24 @@ export class ProductService {
           : av.valueBoolean !== null
             ? String(av.valueBoolean)
             : '');
-      if (val !== '') attributes[av.definition.key] = val;
+      if (val === '') continue;
+      if (av.definition.key === 'costPrice') {
+        const n = Number(val);
+        if (Number.isFinite(n)) costPrice = n;
+        continue;
+      }
+      attributes[av.definition.key] = val;
     }
     return {
       id: v.id,
       sku: v.sku,
       name: v.name,
+      status: v.status.toLowerCase(),
+      isDefault: v.isDefault || undefined,
+      archivedAt: v.archivedAt?.toISOString(),
       unit: v.unit?.code ?? undefined,
       attributes: Object.keys(attributes).length ? attributes : undefined,
-      costPrice: undefined,
+      costPrice,
       sellingPrice: v.productPrices[0] ? Number(v.productPrices[0].amount) : undefined,
       stockByBranch: (stock?.get(v.id) ?? []).map((s) => ({
         branchId: s.branchId,
@@ -514,6 +570,7 @@ export class ProductService {
     const unit = await this.ensureUnit(businessId, dto.unit);
     const brand = dto.brand?.trim() ? await this.ensureBrand(businessId, dto.brand) : null;
     const typeKey = await this.resolveTypeKey(businessId, dto.productTypeKey);
+    await this.resolveVariantSkus(businessId, sku, dto.variants ?? []);
     await this.assertSkusAvailable(businessId, sku, dto.variants ?? []);
 
     // Persist contract fields that have no dedicated columns as attributes.
@@ -573,14 +630,18 @@ export class ProductService {
             data: {
               businessId,
               productId: created.id,
-              sku: v.sku.trim(),
+              sku: v.sku!.trim(),
               name: v.name.trim(),
               status: ProductStatus.ACTIVE,
               unitId: v.unit ? (await this.ensureUnit(businessId, v.unit)).id : unit.id,
             },
           });
           await this.syncPrice(tx, businessId, variant.id, v.sellingPrice);
-          if (v.attributes && Object.keys(v.attributes).length) {
+          const variantAttrs: AttrMap = {
+            ...(v.attributes ?? {}),
+            ...(v.costPrice !== undefined ? { costPrice: v.costPrice } : {}),
+          };
+          if (Object.keys(variantAttrs).length) {
             await this.syncAttributeValues(
               tx,
               businessId,
@@ -588,7 +649,7 @@ export class ProductService {
               {
                 variantId: variant.id,
               },
-              v.attributes,
+              variantAttrs,
             );
           }
         }
@@ -637,6 +698,7 @@ export class ProductService {
     // and is managed through the product fields — exclude it from variant
     // SKU validation and upserts so edits can't diverge the two.
     const payloadVariants = (dto.variants ?? []).filter((v) => v.id !== defaultVariantId);
+    await this.resolveVariantSkus(businessId, sku, payloadVariants);
     await this.assertSkusAvailable(businessId, sku, payloadVariants, defaultVariantId);
 
     const extraAttrs: AttrMap = {
@@ -698,20 +760,26 @@ export class ProductService {
         for (const v of payloadVariants) {
           const vUnit = v.unit ? await this.ensureUnit(businessId, v.unit) : unit;
           let variantId = v.id;
+          const wantsArchived = v.status === 'ARCHIVED';
           if (variantId) {
             const owned = await tx.productVariant.findUnique({
               where: { businessId_id: { businessId, id: variantId } },
-              select: { id: true, productId: true },
+              select: { id: true, productId: true, archivedAt: true },
             });
             if (!owned || owned.productId !== productId) {
               throw new BadRequestException('Variant does not belong to this product');
             }
+            // Payload status drives the lifecycle: ACTIVE (or omitted)
+            // reactivates an archived variant; ARCHIVED re-archives it.
+            // Variants absent from the payload are archived below.
             await tx.productVariant.update({
               where: { businessId_id: { businessId, id: variantId } },
               data: {
-                sku: v.sku.trim(),
+                sku: v.sku!.trim(),
                 name: v.name.trim(),
                 unitId: vUnit.id,
+                status: wantsArchived ? ProductStatus.ARCHIVED : ProductStatus.ACTIVE,
+                archivedAt: wantsArchived ? (owned.archivedAt ?? new Date()) : null,
               },
             });
           } else {
@@ -719,7 +787,7 @@ export class ProductService {
               data: {
                 businessId,
                 productId,
-                sku: v.sku.trim(),
+                sku: v.sku!.trim(),
                 name: v.name.trim(),
                 status: ProductStatus.ACTIVE,
                 unitId: vUnit.id,
@@ -728,7 +796,11 @@ export class ProductService {
             variantId = created.id;
           }
           await this.syncPrice(tx, businessId, variantId, v.sellingPrice);
-          if (v.attributes && Object.keys(v.attributes).length) {
+          const variantAttrs: AttrMap = {
+            ...(v.attributes ?? {}),
+            ...(v.costPrice !== undefined ? { costPrice: v.costPrice } : {}),
+          };
+          if (Object.keys(variantAttrs).length) {
             await this.syncAttributeValues(
               tx,
               businessId,
@@ -736,7 +808,7 @@ export class ProductService {
               {
                 variantId,
               },
-              v.attributes,
+              variantAttrs,
             );
           }
         }
