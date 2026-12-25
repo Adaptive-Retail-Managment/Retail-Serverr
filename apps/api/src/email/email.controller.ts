@@ -5,7 +5,6 @@ import {
   HttpCode,
   HttpStatus,
   Get,
-  Query,
   UseGuards,
   Logger,
 } from '@nestjs/common';
@@ -20,10 +19,6 @@ import { VerifyEmailDto } from './dto/verify-email.dto';
 import { ResetPasswordDto } from './dto/reset-password.dto';
 import { ForgotPasswordDto } from './dto/forgot-password.dto';
 import { ResendVerificationDto } from './dto/resend-verification.dto';
-
-interface AuthenticatedRequest {
-  user: { userId: string };
-}
 
 @ApiTags('email')
 @Controller('v1/email')

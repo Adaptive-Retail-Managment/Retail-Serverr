@@ -20,7 +20,7 @@ export class EmailService {
   private readonly apiKey: string;
   private readonly senderEmail: string;
   private readonly senderName: string;
-  private readonly apiInstance: any;
+  private readonly client: BrevoClient;
 
   constructor(private readonly config: ConfigService) {
     this.apiKey = this.config.get<string>('BREVO_API_KEY', '');
@@ -28,8 +28,7 @@ export class EmailService {
     this.senderName = this.config.get<string>('BREVO_SENDER_NAME', 'Adaptive Retail');
 
     // Initialize Brevo API client
-    const client = new BrevoClient({ apiKey: this.apiKey });
-    this.apiInstance = client.transactionalEmails;
+    this.client = new BrevoClient({ apiKey: this.apiKey });
   }
 
   /**
@@ -57,7 +56,7 @@ export class EmailService {
         textContent: params.text,
       };
 
-      await this.apiInstance.sendTransacEmail(emailRequest);
+      await this.client.transactionalEmails.sendTransacEmail(emailRequest);
       this.logger.log(`Email sent successfully to ${params.to}`);
     } catch (error) {
       this.logger.error(`Failed to send email to ${params.to}`, error);

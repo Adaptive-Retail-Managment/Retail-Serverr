@@ -4,7 +4,6 @@ import { PrismaService } from '../database/prisma.service';
 
 describe('TokenService', () => {
   let service: TokenService;
-  let prismaService: PrismaService;
 
   const mockPrismaService = {
     emailVerificationToken: {

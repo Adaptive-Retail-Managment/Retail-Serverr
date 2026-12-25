@@ -1,5 +1,6 @@
 import { BrevoClient } from '@getbrevo/brevo';
 
+/* eslint-disable no-console */
 async function sendTestEmail() {
   const apiKey = process.env.BREVO_API_KEY;
   const senderEmail = process.env.BREVO_SENDER_EMAIL;
@@ -41,3 +42,4 @@ async function sendTestEmail() {
 }
 
 sendTestEmail();
+/* eslint-enable no-console */
