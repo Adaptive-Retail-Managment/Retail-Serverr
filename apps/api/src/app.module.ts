@@ -16,6 +16,7 @@ import { InventoryModule } from './inventory/inventory.module';
 import { SalesModule } from './sales/sales.module';
 import { PurchasingModule } from './purchasing/purchasing.module';
 import { AiModule } from './ai/ai.module';
+import { PlatformModule } from './platform/platform.module';
 import { PaymentsModule } from './payments/payments.module';
 import { EntitlementsModule } from './entitlements/entitlements.module';
 import { JwtAuthGuard } from './identity/guards/jwt-auth.guard';
@@ -45,6 +46,7 @@ import { JwtAuthGuard } from './identity/guards/jwt-auth.guard';
     SalesModule,
     PurchasingModule,
     AiModule,
+    PlatformModule,
     PaymentsModule,
     EntitlementsModule,
   ],

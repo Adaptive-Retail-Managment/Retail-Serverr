@@ -15,7 +15,8 @@
     "test:integration": "jest --config jest.integration.config.cjs --runInBand",
     "prisma:generate": "node --env-file-if-exists=../../.env ./node_modules/prisma/build/index.js generate --schema prisma/schema.prisma",
     "prisma:validate": "node --env-file-if-exists=../../.env ./node_modules/prisma/build/index.js validate --schema prisma/schema.prisma",
-    "prisma:seed": "node --env-file-if-exists=../../.env ./node_modules/prisma/build/index.js seed --schema prisma/schema.prisma"
+    "prisma:seed": "node --env-file-if-exists=../../.env ./node_modules/prisma/build/index.js seed --schema prisma/schema.prisma",
+    "platform:provision": "node --env-file-if-exists=../../.env scripts/provision-platform-owner.mjs"
   },
   "dependencies": {
     "@nestjs/common": "11.2.11",
