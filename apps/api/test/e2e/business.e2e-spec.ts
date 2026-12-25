@@ -27,6 +27,9 @@ function mockPrisma(overrides: Partial<PrismaService> = {}): jest.Mocked<PrismaS
     business: {
       findUnique: jest.fn(),
     },
+    subscription: {
+      findMany: jest.fn().mockResolvedValue([]),
+    },
     ...overrides,
   } as unknown as jest.Mocked<PrismaService>;
 }
@@ -114,6 +117,9 @@ describe('GET /api/v1/businesses', () => {
     const prisma = {
       membership: {
         findMany: jest.fn().mockResolvedValue([ACTIVE_MEMBERSHIP]),
+      },
+      subscription: {
+        findMany: jest.fn().mockResolvedValue([]),
       },
     };
 
