@@ -8,6 +8,7 @@ import {
   Req,
   Res,
   Get,
+  Patch,
   BadRequestException,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
@@ -17,6 +18,7 @@ import { LoginDto } from './dto/login.dto';
 import { RefreshDto } from './dto/refresh.dto';
 import { LogoutDto } from './dto/logout.dto';
 import { RegisterDto } from './dto/register.dto';
+import { UpdateLocaleDto } from './dto/update-locale.dto';
 import { JwtAuthGuard, Public } from './guards/jwt-auth.guard';
 import {
   clearRefreshCookie,
@@ -71,6 +73,17 @@ export class AuthController {
   @ApiResponse({ status: 401, description: 'Missing or invalid token' })
   async getCurrentUser(@Req() req: AuthenticatedRequest) {
     return this.authService.getCurrentUser(req.user.userId);
+  }
+
+  @Patch('me')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Update current user preferences (locale)' })
+  @ApiResponse({ status: 200, description: 'Preference updated' })
+  @ApiResponse({ status: 400, description: 'Unsupported locale' })
+  @ApiResponse({ status: 401, description: 'Missing or invalid token' })
+  async updatePreferences(@Req() req: AuthenticatedRequest, @Body() dto: UpdateLocaleDto) {
+    return this.authService.updatePreferredLocale(req.user.userId, dto.locale);
   }
 
   @Post('refresh')

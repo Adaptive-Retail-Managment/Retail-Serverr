@@ -1,4 +1,4 @@
-import { UnauthorizedException, ConflictException } from '@nestjs/common';
+import { BadRequestException, UnauthorizedException, ConflictException } from '@nestjs/common';
 import { AuthService } from './auth.service';
 import type { PasswordService } from './password.service';
 import type { JwtService } from './jwt.service';
@@ -426,5 +426,52 @@ describe('AuthService.logoutAll', () => {
     await service.logoutAll('user-1');
 
     expect(session.revokeAllUserSessions).toHaveBeenCalledWith('user-1');
+  });
+});
+
+// ---------------------------------------------------------------------------
+// AuthService.updatePreferredLocale (P10)
+// ---------------------------------------------------------------------------
+
+describe('AuthService.updatePreferredLocale', () => {
+  it('persists a supported locale for the user', async () => {
+    const prisma = mockPrisma();
+    (prisma.user.update as jest.Mock).mockResolvedValue({
+      id: 'user-1',
+      preferredLocale: 'am',
+    });
+
+    const service = new AuthService(prisma, mockPassword(), mockJwtSvc(), mockSession());
+    const result = await service.updatePreferredLocale('user-1', 'am');
+
+    expect(prisma.user.update).toHaveBeenCalledWith({
+      where: { id: 'user-1' },
+      data: { preferredLocale: 'am' },
+      select: { id: true, preferredLocale: true },
+    });
+    expect(result).toEqual({ id: 'user-1', preferredLocale: 'am' });
+  });
+
+  it.each(['en', 'am'] as const)('accepts supported locale %s', async (locale) => {
+    const prisma = mockPrisma();
+    (prisma.user.update as jest.Mock).mockResolvedValue({
+      id: 'user-1',
+      preferredLocale: locale,
+    });
+
+    const service = new AuthService(prisma, mockPassword(), mockJwtSvc(), mockSession());
+    const result = await service.updatePreferredLocale('user-1', locale);
+
+    expect(result.preferredLocale).toBe(locale);
+  });
+
+  it('rejects an unsupported locale', async () => {
+    const prisma = mockPrisma();
+    const service = new AuthService(prisma, mockPassword(), mockJwtSvc(), mockSession());
+
+    await expect(service.updatePreferredLocale('user-1', 'xx')).rejects.toThrow(
+      BadRequestException,
+    );
+    expect(prisma.user.update).not.toHaveBeenCalled();
   });
 });

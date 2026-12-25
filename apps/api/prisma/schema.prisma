@@ -748,6 +748,7 @@ model User {
   phone                   String?                  @unique @db.VarChar(32)
   fullName                String                   @db.VarChar(200)
   status                  UserStatus               @default(ACTIVE)
+  preferredLocale         String                   @default("en") @db.VarChar(10)
   emailVerifiedAt         DateTime?                @db.Timestamptz(6)
   lastLoginAt             DateTime?                @db.Timestamptz(6)
   createdAt               DateTime                 @default(now()) @db.Timestamptz(6)
