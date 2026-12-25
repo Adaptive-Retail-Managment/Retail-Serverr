@@ -43,6 +43,13 @@ const envSchema = z
     JWT_SECRET: z.string().min(32).default('change-this-in-production'),
     JWT_ACCESS_EXPIRY: z.coerce.number().int().min(60).default(900),
     PASSWORD_PEPPER: z.string().min(16).default('change-this-in-production'),
+    // Chapa payment provider — optional until billing.provider is 'chapa'.
+    CHAPA_SECRET_KEY: z.string().optional(),
+    CHAPA_BASE_URL: z.string().url().optional(),
+    CHAPA_WEBHOOK_SECRET: z.string().optional(),
+    // Public URLs used to build Chapa callback/return links.
+    API_PUBLIC_URL: z.string().url().optional(),
+    APP_PUBLIC_URL: z.string().url().optional(),
   })
   .superRefine((env, ctx) => {
     // Development/test keep the documented defaults; production must provide

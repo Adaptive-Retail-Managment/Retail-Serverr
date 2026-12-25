@@ -1186,6 +1186,7 @@ model Plan {
   features        PlanFeature[]
   prices          PlanPrice[]
   subscriptions   Subscription[]
+  pendingChanges  Subscription[]          @relation("PendingPlanChange")
   historyFrom     SubscriptionHistory[] @relation("SubscriptionFromPlan")
   historyTo       SubscriptionHistory[] @relation("SubscriptionToPlan")
   paymentAttempts PaymentAttempt[]
@@ -1228,17 +1229,21 @@ model Subscription {
   graceEndsAt        DateTime?             @db.Timestamptz(6)
   cancelAtPeriodEnd  Boolean               @default(false)
   cancelledAt        DateTime?             @db.Timestamptz(6)
+  pendingPlanId          String?           @db.Uuid
+  pendingPlanEffectiveAt DateTime?         @db.Timestamptz(6)
   version            Int                   @default(1)
   createdAt          DateTime              @default(now()) @db.Timestamptz(6)
   updatedAt          DateTime              @updatedAt @db.Timestamptz(6)
   business           Business              @relation(fields: [businessId], references: [id], onDelete: Restrict)
   plan               Plan                  @relation(fields: [planId], references: [id], onDelete: Restrict)
+  pendingPlan        Plan?                 @relation("PendingPlanChange", fields: [pendingPlanId], references: [id], onDelete: SetNull)
   history            SubscriptionHistory[]
   invoices           SubscriptionInvoice[]
   paymentAttempts    PaymentAttempt[]
 
   @@unique([businessId, id])
   @@index([status, currentPeriodEnd])
+  @@index([pendingPlanEffectiveAt])
 }
 
 model SubscriptionHistory {
