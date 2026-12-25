@@ -74,8 +74,9 @@ function makePrisma() {
       }),
     },
     plan: {
-      findFirst: jest.fn(async ({ where }: any) =>
-        store.plans.find((p) => p.code === where.code && p.status === where.status) ?? null,
+      findFirst: jest.fn(
+        async ({ where }: any) =>
+          store.plans.find((p) => p.code === where.code && p.status === where.status) ?? null,
       ),
       findMany: jest.fn(async ({ where }: any = {}) =>
         store.plans.filter((p) => !where?.id?.in || where.id.in.includes(p.id)),
@@ -89,22 +90,26 @@ function makePrisma() {
     },
     paymentAttempt: {
       findUnique: jest.fn(async ({ where }: any) => {
-        if (where.txRef) return [...store.attempts.values()].find((a) => a.txRef === where.txRef) ?? null;
+        if (where.txRef)
+          return [...store.attempts.values()].find((a) => a.txRef === where.txRef) ?? null;
         if (where.businessId_idempotencyKey) {
           const { businessId, idempotencyKey } = where.businessId_idempotencyKey;
-          return [...store.attempts.values()].find(
-            (a) => a.businessId === businessId && a.idempotencyKey === idempotencyKey,
-          ) ?? null;
+          return (
+            [...store.attempts.values()].find(
+              (a) => a.businessId === businessId && a.idempotencyKey === idempotencyKey,
+            ) ?? null
+          );
         }
         if (where.id) return store.attempts.get(where.id) ?? null;
         return null;
       }),
-      findFirst: jest.fn(async ({ where }: any) =>
-        [...store.attempts.values()].find(
-          (a) =>
-            (where.id ? a.id === where.id : a.txRef === where.txRef) &&
-            a.businessId === where.businessId,
-        ) ?? null,
+      findFirst: jest.fn(
+        async ({ where }: any) =>
+          [...store.attempts.values()].find(
+            (a) =>
+              (where.id ? a.id === where.id : a.txRef === where.txRef) &&
+              a.businessId === where.businessId,
+          ) ?? null,
       ),
       findMany: jest.fn(async ({ where, take }: any = {}) =>
         [...store.attempts.values()]
@@ -123,7 +128,9 @@ function makePrisma() {
       }),
     },
     subscription: {
-      findUnique: jest.fn(async ({ where }: any) => store.subscriptions.get(where.businessId) ?? null),
+      findUnique: jest.fn(
+        async ({ where }: any) => store.subscriptions.get(where.businessId) ?? null,
+      ),
       create: jest.fn(async ({ data }: any) => {
         const row = { id: `sub-${store.subscriptions.size + 1}`, ...data };
         store.subscriptions.set(row.businessId, row);
@@ -135,7 +142,9 @@ function makePrisma() {
         return row;
       }),
     },
-    subscriptionHistory: { create: jest.fn(async ({ data }: any) => (store.history.push(data), data)) },
+    subscriptionHistory: {
+      create: jest.fn(async ({ data }: any) => (store.history.push(data), data)),
+    },
     subscriptionInvoice: {
       create: jest.fn(async ({ data }: any) => {
         const row = { id: `inv-${store.invoices.length + 1}`, ...data };
@@ -145,10 +154,11 @@ function makePrisma() {
     },
     auditEvent: { create: jest.fn(async ({ data }: any) => (store.audits.push(data), data)) },
     paymentWebhookEvent: {
-      findFirst: jest.fn(async ({ where }: any) =>
-        store.webhooks.find(
-          (w) => w.provider === where.provider && w.providerEventId === where.providerEventId,
-        ) ?? null,
+      findFirst: jest.fn(
+        async ({ where }: any) =>
+          store.webhooks.find(
+            (w) => w.provider === where.provider && w.providerEventId === where.providerEventId,
+          ) ?? null,
       ),
       create: jest.fn(async ({ data }: any) => {
         if (
@@ -238,7 +248,11 @@ describe('PaymentsService.initialize', () => {
 
   it('marks the attempt FAILED when checkout cannot start', async () => {
     const { service, store } = makeService({
-      chapa: { initialize: jest.fn(async () => { throw new Error('chapa down'); }) },
+      chapa: {
+        initialize: jest.fn(async () => {
+          throw new Error('chapa down');
+        }),
+      },
     });
     await expect(service.initialize('user-1', DTO)).rejects.toBeDefined();
     const attempt = [...store.attempts.values()][0]!;
@@ -342,13 +356,19 @@ describe('PaymentsService.handleWebhook', () => {
     const { service, store } = makeService();
     const init = await service.initialize('user-1', DTO);
 
-    const r1 = await service.handleWebhook({ tx_ref: init.txRef, event: 'charge.success' }, undefined);
+    const r1 = await service.handleWebhook(
+      { tx_ref: init.txRef, event: 'charge.success' },
+      undefined,
+    );
     expect(r1.received).toBe(true);
     expect(store.subscriptions.get('biz-1')!.status).toBe('ACTIVE');
 
     // Second delivery of the same provider event → duplicate, no reprocessing.
     const webhookCount = store.webhooks.length;
-    const r2 = await service.handleWebhook({ tx_ref: init.txRef, event: 'charge.success' }, undefined);
+    const r2 = await service.handleWebhook(
+      { tx_ref: init.txRef, event: 'charge.success' },
+      undefined,
+    );
     expect(r2).toMatchObject({ received: true, duplicate: true });
     expect(store.webhooks).toHaveLength(webhookCount);
   });
@@ -371,11 +391,7 @@ describe('PaymentsService.handleWebhook', () => {
     const raw = JSON.stringify({ tx_ref: init.txRef, event: 'charge.success' });
     const sig = createHmac('sha256', secret).update(raw).digest('hex');
 
-    const res = await service.handleWebhook(
-      JSON.parse(raw),
-      sig,
-      raw,
-    );
+    const res = await service.handleWebhook(JSON.parse(raw), sig, raw);
     expect(res.received).toBe(true);
     expect(store.webhooks[0]!.signatureValid).toBe(true);
     expect(store.subscriptions.get('biz-1')!.status).toBe('ACTIVE');
@@ -411,7 +427,10 @@ describe('PaymentsService.getSubscriptionOverview', () => {
   it('returns plan details, branch quota and recent attempts', async () => {
     const { service, store } = makeService();
     await service.initialize('user-1', DTO);
-    await service.verify('user-1', { businessId: 'biz-1', txRef: [...store.attempts.values()][0]!.txRef });
+    await service.verify('user-1', {
+      businessId: 'biz-1',
+      txRef: [...store.attempts.values()][0]!.txRef,
+    });
     store.activeBranches = 2;
     const sub = store.subscriptions.get('biz-1')!;
     sub.plan = {
@@ -548,9 +567,9 @@ describe('PaymentsService.schedulePlanChange', () => {
     await service.schedulePlanChange('user-1', 'biz-1', 'growth');
     const again = await service.schedulePlanChange('user-1', 'biz-1', 'growth');
     expect(again.planCode).toBe('growth');
-    expect(
-      store.history.filter((h) => h.metadata?.change === 'downgrade_scheduled'),
-    ).toHaveLength(1);
+    expect(store.history.filter((h) => h.metadata?.change === 'downgrade_scheduled')).toHaveLength(
+      1,
+    );
 
     const replaced = await service.schedulePlanChange('user-1', 'biz-1', 'starter');
     expect(replaced.planCode).toBe('starter');
@@ -626,7 +645,11 @@ describe('PaymentsService.initialize — downgrade policy guards', () => {
     const attemptsBefore = store.attempts.size;
 
     await expect(
-      service.initialize('user-1', { businessId: 'biz-1', planCode: 'starter', billingCycle: 'MONTHLY' }),
+      service.initialize('user-1', {
+        businessId: 'biz-1',
+        planCode: 'starter',
+        billingCycle: 'MONTHLY',
+      }),
     ).rejects.toBeInstanceOf(ConflictException);
     expect(store.attempts.size).toBe(attemptsBefore); // no attempt created
   });
@@ -644,7 +667,11 @@ describe('PaymentsService.initialize — downgrade policy guards', () => {
     }));
 
     await expect(
-      service.initialize('user-1', { businessId: 'biz-1', planCode: 'growth', billingCycle: 'MONTHLY' }),
+      service.initialize('user-1', {
+        businessId: 'biz-1',
+        planCode: 'growth',
+        billingCycle: 'MONTHLY',
+      }),
     ).rejects.toBeInstanceOf(ConflictException);
     // Paying the scheduled target early is allowed and completes the change.
     const res = await service.initialize('user-1', {

@@ -92,7 +92,12 @@ export class ChapaProvider {
     const body = (await res.json().catch(() => null)) as {
       status?: string;
       message?: string;
-      data?: { status?: string; amount?: number | string; charge?: number | string; currency?: string };
+      data?: {
+        status?: string;
+        amount?: number | string;
+        charge?: number | string;
+        currency?: string;
+      };
     } | null;
     if (!res.ok || body?.status !== 'success' || !body.data) {
       this.logger.warn(`Chapa verify failed for ${txRef}: HTTP ${res.status}`);

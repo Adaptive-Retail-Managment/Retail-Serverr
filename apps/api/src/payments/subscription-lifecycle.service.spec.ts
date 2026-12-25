@@ -63,10 +63,7 @@ function makePrisma() {
       updateMany: jest.fn(async ({ where, data }: any) => {
         const row = store.subscriptions.find((s) => s.id === where.id);
         if (!row || row.status !== where.status) return { count: 0 };
-        if (
-          where.pendingPlanId !== undefined &&
-          row.pendingPlanId !== where.pendingPlanId
-        ) {
+        if (where.pendingPlanId !== undefined && row.pendingPlanId !== where.pendingPlanId) {
           return { count: 0 };
         }
         Object.assign(row, data);
@@ -82,10 +79,7 @@ function makePrisma() {
     paymentAttempt: {
       findMany: jest.fn(async ({ where }: any) =>
         store.attempts.filter(
-          (a) =>
-            a.status === 'PENDING' &&
-            a.expiresAt &&
-            a.expiresAt <= where.expiresAt.lte,
+          (a) => a.status === 'PENDING' && a.expiresAt && a.expiresAt <= where.expiresAt.lte,
         ),
       ),
       updateMany: jest.fn(async ({ where, data }: any) => {

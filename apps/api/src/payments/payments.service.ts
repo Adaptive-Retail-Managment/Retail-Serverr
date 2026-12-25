@@ -38,11 +38,17 @@ export class PaymentsService {
   ) {}
 
   private get apiPublicUrl(): string {
-    return (this.config.get<string>('API_PUBLIC_URL') ?? 'http://localhost:4000').replace(/\/$/, '');
+    return (this.config.get<string>('API_PUBLIC_URL') ?? 'http://localhost:4000').replace(
+      /\/$/,
+      '',
+    );
   }
 
   private get appPublicUrl(): string {
-    return (this.config.get<string>('APP_PUBLIC_URL') ?? 'http://localhost:5175').replace(/\/$/, '');
+    return (this.config.get<string>('APP_PUBLIC_URL') ?? 'http://localhost:5175').replace(
+      /\/$/,
+      '',
+    );
   }
 
   /**
@@ -57,7 +63,9 @@ export class PaymentsService {
       select: { value: true },
     });
     const provider =
-      typeof setting?.value === 'string' ? setting.value : (setting?.value as { value?: string })?.value;
+      typeof setting?.value === 'string'
+        ? setting.value
+        : (setting?.value as { value?: string })?.value;
     if (provider !== 'chapa') {
       throw new ConflictException(
         'Online payments are not enabled on this platform yet — contact support.',
@@ -215,7 +223,10 @@ export class PaymentsService {
       });
       const updated = await this.prisma.paymentAttempt.update({
         where: { id: attempt.id },
-        data: { checkoutUrl: checkout.checkoutUrl, rawPayload: checkout.raw as Prisma.InputJsonValue },
+        data: {
+          checkoutUrl: checkout.checkoutUrl,
+          rawPayload: checkout.raw as Prisma.InputJsonValue,
+        },
       });
       return this.toInitializeResponse(updated);
     } catch (err) {
@@ -295,20 +306,25 @@ export class PaymentsService {
         );
         await this.prisma.paymentAttempt.update({
           where: { id: attempt.id },
-          data: { status: 'FAILED', failureReason: 'Amount mismatch', rawPayload: result.raw as Prisma.InputJsonValue },
+          data: {
+            status: 'FAILED',
+            failureReason: 'Amount mismatch',
+            rawPayload: result.raw as Prisma.InputJsonValue,
+          },
         });
         return { status: 'FAILED', txRef: attempt.txRef };
       }
-      if (
-        result.currency &&
-        result.currency.toUpperCase() !== attempt.currency.toUpperCase()
-      ) {
+      if (result.currency && result.currency.toUpperCase() !== attempt.currency.toUpperCase()) {
         this.logger.error(
           `Currency mismatch for ${attempt.txRef}: expected ${attempt.currency}, got ${result.currency}`,
         );
         await this.prisma.paymentAttempt.update({
           where: { id: attempt.id },
-          data: { status: 'FAILED', failureReason: 'Currency mismatch', rawPayload: result.raw as Prisma.InputJsonValue },
+          data: {
+            status: 'FAILED',
+            failureReason: 'Currency mismatch',
+            rawPayload: result.raw as Prisma.InputJsonValue,
+          },
         });
         return { status: 'FAILED', txRef: attempt.txRef };
       }
@@ -420,7 +436,11 @@ export class PaymentsService {
           toPlanId: attempt.planId,
           effectiveAt: now,
           actorUserId: actorUserId ?? attempt.requestedByUserId ?? undefined,
-          metadata: { txRef: attempt.txRef, amount: Number(attempt.amount), currency: attempt.currency },
+          metadata: {
+            txRef: attempt.txRef,
+            amount: Number(attempt.amount),
+            currency: attempt.currency,
+          },
         },
       });
 
@@ -433,7 +453,11 @@ export class PaymentsService {
           targetType: 'PaymentAttempt',
           targetId: attempt.id,
           outcome: 'SUCCESS',
-          metadata: { txRef: attempt.txRef, planId: attempt.planId, amount: Number(attempt.amount) },
+          metadata: {
+            txRef: attempt.txRef,
+            planId: attempt.planId,
+            amount: Number(attempt.amount),
+          },
         },
       });
     });
@@ -446,11 +470,7 @@ export class PaymentsService {
    * forged webhook cannot activate anything. Duplicate provider events
    * are recorded once and ignored.
    */
-  async handleWebhook(
-    body: unknown,
-    signatureHeader: string | undefined,
-    rawBody?: string,
-  ) {
+  async handleWebhook(body: unknown, signatureHeader: string | undefined, rawBody?: string) {
     const payload = (body ?? {}) as Record<string, unknown>;
     const txRef = String(payload.tx_ref ?? payload.txRef ?? '');
     const eventType = String(payload.event ?? payload.event_type ?? 'unknown').slice(0, 80);
@@ -525,7 +545,11 @@ export class PaymentsService {
     const subscription = await this.prisma.subscription.findUnique({
       where: { businessId },
       include: {
-        plan: { include: { features: { select: { featureKey: true, limitValue: true, isUnlimited: true } } } },
+        plan: {
+          include: {
+            features: { select: { featureKey: true, limitValue: true, isUnlimited: true } },
+          },
+        },
         pendingPlan: { include: { prices: true } },
       },
     });
@@ -606,7 +630,9 @@ export class PaymentsService {
     });
     if (!subscription) throw new NotFoundException('No subscription for this business');
     if (['CANCELLED', 'EXPIRED', 'SUSPENDED'].includes(subscription.status)) {
-      throw new ConflictException(`Cannot change cancellation on a ${subscription.status.toLowerCase()} subscription`);
+      throw new ConflictException(
+        `Cannot change cancellation on a ${subscription.status.toLowerCase()} subscription`,
+      );
     }
     return this.prisma.subscription.update({
       where: { businessId },
@@ -619,16 +645,23 @@ export class PaymentsService {
     return PLAN_CATALOG.findIndex((p) => p.code === code);
   }
 
-  private pendingPlanChangeView(subscription: {
-    pendingPlanId: string | null;
-    pendingPlanEffectiveAt: Date | null;
-    billingCycle: BillingCycle;
-    pendingPlan?: {
-      code: string;
-      name: string;
-      prices: { billingCycle: BillingCycle; currency: string; amount: unknown; isActive: boolean }[];
-    } | null;
-  } | null) {
+  private pendingPlanChangeView(
+    subscription: {
+      pendingPlanId: string | null;
+      pendingPlanEffectiveAt: Date | null;
+      billingCycle: BillingCycle;
+      pendingPlan?: {
+        code: string;
+        name: string;
+        prices: {
+          billingCycle: BillingCycle;
+          currency: string;
+          amount: unknown;
+          isActive: boolean;
+        }[];
+      } | null;
+    } | null,
+  ) {
     const pending = subscription?.pendingPlan;
     if (!subscription?.pendingPlanId || !pending || !subscription.pendingPlanEffectiveAt) {
       return null;
@@ -666,9 +699,7 @@ export class PaymentsService {
       );
     }
     if (subscription.cancelAtPeriodEnd) {
-      throw new ConflictException(
-        'Undo the scheduled cancellation before changing plans',
-      );
+      throw new ConflictException('Undo the scheduled cancellation before changing plans');
     }
 
     const target = await this.prisma.plan.findFirst({
@@ -840,9 +871,7 @@ export class PaymentsService {
     // Prefer the exact request bytes Chapa signed; JSON.stringify is only a
     // fallback for callers/tests without raw-body capture and will not match
     // a real Chapa signature (key order/whitespace differ).
-    const raw =
-      rawBody ??
-      (typeof body === 'string' ? body : JSON.stringify(body ?? {}));
+    const raw = rawBody ?? (typeof body === 'string' ? body : JSON.stringify(body ?? {}));
     const expected = createHmac('sha256', secret).update(raw).digest('hex');
     const provided = signatureHeader.replace(/^sha256=/, '');
     try {
