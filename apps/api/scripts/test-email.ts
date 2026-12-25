@@ -26,7 +26,8 @@ async function sendTestEmail() {
         </body>
       </html>
     `,
-    textContent: 'This is a test email from the Adaptive Retail Brevo integration. If you receive this, the integration is working correctly!',
+    textContent:
+      'This is a test email from the Adaptive Retail Brevo integration. If you receive this, the integration is working correctly!',
   };
 
   try {

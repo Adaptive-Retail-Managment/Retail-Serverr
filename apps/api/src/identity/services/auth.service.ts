@@ -411,7 +411,10 @@ export class AuthService {
   /**
    * Reset password with token
    */
-  async resetPassword(token: string, newPassword: string): Promise<{ success: boolean; message: string }> {
+  async resetPassword(
+    token: string,
+    newPassword: string,
+  ): Promise<{ success: boolean; message: string }> {
     const userId = await this.token.verifyPasswordResetToken(token);
 
     if (!userId) {

@@ -126,7 +126,15 @@ describe('AuthService.register', () => {
       return callback(mockTx);
     });
 
-    const service = new AuthService(prisma, password, mockJwtSvc(), mockSession(), mockEmail(), mockToken(), mockConfig());
+    const service = new AuthService(
+      prisma,
+      password,
+      mockJwtSvc(),
+      mockSession(),
+      mockEmail(),
+      mockToken(),
+      mockConfig(),
+    );
     const result = await service.register({
       email: 'new@example.com',
       fullName: 'New User',
@@ -147,7 +155,15 @@ describe('AuthService.register', () => {
     const prisma = mockPrisma();
     (prisma.user.findUnique as jest.Mock).mockResolvedValue(ACTIVE_USER);
 
-    const service = new AuthService(prisma, mockPassword(), mockJwtSvc(), mockSession(), mockEmail(), mockToken(), mockConfig());
+    const service = new AuthService(
+      prisma,
+      mockPassword(),
+      mockJwtSvc(),
+      mockSession(),
+      mockEmail(),
+      mockToken(),
+      mockConfig(),
+    );
 
     await expect(
       service.register({
@@ -164,7 +180,15 @@ describe('AuthService.register', () => {
       .mockResolvedValueOnce(null) // email check
       .mockResolvedValueOnce(ACTIVE_USER); // phone check
 
-    const service = new AuthService(prisma, mockPassword(), mockJwtSvc(), mockSession(), mockEmail(), mockToken(), mockConfig());
+    const service = new AuthService(
+      prisma,
+      mockPassword(),
+      mockJwtSvc(),
+      mockSession(),
+      mockEmail(),
+      mockToken(),
+      mockConfig(),
+    );
 
     await expect(
       service.register({
@@ -197,7 +221,15 @@ describe('AuthService.register', () => {
       return callback(mockTx);
     });
 
-    const service = new AuthService(prisma, password, mockJwtSvc(), mockSession(), mockEmail(), mockToken(), mockConfig());
+    const service = new AuthService(
+      prisma,
+      password,
+      mockJwtSvc(),
+      mockSession(),
+      mockEmail(),
+      mockToken(),
+      mockConfig(),
+    );
     const result = await service.register({
       email: 'new@example.com',
       phone: '+251911234567',
@@ -233,7 +265,15 @@ describe('AuthService.getCurrentUser', () => {
       createdAt: new Date(),
     });
 
-    const service = new AuthService(prisma, mockPassword(), mockJwtSvc(), mockSession(), mockEmail(), mockToken(), mockConfig());
+    const service = new AuthService(
+      prisma,
+      mockPassword(),
+      mockJwtSvc(),
+      mockSession(),
+      mockEmail(),
+      mockToken(),
+      mockConfig(),
+    );
     const result = await service.getCurrentUser('user-1');
 
     expect(result).toMatchObject({
@@ -248,7 +288,15 @@ describe('AuthService.getCurrentUser', () => {
     const prisma = mockPrisma();
     (prisma.user.findUnique as jest.Mock).mockResolvedValue(null);
 
-    const service = new AuthService(prisma, mockPassword(), mockJwtSvc(), mockSession(), mockEmail(), mockToken(), mockConfig());
+    const service = new AuthService(
+      prisma,
+      mockPassword(),
+      mockJwtSvc(),
+      mockSession(),
+      mockEmail(),
+      mockToken(),
+      mockConfig(),
+    );
 
     await expect(service.getCurrentUser('nonexistent')).rejects.toThrow(UnauthorizedException);
   });
@@ -275,7 +323,15 @@ describe('AuthService.login', () => {
     });
     (prisma.user.update as jest.Mock).mockResolvedValue(ACTIVE_USER);
 
-    const service = new AuthService(prisma, password, jwt, session, mockEmail(), mockToken(), mockConfig());
+    const service = new AuthService(
+      prisma,
+      password,
+      jwt,
+      session,
+      mockEmail(),
+      mockToken(),
+      mockConfig(),
+    );
     const result = await service.login({ email: 'test@example.com', password: 'pass' });
 
     expect(result.accessToken).toBe('access-token');
@@ -287,7 +343,15 @@ describe('AuthService.login', () => {
     const prisma = mockPrisma();
     (prisma.user.findUnique as jest.Mock).mockResolvedValue(null);
 
-    const service = new AuthService(prisma, mockPassword(), mockJwtSvc(), mockSession(), mockEmail(), mockToken(), mockConfig());
+    const service = new AuthService(
+      prisma,
+      mockPassword(),
+      mockJwtSvc(),
+      mockSession(),
+      mockEmail(),
+      mockToken(),
+      mockConfig(),
+    );
 
     await expect(service.login({ email: 'x@x.com', password: 'pass' })).rejects.toThrow(
       UnauthorizedException,
@@ -301,7 +365,15 @@ describe('AuthService.login', () => {
       status: 'SUSPENDED',
     });
 
-    const service = new AuthService(prisma, mockPassword(), mockJwtSvc(), mockSession(), mockEmail(), mockToken(), mockConfig());
+    const service = new AuthService(
+      prisma,
+      mockPassword(),
+      mockJwtSvc(),
+      mockSession(),
+      mockEmail(),
+      mockToken(),
+      mockConfig(),
+    );
 
     await expect(service.login({ email: 'x@x.com', password: 'pass' })).rejects.toThrow(
       UnauthorizedException,
@@ -312,7 +384,15 @@ describe('AuthService.login', () => {
     const prisma = mockPrisma();
     (prisma.user.findUnique as jest.Mock).mockResolvedValue({ ...ACTIVE_USER, credential: null });
 
-    const service = new AuthService(prisma, mockPassword(), mockJwtSvc(), mockSession(), mockEmail(), mockToken(), mockConfig());
+    const service = new AuthService(
+      prisma,
+      mockPassword(),
+      mockJwtSvc(),
+      mockSession(),
+      mockEmail(),
+      mockToken(),
+      mockConfig(),
+    );
 
     await expect(service.login({ email: 'x@x.com', password: 'pass' })).rejects.toThrow(
       UnauthorizedException,
@@ -325,7 +405,15 @@ describe('AuthService.login', () => {
     (prisma.user.findUnique as jest.Mock).mockResolvedValue(ACTIVE_USER);
     (password.verify as jest.Mock).mockResolvedValue(false);
 
-    const service = new AuthService(prisma, password, mockJwtSvc(), mockSession(), mockEmail(), mockToken(), mockConfig());
+    const service = new AuthService(
+      prisma,
+      password,
+      mockJwtSvc(),
+      mockSession(),
+      mockEmail(),
+      mockToken(),
+      mockConfig(),
+    );
 
     await expect(service.login({ email: 'x@x.com', password: 'wrong' })).rejects.toThrow(
       UnauthorizedException,
@@ -338,7 +426,15 @@ describe('AuthService.login', () => {
 
     // Missing user
     (prisma.user.findUnique as jest.Mock).mockResolvedValue(null);
-    const service = new AuthService(prisma, password, mockJwtSvc(), mockSession(), mockEmail(), mockToken(), mockConfig());
+    const service = new AuthService(
+      prisma,
+      password,
+      mockJwtSvc(),
+      mockSession(),
+      mockEmail(),
+      mockToken(),
+      mockConfig(),
+    );
     let err1: UnauthorizedException | undefined;
     try {
       await service.login({ email: 'x@x.com', password: 'pass' });
@@ -379,7 +475,15 @@ describe('AuthService.refresh', () => {
     });
     (jwt.generateAccessToken as jest.Mock).mockResolvedValue('new-access');
 
-    const service = new AuthService(mockPrisma(), mockPassword(), jwt, session, mockEmail(), mockToken(), mockConfig());
+    const service = new AuthService(
+      mockPrisma(),
+      mockPassword(),
+      jwt,
+      session,
+      mockEmail(),
+      mockToken(),
+      mockConfig(),
+    );
     const result = await service.refresh('old-token');
 
     expect(result.accessToken).toBe('new-access');
@@ -390,7 +494,15 @@ describe('AuthService.refresh', () => {
     const session = mockSession();
     (session.validateSession as jest.Mock).mockResolvedValue(null);
 
-    const service = new AuthService(mockPrisma(), mockPassword(), mockJwtSvc(), session, mockEmail(), mockToken(), mockConfig());
+    const service = new AuthService(
+      mockPrisma(),
+      mockPassword(),
+      mockJwtSvc(),
+      session,
+      mockEmail(),
+      mockToken(),
+      mockConfig(),
+    );
 
     await expect(service.refresh('bad-token')).rejects.toThrow(UnauthorizedException);
   });
@@ -403,7 +515,15 @@ describe('AuthService.refresh', () => {
     });
     (session.rotateRefreshToken as jest.Mock).mockResolvedValue(null);
 
-    const service = new AuthService(mockPrisma(), mockPassword(), mockJwtSvc(), session, mockEmail(), mockToken(), mockConfig());
+    const service = new AuthService(
+      mockPrisma(),
+      mockPassword(),
+      mockJwtSvc(),
+      session,
+      mockEmail(),
+      mockToken(),
+      mockConfig(),
+    );
 
     await expect(service.refresh('old-token')).rejects.toThrow(UnauthorizedException);
   });
@@ -421,7 +541,15 @@ describe('AuthService.logoutSession', () => {
       refreshToken: 'token',
     });
 
-    const service = new AuthService(mockPrisma(), mockPassword(), mockJwtSvc(), session, mockEmail(), mockToken(), mockConfig());
+    const service = new AuthService(
+      mockPrisma(),
+      mockPassword(),
+      mockJwtSvc(),
+      session,
+      mockEmail(),
+      mockToken(),
+      mockConfig(),
+    );
     await service.logoutSession('user-1', 'token');
 
     expect(session.revokeSession).toHaveBeenCalledWith('sess-1');
@@ -431,7 +559,15 @@ describe('AuthService.logoutSession', () => {
     const session = mockSession();
     (session.validateSession as jest.Mock).mockResolvedValue(null);
 
-    const service = new AuthService(mockPrisma(), mockPassword(), mockJwtSvc(), session, mockEmail(), mockToken(), mockConfig());
+    const service = new AuthService(
+      mockPrisma(),
+      mockPassword(),
+      mockJwtSvc(),
+      session,
+      mockEmail(),
+      mockToken(),
+      mockConfig(),
+    );
     await expect(service.logoutSession('user-1', 'stale-token')).resolves.toBeUndefined();
 
     expect(session.revokeSession).not.toHaveBeenCalled();
@@ -445,7 +581,15 @@ describe('AuthService.logoutSession', () => {
       refreshToken: 'token',
     });
 
-    const service = new AuthService(mockPrisma(), mockPassword(), mockJwtSvc(), session, mockEmail(), mockToken(), mockConfig());
+    const service = new AuthService(
+      mockPrisma(),
+      mockPassword(),
+      mockJwtSvc(),
+      session,
+      mockEmail(),
+      mockToken(),
+      mockConfig(),
+    );
     await expect(service.logoutSession('user-1', 'token')).resolves.toBeUndefined();
 
     expect(session.revokeSession).not.toHaveBeenCalled();
@@ -460,7 +604,15 @@ describe('AuthService.logoutAll', () => {
   it('revokes all sessions for the user', async () => {
     const session = mockSession();
 
-    const service = new AuthService(mockPrisma(), mockPassword(), mockJwtSvc(), session, mockEmail(), mockToken(), mockConfig());
+    const service = new AuthService(
+      mockPrisma(),
+      mockPassword(),
+      mockJwtSvc(),
+      session,
+      mockEmail(),
+      mockToken(),
+      mockConfig(),
+    );
     await service.logoutAll('user-1');
 
     expect(session.revokeAllUserSessions).toHaveBeenCalledWith('user-1');
