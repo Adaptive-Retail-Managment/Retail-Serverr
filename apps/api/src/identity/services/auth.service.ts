@@ -1,4 +1,10 @@
-import { Injectable, Logger, UnauthorizedException, ConflictException } from '@nestjs/common';
+import {
+  Injectable,
+  Logger,
+  UnauthorizedException,
+  ConflictException,
+  BadRequestException,
+} from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service';
 import { PasswordService } from './password.service';
 import { JwtService } from './jwt.service';
@@ -85,12 +91,16 @@ export class AuthService {
    * Get current user profile
    * userId is extracted from JWT, not from client input
    */
+  /** UI locales the platform supports (mirrors the web client's registry). */
+  static readonly SUPPORTED_LOCALES = ['en', 'am'] as const;
+
   async getCurrentUser(userId: string): Promise<{
     id: string;
     email: string;
     phone: string | null;
     fullName: string;
     status: string;
+    preferredLocale: string;
     emailVerifiedAt: Date | null;
     lastLoginAt: Date | null;
     createdAt: Date;
@@ -103,6 +113,7 @@ export class AuthService {
         phone: true,
         fullName: true,
         status: true,
+        preferredLocale: true,
         emailVerifiedAt: true,
         lastLoginAt: true,
         createdAt: true,
@@ -117,6 +128,25 @@ export class AuthService {
   }
 
   /**
+   * Persist the signed-in user's interface language. Per-user (not per
+   * business) so the preference follows the account across devices and
+   * never leaks to other members of the same business.
+   */
+  async updatePreferredLocale(
+    userId: string,
+    locale: string,
+  ): Promise<{ id: string; preferredLocale: string }> {
+    if (!(AuthService.SUPPORTED_LOCALES as readonly string[]).includes(locale)) {
+      throw new BadRequestException(`Unsupported locale: ${locale}`);
+    }
+    return this.prisma.user.update({
+      where: { id: userId },
+      data: { preferredLocale: locale },
+      select: { id: true, preferredLocale: true },
+    });
+  }
+
+  /**
    * Login a user with email and password
    * Returns access token and refresh token
    */
@@ -124,7 +154,7 @@ export class AuthService {
     accessToken: string;
     expiresIn: number;
     refreshToken: string;
-    user: { id: string; email: string; fullName: string };
+    user: { id: string; email: string; fullName: string; preferredLocale: string };
   }> {
     // Find user by email
     const user = await this.prisma.user.findUnique({
@@ -177,6 +207,7 @@ export class AuthService {
         id: user.id,
         email: user.email,
         fullName: user.fullName,
+        preferredLocale: user.preferredLocale,
       },
     };
   }
