@@ -5,10 +5,12 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { createHash, randomBytes } from 'crypto';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../database/prisma.service';
 import { MembershipService } from '../business/services/membership.service';
+import { EmailService } from '../email/email.service';
 import type {
   CreateEmployeeDto,
   CreateInvitationDto,
@@ -52,6 +54,8 @@ export class EmployeesService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly membershipService: MembershipService,
+    private readonly email: EmailService,
+    private readonly config: ConfigService,
   ) {}
 
   private toResponse(e: EmployeeWithRelations, roleCode?: string): EmployeeResponseDto {
@@ -341,12 +345,42 @@ export class EmployeesService {
         email: true,
         status: true,
         expiresAt: true,
-        role: { select: { code: true } },
+        role: { select: { code: true, name: true } },
+        invitedBy: {
+          select: {
+            user: { select: { fullName: true } },
+          },
+        },
       },
     });
 
-    // NOTE: the raw token is returned once for delivery out-of-band; only its
-    // hash is persisted. Branch assignments for the invitee are applied when
+    // Get business name for the email
+    const business = await this.prisma.business.findUnique({
+      where: { id: businessId },
+      select: { name: true },
+    });
+
+    // Send invitation email
+    try {
+      const appBaseUrl = this.config.get<string>('APP_BASE_URL');
+      const invitationUrl = `${appBaseUrl}/accept-invitation?token=${token}`;
+      const inviterName = invitation.invitedBy?.user?.fullName || 'A team member';
+
+      await this.email.sendInvitationEmail(
+        invitation.email,
+        inviterName,
+        business?.name || 'Adaptive Retail',
+        invitation.role.name,
+        invitationUrl,
+      );
+
+      this.logger.log(`Invitation email sent to ${invitation.email}`);
+    } catch (error) {
+      this.logger.error(`Failed to send invitation email to ${invitation.email}`, error);
+      // Don't fail invitation creation if email fails
+    }
+
+    // NOTE: Branch assignments for the invitee are applied when
     // the invitation is accepted (acceptance endpoint lands with identity).
     void dto.branchIds;
     this.logger.log(`Invitation ${invitation.id} created for ${email} in business ${businessId}`);
