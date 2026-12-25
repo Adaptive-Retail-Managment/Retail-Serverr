@@ -1520,17 +1520,21 @@ model BranchSetting {
 }
 
 model AttributeDefinition {
-  id            String                  @id @default(uuid(7)) @db.Uuid
-  businessId    String                  @db.Uuid
-  entityType    AttributeEntityType
-  key           String                  @db.VarChar(80)
-  label         String                  @db.VarChar(120)
-  dataType      AttributeDataType
-  isRequired    Boolean                 @default(false)
-  isVariantAxis Boolean                 @default(false)
-  unitId        String?                 @db.Uuid
-  options       Json?
-  sortOrder     Int                     @default(0)
+  id              String                  @id @default(uuid(7)) @db.Uuid
+  businessId      String                  @db.Uuid
+  entityType      AttributeEntityType
+  key             String                  @db.VarChar(80)
+  label           String                  @db.VarChar(120)
+  dataType        AttributeDataType
+  isRequired      Boolean                 @default(false)
+  isVariantAxis   Boolean                 @default(false)
+  unitId          String?                 @db.Uuid
+  options         Json?
+  /**
+   * Industry product-type keys this attribute applies to; null/empty = all types.
+   */
+  productTypeKeys Json?
+  sortOrder       Int                     @default(0)
   archivedAt    DateTime?               @db.Timestamptz(6)
   business      Business                @relation(fields: [businessId], references: [id], onDelete: Cascade)
   unit          Unit?                   @relation(fields: [unitId], references: [id], onDelete: Restrict)

@@ -167,7 +167,10 @@ export class IndustrySeedService implements OnApplicationBootstrap {
       });
     }
 
-    // PRODUCT attribute definitions with SELECT vocabularies.
+    // PRODUCT attribute definitions with SELECT vocabularies. Attribute
+    // definitions are seed-owned reference data (there is no edit surface),
+    // so re-seeding refreshes vocabulary/dataType/type-scoping fields —
+    // mirroring how template typeKey is refreshed above.
     for (const def of ref.attributeDefinitions) {
       await db.attributeDefinition.upsert({
         where: {
@@ -177,7 +180,16 @@ export class IndustrySeedService implements OnApplicationBootstrap {
             key: def.key,
           },
         },
-        update: {},
+        update: {
+          label: def.label,
+          dataType: def.dataType,
+          isVariantAxis: def.isVariantAxis ?? false,
+          options: def.options ? (def.options as unknown as Prisma.InputJsonValue) : Prisma.DbNull,
+          productTypeKeys: def.productTypeKeys
+            ? (def.productTypeKeys as unknown as Prisma.InputJsonValue)
+            : Prisma.DbNull,
+          sortOrder: def.sortOrder,
+        },
         create: {
           businessId,
           entityType: AttributeEntityType.PRODUCT,
@@ -186,6 +198,9 @@ export class IndustrySeedService implements OnApplicationBootstrap {
           dataType: def.dataType,
           isVariantAxis: def.isVariantAxis ?? false,
           options: def.options ? (def.options as unknown as Prisma.InputJsonValue) : undefined,
+          productTypeKeys: def.productTypeKeys
+            ? (def.productTypeKeys as unknown as Prisma.InputJsonValue)
+            : undefined,
           sortOrder: def.sortOrder,
         },
       });
