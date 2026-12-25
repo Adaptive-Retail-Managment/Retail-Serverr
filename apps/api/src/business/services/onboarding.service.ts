@@ -6,6 +6,7 @@ import { SessionService } from '../../identity/services/session.service';
 import { JwtService } from '../../identity/services/jwt.service';
 import { MembershipService } from './membership.service';
 import { IndustrySeedService } from './industry-seed.service';
+import { EntitlementsService } from '../../entitlements/entitlements.service';
 
 interface CreateBusinessDto {
   name: string;
@@ -57,6 +58,7 @@ export class OnboardingService {
     private readonly jwtService: JwtService,
     private readonly membershipService: MembershipService,
     private readonly industrySeed: IndustrySeedService,
+    private readonly entitlements: EntitlementsService,
   ) {}
 
   /**
@@ -260,6 +262,7 @@ export class OnboardingService {
    */
   async createBranch(userId: string, businessId: string, name: string, code: string) {
     await this.membershipService.validateAdminAccess(userId, businessId);
+    await this.entitlements.assertBranchQuota(businessId);
 
     const branch = await this.prisma.branch.create({
       data: {
@@ -317,6 +320,13 @@ export class OnboardingService {
     }
 
     await this.membershipService.validateAdminAccess(userId, branch.businessId);
+
+    // Reactivating a branch consumes plan capacity — block it when the
+    // plan's active-branch quota is already exhausted. Deactivation is
+    // always allowed and over-limit branches are never force-closed.
+    if (isActive) {
+      await this.entitlements.assertBranchQuota(branch.businessId, branchId);
+    }
 
     const updated = await this.prisma.branch.update({
       where: { id: branchId },

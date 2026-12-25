@@ -134,6 +134,14 @@ describe('Purchasing live integration (real PostgreSQL)', () => {
       .expect(201);
     businessId = biz.body.business.id;
     branchA = biz.body.branch.id;
+
+    // Plan enforcement: purchasing endpoints and branch quotas require an
+    // active subscription — grant this test business the Growth plan.
+    const growthPlan = await prisma.plan.findFirst({ where: { code: 'growth' } });
+    await prisma.subscription.create({
+      data: { businessId, planId: growthPlan!.id, status: 'ACTIVE', billingCycle: 'MONTHLY' },
+    });
+
     await request(app.getHttpServer())
       .post(`/api/v1/businesses/${businessId}/branches`)
       .set('Authorization', `Bearer ${tokenOwner}`)
@@ -189,6 +197,11 @@ describe('Purchasing live integration (real PostgreSQL)', () => {
     });
     const ids = businesses.map((b) => b.id);
     for (const bid of ids) {
+      // Subscription rows Restrict business deletion — remove dependents first.
+      await prisma.paymentAttempt.deleteMany({ where: { businessId: bid } });
+      await prisma.subscriptionInvoice.deleteMany({ where: { businessId: bid } });
+      await prisma.subscriptionHistory.deleteMany({ where: { businessId: bid } });
+      await prisma.subscription.deleteMany({ where: { businessId: bid } });
       await prisma.goodsReceiptLine.deleteMany({ where: { businessId: bid } });
       await prisma.goodsReceipt.deleteMany({ where: { businessId: bid } });
       await prisma.purchaseOrderApproval.deleteMany({ where: { businessId: bid } });
@@ -452,5 +465,48 @@ describe('Purchasing live integration (real PostgreSQL)', () => {
     });
     const c2 = await api(tokenOwner).post(poUrl(o2.id, 'cancel'), { reason: 'late' });
     expect(c2.status).toBe(409);
+  });
+
+  it('plan enforcement: Starter subscription denies purchasing and extra branches', async () => {
+    // tokenOther owns no business yet — create one and subscribe to Starter.
+    const biz = await request(app.getHttpServer())
+      .post('/api/v1/businesses')
+      .set('Authorization', `Bearer ${tokenOther}`)
+      .send({
+        name: `Starter Biz ${runId}`,
+        businessType: 'GROCERY',
+        firstBranch: { name: 'Main', code: 'SM' },
+      })
+      .expect(201);
+    const starterBizId = biz.body.business.id;
+
+    const starterPlan = await prisma.plan.findFirst({ where: { code: 'starter' } });
+    await prisma.subscription.create({
+      data: {
+        businessId: starterBizId,
+        planId: starterPlan!.id,
+        status: 'ACTIVE',
+        billingCycle: 'MONTHLY',
+      },
+    });
+
+    // Starter lacks the 'purchasing' feature — every purchasing endpoint 403s.
+    const suppliers = await api(tokenOther).get(`/api/v1/businesses/${starterBizId}/suppliers`);
+    expect(suppliers.status).toBe(403);
+    expect(suppliers.body.detail).toContain('Starter');
+
+    const pos = await api(tokenOther).post(`/api/v1/businesses/${starterBizId}/purchase-orders`, {
+      branchId: biz.body.branch.id,
+      lines: [],
+    });
+    expect(pos.status).toBe(403);
+
+    // Starter allows exactly 1 active branch — a second one exceeds quota.
+    const extraBranch = await api(tokenOther).post(`/api/v1/businesses/${starterBizId}/branches`, {
+      name: 'Extra',
+      code: 'EX',
+    });
+    expect(extraBranch.status).toBe(403);
+    expect(extraBranch.body.detail).toContain('1');
   });
 });
