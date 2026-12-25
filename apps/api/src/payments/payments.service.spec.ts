@@ -519,7 +519,7 @@ async function activateSubscription(
   const sub = store.subscriptions.get('biz-1')!;
   const planRow = store.plans.find((p: any) => p.id === sub.planId) as any;
   sub.plan = planRow ? { ...planRow, features: planRow.features ?? [] } : planRow;
-  const pendingRow = sub.pendingPlanId
+  const pendingRow: any = sub.pendingPlanId
     ? store.plans.find((p: any) => p.id === sub.pendingPlanId)
     : null;
   sub.pendingPlan = pendingRow ? { ...pendingRow, features: pendingRow.features ?? [] } : null;
@@ -566,13 +566,13 @@ describe('PaymentsService.schedulePlanChange', () => {
 
     await service.schedulePlanChange('user-1', 'biz-1', 'growth');
     const again = await service.schedulePlanChange('user-1', 'biz-1', 'growth');
-    expect(again.planCode).toBe('growth');
+    expect(again?.planCode).toBe('growth');
     expect(store.history.filter((h) => h.metadata?.change === 'downgrade_scheduled')).toHaveLength(
       1,
     );
 
     const replaced = await service.schedulePlanChange('user-1', 'biz-1', 'starter');
-    expect(replaced.planCode).toBe('starter');
+    expect(replaced?.planCode).toBe('starter');
     expect(sub.pendingPlanId).toBe('plan-starter');
     expect(sub.pendingPlanEffectiveAt).toEqual(sub.currentPeriodEnd);
     expect(store.history.some((h) => h.metadata?.change === 'downgrade_modified')).toBe(true);
