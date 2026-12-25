@@ -754,6 +754,12 @@ model User {
   createdAt               DateTime                 @default(now()) @db.Timestamptz(6)
   updatedAt               DateTime                 @updatedAt @db.Timestamptz(6)
   deactivatedAt           DateTime?                @db.Timestamptz(6)
+  platformRoleId          String?                  @db.Uuid
+  platformRole            Role?                    @relation("UserPlatformRole", fields: [platformRoleId], references: [id], onDelete: SetNull)
+  platformRoleGrantedAt   DateTime?                @db.Timestamptz(6)
+  platformRoleGrantedById String?                  @db.Uuid
+  platformRoleGrantedBy   User?                    @relation("PlatformRoleGranter", fields: [platformRoleGrantedById], references: [id], onDelete: SetNull)
+  platformRoleGrants      User[]                   @relation("PlatformRoleGranter")
   credential              UserCredential?
   sessions                UserSession[]
   emailVerificationTokens EmailVerificationToken[]
@@ -769,6 +775,7 @@ model User {
   supportGrantsGranted    SupportAccessGrant[]     @relation("SupportGrantGrantor")
 
   @@index([status])
+  @@index([platformRoleId])
 }
 
 model UserCredential {
@@ -1107,6 +1114,7 @@ model Role {
   scopedMemberships Membership[]     @relation("MembershipScopedRole")
   invitations       Invitation[]     @relation("InvitationRole")
   scopedInvitations Invitation[]     @relation("InvitationScopedRole")
+  platformRoleUsers User[]           @relation("UserPlatformRole")
 
   @@unique([businessId, code])
   @@unique([businessId, id])

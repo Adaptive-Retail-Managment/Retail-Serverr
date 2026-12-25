@@ -101,6 +101,7 @@ export class AuthService {
     fullName: string;
     status: string;
     preferredLocale: string;
+    platformRole: string | null;
     emailVerifiedAt: Date | null;
     lastLoginAt: Date | null;
     createdAt: Date;
@@ -114,6 +115,7 @@ export class AuthService {
         fullName: true,
         status: true,
         preferredLocale: true,
+        platformRole: { select: { code: true, businessId: true, isSystem: true } },
         emailVerifiedAt: true,
         lastLoginAt: true,
         createdAt: true,
@@ -124,7 +126,14 @@ export class AuthService {
       throw new UnauthorizedException('User not found');
     }
 
-    return user;
+    // Only platform-level system roles are reported; a stray business-scoped
+    // role reference must never surface as a platform privilege.
+    const platformRole =
+      user.platformRole && user.platformRole.businessId === null && user.platformRole.isSystem
+        ? user.platformRole.code
+        : null;
+
+    return { ...user, platformRole };
   }
 
   /**
