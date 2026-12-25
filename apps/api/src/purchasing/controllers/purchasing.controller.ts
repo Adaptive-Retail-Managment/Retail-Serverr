@@ -15,6 +15,7 @@ import {
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../../identity/guards/jwt-auth.guard';
 import { BusinessAccessGuard } from '../../business/guards/business-access.guard';
+import { PlanFeatureGuard, RequirePlanFeature } from '../../entitlements/plan-feature.guard';
 import { PurchasingService } from '../services/purchasing.service';
 import {
   PoActionDto,
@@ -33,7 +34,8 @@ interface AuthenticatedRequest {
 @ApiTags('purchasing')
 @ApiBearerAuth()
 @Controller('v1/businesses/:businessId')
-@UseGuards(JwtAuthGuard, BusinessAccessGuard)
+@UseGuards(JwtAuthGuard, BusinessAccessGuard, PlanFeatureGuard)
+@RequirePlanFeature('purchasing')
 export class PurchasingController {
   constructor(private readonly purchasing: PurchasingService) {}
 

@@ -14,6 +14,15 @@ interface MyBusinessEntry {
   role: string;
   branchAccess: 'all' | string[];
   lastUsedAt: null;
+  /** Plan entitlement summary for client-side UX gating (server enforces). */
+  subscription: {
+    planCode: string;
+    planName: string;
+    status: string;
+    trialEndsAt: Date | null;
+    featureKeys: string[];
+    branchLimit: number | null;
+  } | null;
 }
 
 /**
@@ -49,6 +58,7 @@ export class MeController {
         // branch-access semantics used by getAccessibleBranches.
         branchAccess: assignments.length === 0 ? 'all' : assignments,
         lastUsedAt: null,
+        subscription: b.subscription,
       });
     }
     return entries;

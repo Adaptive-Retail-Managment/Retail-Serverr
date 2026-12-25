@@ -17,6 +17,7 @@ import { JwtAuthGuard } from '../identity/guards/jwt-auth.guard';
 import { BusinessAccessGuard } from '../business/guards/business-access.guard';
 import { PermissionGuard } from '../business/guards/permission.guard';
 import { RequirePermissions } from '../business/decorators/require-permissions.decorator';
+import { PlanFeatureGuard, RequirePlanFeature } from '../entitlements/plan-feature.guard';
 import { ForecastService } from './services/forecast.service';
 import { SalesDataService } from './services/sales-data.service';
 import { MembershipService } from '../business/services/membership.service';
@@ -45,7 +46,8 @@ interface AuthenticatedRequest {
  *   implemented. When added they must follow the same guard chain.
  */
 @Controller('v1/businesses/:businessId/ai')
-@UseGuards(JwtAuthGuard, BusinessAccessGuard, PermissionGuard)
+@UseGuards(JwtAuthGuard, BusinessAccessGuard, PermissionGuard, PlanFeatureGuard)
+@RequirePlanFeature('ai_insights')
 export class AiController {
   private readonly logger = new Logger(AiController.name);
 

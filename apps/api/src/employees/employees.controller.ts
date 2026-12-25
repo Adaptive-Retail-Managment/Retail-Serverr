@@ -18,6 +18,7 @@ import { JwtAuthGuard } from '../identity/guards/jwt-auth.guard';
 import { BusinessAccessGuard } from '../business/guards/business-access.guard';
 import { PermissionGuard } from '../business/guards/permission.guard';
 import { RequirePermissions } from '../business/decorators/require-permissions.decorator';
+import { PlanFeatureGuard, RequirePlanFeature } from '../entitlements/plan-feature.guard';
 import {
   CreateEmployeeDto,
   CreateInvitationDto,
@@ -38,8 +39,9 @@ interface AuthenticatedRequest {
  */
 @ApiTags('employees')
 @Controller('v1/businesses/:businessId/employees')
-@UseGuards(JwtAuthGuard, BusinessAccessGuard, PermissionGuard)
+@UseGuards(JwtAuthGuard, BusinessAccessGuard, PermissionGuard, PlanFeatureGuard)
 @RequirePermissions('employees.manage')
+@RequirePlanFeature('employees')
 @ApiBearerAuth()
 export class EmployeesController {
   constructor(private readonly employeesService: EmployeesService) {}

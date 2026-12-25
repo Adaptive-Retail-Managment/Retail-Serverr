@@ -19,6 +19,9 @@ function mockPrisma(overrides: Partial<PrismaService> = {}): jest.Mocked<PrismaS
     membershipBranchAssignment: {
       findMany: jest.fn(),
     },
+    subscription: {
+      findMany: jest.fn().mockResolvedValue([]),
+    },
     business: {
       findUnique: jest.fn(),
     },
@@ -104,6 +107,48 @@ describe('MembershipService.getUserBusinesses', () => {
       },
       orderBy: { joinedAt: 'desc' },
     });
+  });
+
+  it('attaches the subscription plan summary for UX gating', async () => {
+    const prisma = mockPrisma();
+    (prisma.membership.findMany as jest.Mock).mockResolvedValue([ACTIVE_MEMBERSHIP]);
+    (prisma.subscription.findMany as jest.Mock).mockResolvedValue([
+      {
+        businessId: 'business-1',
+        status: 'ACTIVE',
+        trialEndsAt: null,
+        plan: {
+          code: 'growth',
+          name: 'Growth',
+          features: [
+            { featureKey: 'purchasing', limitValue: null, isUnlimited: false },
+            { featureKey: 'branches', limitValue: 3, isUnlimited: false },
+            { featureKey: 'reports', limitValue: null, isUnlimited: false },
+          ],
+        },
+      },
+    ]);
+
+    const service = new MembershipService(prisma);
+    const result = await service.getUserBusinesses('user-1');
+
+    expect(result[0]?.subscription).toMatchObject({
+      planCode: 'growth',
+      planName: 'Growth',
+      status: 'ACTIVE',
+      featureKeys: ['purchasing', 'branches', 'reports'],
+      branchLimit: 3,
+    });
+  });
+
+  it('returns subscription: null for businesses without a subscription', async () => {
+    const prisma = mockPrisma();
+    (prisma.membership.findMany as jest.Mock).mockResolvedValue([ACTIVE_MEMBERSHIP]);
+
+    const service = new MembershipService(prisma);
+    const result = await service.getUserBusinesses('user-1');
+
+    expect(result[0]?.subscription).toBeNull();
   });
 });
 

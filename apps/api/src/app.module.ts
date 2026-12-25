@@ -17,6 +17,7 @@ import { SalesModule } from './sales/sales.module';
 import { PurchasingModule } from './purchasing/purchasing.module';
 import { AiModule } from './ai/ai.module';
 import { PaymentsModule } from './payments/payments.module';
+import { EntitlementsModule } from './entitlements/entitlements.module';
 import { JwtAuthGuard } from './identity/guards/jwt-auth.guard';
 
 @Module({
@@ -45,6 +46,7 @@ import { JwtAuthGuard } from './identity/guards/jwt-auth.guard';
     PurchasingModule,
     AiModule,
     PaymentsModule,
+    EntitlementsModule,
   ],
   providers: [
     // Global JWT guard — protects every route unless decorated with @Public().

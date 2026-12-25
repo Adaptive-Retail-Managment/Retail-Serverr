@@ -12,6 +12,18 @@ interface BusinessSummary {
   roleName: string;
   isOwner: boolean;
   joinedAt: Date | null;
+  /**
+   * Plan entitlement summary for UX gating — the server still enforces
+   * every request. `null` = the business has no subscription row.
+   */
+  subscription: {
+    planCode: string;
+    planName: string;
+    status: string;
+    trialEndsAt: Date | null;
+    featureKeys: string[];
+    branchLimit: number | null;
+  } | null;
 }
 
 interface BranchSummary {
@@ -82,18 +94,50 @@ export class MembershipService {
       },
     });
 
-    return memberships.map((m) => ({
-      id: m.business.id,
-      name: m.business.name,
-      slug: m.business.slug,
-      type: m.business.type,
-      status: m.business.status,
-      membershipId: m.id,
-      roleCode: m.role.code,
-      roleName: m.role.name,
-      isOwner: m.isOwner,
-      joinedAt: m.joinedAt,
-    }));
+    // Batch-load subscriptions + plan features so clients can shape
+    // navigation without N extra requests. Enforcement stays server-side.
+    const businessIds = memberships.map((m) => m.business.id);
+    const subscriptions = businessIds.length
+      ? await this.prisma.subscription.findMany({
+          where: { businessId: { in: businessIds } },
+          include: {
+            plan: {
+              include: {
+                features: { select: { featureKey: true, limitValue: true, isUnlimited: true } },
+              },
+            },
+          },
+        })
+      : [];
+    const subByBusiness = new Map(subscriptions.map((s) => [s.businessId, s]));
+
+    return memberships.map((m) => {
+      const sub = subByBusiness.get(m.business.id);
+      const branchesFeature = sub?.plan.features.find((f) => f.featureKey === 'branches');
+      return {
+        id: m.business.id,
+        name: m.business.name,
+        slug: m.business.slug,
+        type: m.business.type,
+        status: m.business.status,
+        membershipId: m.id,
+        roleCode: m.role.code,
+        roleName: m.role.name,
+        isOwner: m.isOwner,
+        joinedAt: m.joinedAt,
+        subscription: sub
+          ? {
+              planCode: sub.plan.code,
+              planName: sub.plan.name,
+              status: sub.status,
+              trialEndsAt: sub.trialEndsAt,
+              featureKeys: sub.plan.features.map((f) => f.featureKey),
+              branchLimit:
+                branchesFeature && !branchesFeature.isUnlimited ? branchesFeature.limitValue : null,
+            }
+          : null,
+      };
+    });
   }
 
   /**
