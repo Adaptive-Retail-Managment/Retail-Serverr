@@ -11,6 +11,7 @@ import { IdentityModule } from './identity/identity.module';
 import { BusinessModule } from './business/business.module';
 import { EmployeesModule } from './employees/employees.module';
 import { ProductsModule } from './products/products.module';
+import { ProductImportModule } from './products/import/product-import.module';
 import { ReportsModule } from './reports/reports.module';
 import { InventoryModule } from './inventory/inventory.module';
 import { SalesModule } from './sales/sales.module';
@@ -41,6 +42,7 @@ import { JwtAuthGuard } from './identity/guards/jwt-auth.guard';
     BusinessModule,
     EmployeesModule,
     ProductsModule,
+    ProductImportModule,
     ReportsModule,
     InventoryModule,
     SalesModule,
