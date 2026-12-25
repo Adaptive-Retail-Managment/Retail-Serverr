@@ -491,23 +491,21 @@ describe('Purchasing live integration (real PostgreSQL)', () => {
     });
 
     // Starter lacks the 'purchasing' feature — every purchasing endpoint 403s.
-    const suppliers = await api(tokenOther).get(
-      `/api/v1/businesses/${starterBizId}/suppliers`,
-    );
+    const suppliers = await api(tokenOther).get(`/api/v1/businesses/${starterBizId}/suppliers`);
     expect(suppliers.status).toBe(403);
     expect(suppliers.body.detail).toContain('Starter');
 
-    const pos = await api(tokenOther).post(
-      `/api/v1/businesses/${starterBizId}/purchase-orders`,
-      { branchId: biz.body.branch.id, lines: [] },
-    );
+    const pos = await api(tokenOther).post(`/api/v1/businesses/${starterBizId}/purchase-orders`, {
+      branchId: biz.body.branch.id,
+      lines: [],
+    });
     expect(pos.status).toBe(403);
 
     // Starter allows exactly 1 active branch — a second one exceeds quota.
-    const extraBranch = await api(tokenOther).post(
-      `/api/v1/businesses/${starterBizId}/branches`,
-      { name: 'Extra', code: 'EX' },
-    );
+    const extraBranch = await api(tokenOther).post(`/api/v1/businesses/${starterBizId}/branches`, {
+      name: 'Extra',
+      code: 'EX',
+    });
     expect(extraBranch.status).toBe(403);
     expect(extraBranch.body.detail).toContain('1');
   });
