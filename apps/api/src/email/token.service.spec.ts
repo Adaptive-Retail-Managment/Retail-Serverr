@@ -32,7 +32,6 @@ describe('TokenService', () => {
     }).compile();
 
     service = module.get<TokenService>(TokenService);
-    prismaService = module.get<PrismaService>(PrismaService);
   });
 
   afterEach(() => {

@@ -631,7 +631,15 @@ describe('AuthService.updatePreferredLocale', () => {
       preferredLocale: 'am',
     });
 
-    const service = new AuthService(prisma, mockPassword(), mockJwtSvc(), mockSession());
+    const service = new AuthService(
+      prisma,
+      mockPassword(),
+      mockJwtSvc(),
+      mockSession(),
+      mockEmail(),
+      mockToken(),
+      mockConfig(),
+    );
     const result = await service.updatePreferredLocale('user-1', 'am');
 
     expect(prisma.user.update).toHaveBeenCalledWith({
@@ -649,7 +657,15 @@ describe('AuthService.updatePreferredLocale', () => {
       preferredLocale: locale,
     });
 
-    const service = new AuthService(prisma, mockPassword(), mockJwtSvc(), mockSession());
+    const service = new AuthService(
+      prisma,
+      mockPassword(),
+      mockJwtSvc(),
+      mockSession(),
+      mockEmail(),
+      mockToken(),
+      mockConfig(),
+    );
     const result = await service.updatePreferredLocale('user-1', locale);
 
     expect(result.preferredLocale).toBe(locale);
@@ -657,7 +673,15 @@ describe('AuthService.updatePreferredLocale', () => {
 
   it('rejects an unsupported locale', async () => {
     const prisma = mockPrisma();
-    const service = new AuthService(prisma, mockPassword(), mockJwtSvc(), mockSession());
+    const service = new AuthService(
+      prisma,
+      mockPassword(),
+      mockJwtSvc(),
+      mockSession(),
+      mockEmail(),
+      mockToken(),
+      mockConfig(),
+    );
 
     await expect(service.updatePreferredLocale('user-1', 'xx')).rejects.toThrow(
       BadRequestException,
