@@ -307,8 +307,7 @@ export class PaymentsService {
       // skipped (same leniency as before).
       if (result.amount !== undefined) {
         const merchantAmount = result.amount - (result.charge ?? 0);
-        const amountMatches = (actual: number) =>
-          Math.abs(actual - Number(attempt.amount)) <= 0.01;
+        const amountMatches = (actual: number) => Math.abs(actual - Number(attempt.amount)) <= 0.01;
         if (!amountMatches(merchantAmount) && !amountMatches(result.amount)) {
           this.logger.error(
             `Amount mismatch for ${attempt.txRef}: expected ${attempt.amount}, got ${result.amount} (charge ${result.charge ?? 0})`,

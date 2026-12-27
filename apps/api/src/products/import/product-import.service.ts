@@ -881,7 +881,10 @@ export class ProductImportService {
           // not knowable at validate time.
           openingQuantities: members
             .filter((m) => m.openingQuantity !== undefined)
-            .map((m) => ({ sku: m.sku || (!isGroup ? productSku : ''), quantity: m.openingQuantity }))
+            .map((m) => ({
+              sku: m.sku || (!isGroup ? productSku : ''),
+              quantity: m.openingQuantity,
+            }))
             .filter((l) => l.sku !== ''),
         };
         // Re-attach category resolved in pass 1 (stored on rec via closure).

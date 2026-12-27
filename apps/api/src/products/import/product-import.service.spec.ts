@@ -97,8 +97,6 @@ describe('ProductImportService.validate — SKU requirement', () => {
     );
     // Second row's product SKU collides with the first → error, not silent.
     expect(result.rows[1]!.status).toBe('error');
-    expect(
-      result.rows[1]!.issues.some((i) => i.code === 'duplicate_sku_file'),
-    ).toBe(true);
+    expect(result.rows[1]!.issues.some((i) => i.code === 'duplicate_sku_file')).toBe(true);
   });
 });
