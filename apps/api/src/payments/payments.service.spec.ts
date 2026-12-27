@@ -108,7 +108,7 @@ function makePrisma() {
           [...store.attempts.values()].find(
             (a) =>
               (where.id ? a.id === where.id : a.txRef === where.txRef) &&
-              a.businessId === where.businessId,
+              (!where.businessId || a.businessId === where.businessId),
           ) ?? null,
       ),
       findMany: jest.fn(async ({ where, take }: any = {}) =>
@@ -331,6 +331,45 @@ describe('PaymentsService.verify', () => {
     const res = await service.verify('user-1', { businessId: 'biz-1', txRef: init.txRef });
     expect(res.status).toBe('SUCCESS');
     expect(store.subscriptions.get('biz-1')!.status).toBe('ACTIVE');
+  });
+
+  it('resolves the business from the attempt when businessId is omitted', async () => {
+    // The Chapa return URL only carries tx_ref — the tenant must come from
+    // the attempt, and the admin check must run against that business.
+    const { service, store, membership } = makeService();
+    const init = await service.initialize('user-1', DTO);
+    const res = await service.verify('user-1', { txRef: init.txRef });
+    expect(res.status).toBe('SUCCESS');
+    expect(membership.validateAdminAccess).toHaveBeenCalledWith('user-1', 'biz-1');
+    expect(store.subscriptions.get('biz-1')!.status).toBe('ACTIVE');
+  });
+
+  it('rejects verification when businessId does not own the txRef', async () => {
+    const { service, store } = makeService();
+    const init = await service.initialize('user-1', DTO);
+    await expect(
+      service.verify('user-1', { businessId: 'biz-other', txRef: init.txRef }),
+    ).rejects.toBeInstanceOf(NotFoundException);
+    expect(store.subscriptions.get('biz-1')!.status).toBe('TRIALING');
+  });
+
+  it('marks attempt FAILED when Chapa amount matches neither merchant nor total', async () => {
+    const { service, store } = makeService({
+      chapa: {
+        verify: jest.fn(async () => ({
+          status: 'success',
+          amount: 999,
+          charge: 10,
+          currency: 'ETB',
+          raw: {},
+        })),
+      },
+    });
+    const init = await service.initialize('user-1', DTO);
+    const res = await service.verify('user-1', { businessId: 'biz-1', txRef: init.txRef });
+    expect(res.status).toBe('FAILED');
+    expect([...store.attempts.values()][0]!.failureReason).toBe('Amount mismatch');
+    expect(store.subscriptions.get('biz-1')!.status).toBe('TRIALING');
   });
 
   it('expires stale pending attempts', async () => {

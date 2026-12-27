@@ -79,8 +79,13 @@ export class ChapaProvider {
       data?: { checkout_url?: string };
     } | null;
     if (!res.ok || body?.status !== 'success' || !body.data?.checkout_url) {
+      // Chapa's own message (e.g. "Invalid key", validation errors) is safe
+      // to surface — it never contains credentials. Keeping it in the
+      // exception means PaymentsService stores the real reason on the
+      // PaymentAttempt instead of an opaque generic failure.
+      const detail = body?.message ? `: ${body.message}` : ` (HTTP ${res.status})`;
       this.logger.warn(`Chapa initialize failed: HTTP ${res.status} ${body?.message ?? ''}`);
-      throw new ServiceUnavailableException('Payment provider could not start checkout');
+      throw new ServiceUnavailableException(`Payment provider could not start checkout${detail}`);
     }
     return { checkoutUrl: body.data.checkout_url, raw: body };
   }
@@ -100,8 +105,9 @@ export class ChapaProvider {
       };
     } | null;
     if (!res.ok || body?.status !== 'success' || !body.data) {
+      const detail = body?.message ? `: ${body.message}` : ` (HTTP ${res.status})`;
       this.logger.warn(`Chapa verify failed for ${txRef}: HTTP ${res.status}`);
-      throw new ServiceUnavailableException('Payment provider verification failed');
+      throw new ServiceUnavailableException(`Payment provider verification failed${detail}`);
     }
     return {
       status: String(body.data.status ?? 'pending').toLowerCase(),

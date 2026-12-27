@@ -260,11 +260,17 @@ export class PaymentsService {
    * outcome and never double-activate.
    */
   async verify(userId: string, dto: VerifyPaymentDto) {
-    await this.membershipService.validateAdminAccess(userId, dto.businessId);
+    // Resolve the attempt first: the Chapa return URL carries only tx_ref,
+    // and an owner may hold several businesses — the attempt's own
+    // businessId is the authoritative tenant for the admin check.
     const attempt = await this.prisma.paymentAttempt.findFirst({
-      where: { txRef: dto.txRef, businessId: dto.businessId },
+      where: {
+        txRef: dto.txRef,
+        ...(dto.businessId ? { businessId: dto.businessId } : {}),
+      },
     });
     if (!attempt) throw new NotFoundException('Payment attempt not found');
+    await this.membershipService.validateAdminAccess(userId, attempt.businessId);
     return this.verifyAttempt(attempt.id, userId);
   }
 
@@ -292,27 +298,30 @@ export class PaymentsService {
     const result = await this.chapa.verify(attempt.txRef);
 
     if (result.status === 'success') {
-      // Guard against amount/currency mismatch. Chapa's `amount` is the
-      // customer-facing total and includes `charge` (the gateway fee) —
-      // the merchant amount is amount - charge.
-      const merchantAmount =
-        result.amount === undefined ? undefined : result.amount - (result.charge ?? 0);
-      if (
-        merchantAmount !== undefined &&
-        Math.abs(merchantAmount - Number(attempt.amount)) > 0.01
-      ) {
-        this.logger.error(
-          `Amount mismatch for ${attempt.txRef}: expected ${attempt.amount}, got ${result.amount} (charge ${result.charge ?? 0})`,
-        );
-        await this.prisma.paymentAttempt.update({
-          where: { id: attempt.id },
-          data: {
-            status: 'FAILED',
-            failureReason: 'Amount mismatch',
-            rawPayload: result.raw as Prisma.InputJsonValue,
-          },
-        });
-        return { status: 'FAILED', txRef: attempt.txRef };
+      // Guard against amount/currency mismatch. Chapa's verify payload has
+      // two legitimate shapes depending on account/mode: `amount` is either
+      // the merchant amount itself or the customer total including `charge`
+      // (the gateway fee). Accept either interpretation — both are read
+      // from Chapa's authoritative response, never from the client. When
+      // Chapa omits `amount` there is nothing to compare, so the check is
+      // skipped (same leniency as before).
+      if (result.amount !== undefined) {
+        const merchantAmount = result.amount - (result.charge ?? 0);
+        const amountMatches = (actual: number) => Math.abs(actual - Number(attempt.amount)) <= 0.01;
+        if (!amountMatches(merchantAmount) && !amountMatches(result.amount)) {
+          this.logger.error(
+            `Amount mismatch for ${attempt.txRef}: expected ${attempt.amount}, got ${result.amount} (charge ${result.charge ?? 0})`,
+          );
+          await this.prisma.paymentAttempt.update({
+            where: { id: attempt.id },
+            data: {
+              status: 'FAILED',
+              failureReason: 'Amount mismatch',
+              rawPayload: result.raw as Prisma.InputJsonValue,
+            },
+          });
+          return { status: 'FAILED', txRef: attempt.txRef };
+        }
       }
       if (result.currency && result.currency.toUpperCase() !== attempt.currency.toUpperCase()) {
         this.logger.error(

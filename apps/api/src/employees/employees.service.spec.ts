@@ -83,6 +83,7 @@ function mockMembership(): jest.Mocked<MembershipService> {
 function mockEmail(): jest.Mocked<EmailService> {
   return {
     sendVerificationEmail: jest.fn(),
+    sendVerificationCodeEmail: jest.fn(),
     sendPasswordResetEmail: jest.fn(),
     sendWelcomeEmail: jest.fn(),
     sendInvitationEmail: jest.fn(),

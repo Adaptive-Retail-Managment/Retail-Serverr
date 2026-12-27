@@ -319,7 +319,7 @@ export class AuthService {
     const code = await this.token.createEmailVerificationCode(userId);
 
     // Send verification email with code
-    await this.email.sendVerificationEmail(user.email, user.fullName, code);
+    await this.email.sendVerificationCodeEmail(user.email, user.fullName, code);
     this.logger.log(`Verification code sent to ${user.email}`);
   }
 

@@ -415,7 +415,15 @@ export class ProductImportService {
 
       // --- core fields -------------------------------------------------
       if (!rec.name) issue('missing_name', 'Product name is required', 'name');
-      if (!rec.sku) issue('missing_sku', 'SKU is required', 'sku');
+      // A row SKU is only strictly required when no Product SKU is mapped:
+      // for simple products the Product SKU alone identifies the product
+      // (the default variant reuses it), and for variant groups missing
+      // row SKUs are generated deterministically at create time. Requiring
+      // both made single-SKU-column files fail with "SKU is required" while
+      // the preview still displayed the mapped Product SKU value.
+      if (!rec.sku && !rec.productSku) {
+        issue('missing_sku', 'SKU or Product SKU is required', 'sku');
+      }
 
       // DTO length limits — fail at validation, not mid-import.
       if (rec.name.length > 200)
@@ -867,9 +875,17 @@ export class ProductImportService {
           attributes: Object.keys(first.productAttrs).length ? first.productAttrs : undefined,
           variants,
           // Carried for the opening-stock step — never a product field.
+          // Rows without a mapped row SKU fall back to the product SKU
+          // (resolves to the default variant); variant-group rows whose SKU
+          // will be generated server-side are skipped — their real SKU is
+          // not knowable at validate time.
           openingQuantities: members
             .filter((m) => m.openingQuantity !== undefined)
-            .map((m) => ({ sku: m.sku, quantity: m.openingQuantity })),
+            .map((m) => ({
+              sku: m.sku || (!isGroup ? productSku : ''),
+              quantity: m.openingQuantity,
+            }))
+            .filter((l) => l.sku !== ''),
         };
         // Re-attach category resolved in pass 1 (stored on rec via closure).
         product.categoryId = categoryFor(first, ctx);
@@ -1080,7 +1096,7 @@ export class ProductImportService {
 
     const headers = [
       'Product Name*',
-      'SKU*',
+      'SKU',
       'Product SKU',
       'Product Type',
       'Brand',
@@ -1096,12 +1112,13 @@ export class ProductImportService {
       'Opening Quantity',
     ];
 
-    // Example rows from real templates — names/types only, no invented data.
+    // Example rows from real templates — names/types/SKUs only. Each row
+    // carries a SKU so the sample file validates out of the box.
     const examples = ref.templates
       .slice(0, 3)
-      .map((t) => [
+      .map((t, i) => [
         t.name,
-        '',
+        `${t.key.toUpperCase().replace(/[^A-Z0-9]+/g, '-')}-${String(i + 1).padStart(2, '0')}`,
         '',
         t.typeKey ? (ref.productTypes.find((pt) => pt.key === t.typeKey)?.name ?? '') : '',
         '',
@@ -1135,7 +1152,11 @@ export class ProductImportService {
     for (const ex of examples) ws.addRow(ex);
     const notes = wb.addWorksheet('Instructions');
     notes.addRow(['Column', 'Notes']);
-    notes.addRow(['Product Name / SKU / Selling Price', 'Required (*)']);
+    notes.addRow(['Product Name / Selling Price', 'Required (*)']);
+    notes.addRow([
+      'SKU / Product SKU',
+      'At least one is required. SKU = row/variant code; Product SKU = shared code for variant rows of one product',
+    ]);
     notes.addRow(['Product Type', `One of: ${ref.productTypes.map((t) => t.name).join(', ')}`]);
     notes.addRow(['Product SKU', 'Required only when multiple rows form one variant product']);
     notes.addRow([
