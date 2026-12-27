@@ -110,6 +110,17 @@ export class RegisterSessionsController {
     return this.sessions.ensureSession(req.user.userId, businessId, branchId, dto);
   }
 
+  @Get('branches/:branchId/register-cashiers')
+  @UseGuards(BranchAccessGuard)
+  @ApiOperation({ summary: 'Members eligible to receive a register handover on this branch' })
+  listRegisterCashiers(
+    @Param('businessId', ParseUUIDPipe) businessId: string,
+    @Param('branchId', ParseUUIDPipe) branchId: string,
+    @Req() req: AuthenticatedRequest,
+  ) {
+    return this.sessions.listRegisterCashiers(req.user.userId, businessId, branchId);
+  }
+
   @Get('branches/:branchId/register-sessions/current')
   @ApiOperation({ summary: "Caller's current open register session for a branch" })
   getOpenSession(

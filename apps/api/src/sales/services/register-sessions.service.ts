@@ -558,6 +558,53 @@ export class RegisterSessionsService {
     return { items: await this.attachExpected(rows), total, page, pageSize };
   }
 
+  /**
+   * Members eligible to receive a register on this branch: ACTIVE
+   * memberships whose role grants pos.access (or owners) and who can access
+   * the branch under the same rules as validateBranchAccess.
+   */
+  async listRegisterCashiers(userId: string, businessId: string, branchId: string) {
+    await this.requirePos(userId, businessId, branchId);
+
+    const memberships = await this.prisma.membership.findMany({
+      where: {
+        businessId,
+        status: 'ACTIVE',
+        OR: [
+          { isOwner: true },
+          { role: { rolePermissions: { some: { permission: { code: 'pos.access' } } } } },
+        ],
+      },
+      select: {
+        id: true,
+        isOwner: true,
+        user: { select: { fullName: true } },
+        role: { select: { code: true } },
+        branchAssignments: {
+          where: { revokedAt: null },
+          select: { branchId: true },
+        },
+      },
+      orderBy: { createdAt: 'asc' },
+    });
+
+    return memberships
+      .filter((m) => {
+        // Same branch rule as MembershipService.validateBranchAccess:
+        // explicit assignments win; with none, only OWNER reaches the branch.
+        if (m.branchAssignments.length > 0) {
+          return m.branchAssignments.some((a) => a.branchId === branchId);
+        }
+        return m.isOwner || m.role.code === 'OWNER';
+      })
+      .map((m) => ({
+        membershipId: m.id,
+        displayName: m.user.fullName,
+        role: m.role.code,
+        isOwner: m.isOwner,
+      }));
+  }
+
   /** All currently open sessions — manager oversight / stale-session view. */
   async listOpenSessions(userId: string, businessId: string, branchId?: string) {
     await this.requireSessionRead(userId, businessId);
