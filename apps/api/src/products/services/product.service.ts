@@ -443,7 +443,7 @@ export class ProductService {
       categoryId: p.category?.id ?? undefined,
       brand: p.brand?.name ?? undefined,
       productType: p.productType.toLowerCase(),
-      productTypeKey: p.productTypeKey ?? undefined,
+      productTypeKey: (p.productType as string | undefined) ?? undefined,
       status: p.status.toLowerCase(),
       costPrice: num('costPrice') ?? 0,
       sellingPrice: defaultVariant?.productPrices[0]
