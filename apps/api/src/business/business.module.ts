@@ -9,9 +9,10 @@ import { BusinessAccessGuard } from './guards/business-access.guard';
 import { BranchAccessGuard } from './guards/branch-access.guard';
 import { PermissionGuard } from './guards/permission.guard';
 import { IdentityModule } from '../identity/identity.module';
+import { EmailModule } from '../email/email.module';
 
 @Module({
-  imports: [IdentityModule],
+  imports: [IdentityModule, EmailModule],
   controllers: [BusinessController, MeController],
   providers: [
     MembershipService,

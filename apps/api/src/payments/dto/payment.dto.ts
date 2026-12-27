@@ -1,4 +1,4 @@
-import { IsIn, IsString, IsUUID, MaxLength, MinLength } from 'class-validator';
+import { IsIn, IsOptional, IsString, IsUUID, MaxLength, MinLength } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
 import type { BillingCycle } from '@prisma/client';
 
@@ -19,9 +19,16 @@ export class InitializePaymentDto {
 }
 
 export class VerifyPaymentDto {
-  @ApiProperty()
+  @ApiProperty({
+    description:
+      'Business the subscription belongs to. Optional — when omitted the ' +
+      'business is resolved from the payment attempt (the Chapa return URL ' +
+      'only carries tx_ref).',
+    required: false,
+  })
+  @IsOptional()
   @IsUUID()
-  businessId!: string;
+  businessId?: string;
 
   @ApiProperty({ description: 'Transaction reference returned by payment initialization' })
   @IsString()

@@ -59,6 +59,7 @@ function mockSession(_overrides: Partial<SessionService> = {}): jest.Mocked<Sess
 function mockEmail(overrides: Partial<EmailService> = {}): jest.Mocked<EmailService> {
   return {
     sendVerificationEmail: jest.fn(),
+    sendVerificationCodeEmail: jest.fn(),
     sendPasswordResetEmail: jest.fn(),
     sendWelcomeEmail: jest.fn(),
     sendInvitationEmail: jest.fn(),

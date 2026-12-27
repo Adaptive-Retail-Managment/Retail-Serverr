@@ -7,6 +7,8 @@ import { JwtService } from '../../identity/services/jwt.service';
 import { MembershipService } from './membership.service';
 import { IndustrySeedService } from './industry-seed.service';
 import { EntitlementsService } from '../../entitlements/entitlements.service';
+import { TokenService } from '../../email/token.service';
+import { EmailService } from '../../email/email.service';
 
 interface CreateBusinessDto {
   name: string;
@@ -59,6 +61,8 @@ export class OnboardingService {
     private readonly membershipService: MembershipService,
     private readonly industrySeed: IndustrySeedService,
     private readonly entitlements: EntitlementsService,
+    private readonly tokenService: TokenService,
+    private readonly emailService: EmailService,
   ) {}
 
   /**
@@ -225,6 +229,25 @@ export class OnboardingService {
     });
 
     this.logger.log(`Business created: ${result.business.slug} with owner: ${result.user.email}`);
+
+    // Registration continues on /verify-email — the owner needs a code or
+    // they can never reach payment/subscription setup. Delivery failure must
+    // not roll back the already-committed business; the resend endpoint can
+    // issue a fresh code.
+    try {
+      await this.tokenService.invalidateEmailVerificationCodes(result.user.id);
+      const code = await this.tokenService.createEmailVerificationCode(result.user.id);
+      await this.emailService.sendVerificationCodeEmail(
+        result.user.email,
+        result.user.fullName,
+        code,
+      );
+    } catch (error) {
+      this.logger.error(
+        `Failed to send verification email for ${result.user.email}`,
+        error instanceof Error ? error.stack : String(error),
+      );
+    }
 
     // Generate tokens
     const accessToken = await this.jwtService.generateAccessToken(result.user.id);

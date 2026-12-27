@@ -104,7 +104,7 @@ export class EmailController {
     const code = await this.tokenService.createEmailVerificationCode(user.id);
 
     // Send email with code
-    await this.emailService.sendVerificationEmail(user.email, user.fullName, code);
+    await this.emailService.sendVerificationCodeEmail(user.email, user.fullName, code);
 
     this.logger.log(`Verification code resent to ${user.email}`);
 

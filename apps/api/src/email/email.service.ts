@@ -1,7 +1,7 @@
 import { Injectable, Logger, InternalServerErrorException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { BrevoClient } from '@getbrevo/brevo';
-import { generateVerificationEmail } from './templates/verification.template';
+import { generateVerificationEmail, generateVerificationCodeEmail } from './templates/verification.template';
 import { generatePasswordResetEmail } from './templates/password-reset.template';
 import { generateWelcomeEmail } from './templates/welcome.template';
 import { generateInvitationEmail } from './templates/invitation.template';
@@ -73,6 +73,25 @@ export class EmailService {
       userName: toName,
       verificationUrl,
       expiryHours,
+    });
+
+    await this.sendEmail({ to, toName, subject, html, text });
+  }
+
+  /**
+   * Send a 6-digit email verification code. The verify link carries the code
+   * as a query param so it pre-fills the /verify-email form.
+   */
+  async sendVerificationCodeEmail(to: string, toName: string, code: string): Promise<void> {
+    const appBaseUrl = (
+      this.config.get<string>('APP_BASE_URL') ?? 'http://localhost:5175'
+    ).replace(/\/+$/, '');
+    const verifyUrl = `${appBaseUrl}/verify-email?code=${encodeURIComponent(code)}`;
+    const { subject, html, text } = generateVerificationCodeEmail({
+      userName: toName,
+      code,
+      verifyUrl,
+      expiryMinutes: 15,
     });
 
     await this.sendEmail({ to, toName, subject, html, text });

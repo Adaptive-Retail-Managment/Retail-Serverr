@@ -250,3 +250,74 @@ If you didn't create an account with Adaptive Retail, you can safely ignore this
 
   return { subject, html, text };
 }
+
+export interface VerificationCodeTemplateData {
+  userName: string;
+  code: string;
+  verifyUrl: string;
+  expiryMinutes: number;
+}
+
+/**
+ * 6-digit code variant — the product verifies with a short code entered on
+ * /verify-email, not a bare link. The link carries ?code= so clicking it
+ * pre-fills the form.
+ */
+export function generateVerificationCodeEmail(data: VerificationCodeTemplateData): {
+  subject: string;
+  html: string;
+  text: string;
+} {
+  const subject = 'Your verification code - Adaptive Retail';
+
+  const html = `
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Your Verification Code</title>
+</head>
+<body style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;line-height:1.6;color:#1a1a1a;background:#f4f5fb;padding:24px;">
+  <div style="max-width:560px;margin:0 auto;background:#ffffff;border-radius:16px;overflow:hidden;">
+    <div style="background:linear-gradient(135deg,#667eea 0%,#764ba2 100%);padding:32px 28px;text-align:center;">
+      <div style="font-size:26px;font-weight:700;color:#ffffff;">Adaptive Retail</div>
+    </div>
+    <div style="padding:32px 28px;">
+      <p style="font-size:16px;color:#555;margin:0 0 16px;">Hi ${data.userName},</p>
+      <p style="font-size:16px;color:#555;margin:0 0 24px;">
+        Enter this verification code to finish setting up your account:
+      </p>
+      <div style="text-align:center;margin:24px 0;">
+        <span style="display:inline-block;font-size:32px;font-weight:700;letter-spacing:8px;color:#1a1a1a;background:#f0f4ff;border:2px solid #667eea;border-radius:12px;padding:14px 28px;">${data.code}</span>
+      </div>
+      <p style="text-align:center;margin:0 0 24px;">
+        <a href="${data.verifyUrl}" style="display:inline-block;background:linear-gradient(135deg,#667eea 0%,#764ba2 100%);color:#ffffff;padding:14px 36px;text-decoration:none;border-radius:50px;font-weight:600;">Verify Email Address</a>
+      </p>
+      <p style="font-size:13px;color:#888;text-align:center;margin:0;">
+        This code expires in <strong>${data.expiryMinutes} minutes</strong>. If you didn't create an account with Adaptive Retail, you can safely ignore this email.
+      </p>
+    </div>
+  </div>
+</body>
+</html>
+  `.trim();
+
+  const text = `
+Your Verification Code - Adaptive Retail
+
+Hi ${data.userName},
+
+Enter this verification code to finish setting up your account:
+
+${data.code}
+
+Or open this link to verify automatically: ${data.verifyUrl}
+
+This code expires in ${data.expiryMinutes} minutes. If you didn't create an account with Adaptive Retail, you can safely ignore this email.
+
+© ${new Date().getFullYear()} Adaptive Retail. All rights reserved.
+  `.trim();
+
+  return { subject, html, text };
+}
