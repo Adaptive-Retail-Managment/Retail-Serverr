@@ -36,6 +36,11 @@ async function bootstrap(): Promise<void> {
     credentials: true,
   });
   app.setGlobalPrefix('api', { exclude: ['health', 'ready'] });
+  // Product-import validate/execute echo the whole sheet back as JSON —
+  // the 100kb Express default would reject realistic files. 10mb comfortably
+  // covers the 5MB upload cap plus JSON overhead; other routes are unaffected
+  // in practice since their payloads are small.
+  app.useBodyParser('json', { limit: '10mb' });
   app.useGlobalFilters(new AllExceptionsFilter());
   app.useGlobalPipes(
     new ValidationPipe({

@@ -373,15 +373,103 @@ describe('Products live integration (real PostgreSQL)', () => {
 
     expect(upd.body.name).toBe('Renamed Product');
     expect(upd.body.sellingPrice).toBe(175);
-    // Default + one kept variant visible; the omitted one is archived.
-    const visibleSkus = upd.body.variants.map((v: { sku: string }) => v.sku);
-    expect(visibleSkus).toContain(`${sku}-S`);
-    expect(visibleSkus).not.toContain(`${sku}-L`);
+    // The omitted variant is archived — it stays in the DTO (with status)
+    // so the UI can show/restore it, but is no longer ACTIVE.
+    const bySku = new Map(
+      (upd.body.variants as { sku: string; status: string }[]).map((v) => [v.sku, v.status]),
+    );
+    expect(bySku.get(`${sku}-S`)).toBe('active');
+    expect(bySku.get(`${sku}-L`)).toBe('archived');
     const archived = await prisma.productVariant.findFirst({
       where: { businessId, sku: `${sku}-L` },
     });
     expect(archived?.status).toBe('ARCHIVED');
     expect(archived?.archivedAt).not.toBeNull();
+  });
+
+  it('generates unique variant SKUs when omitted', async () => {
+    const sku = `SKU-AUTO-${runId}`;
+    const created = await products(tokenOwner, businessId)
+      .create(
+        baseProduct(sku, {
+          variants: [
+            { name: 'Small', sellingPrice: 100 },
+            { name: 'Large', sellingPrice: 120 },
+          ],
+        }),
+      )
+      .expect(201);
+    const extras = (created.body.variants as { sku: string; isDefault?: boolean }[]).filter(
+      (v) => !v.isDefault,
+    );
+    expect(extras).toHaveLength(2);
+    const skus = extras.map((v) => v.sku);
+    expect(new Set(skus).size).toBe(2);
+    expect(skus.every((s) => s.startsWith(`${sku}-`))).toBe(true);
+    // Generated SKUs must not collide with the product SKU or each other.
+    expect(skus).not.toContain(sku);
+  });
+
+  it('persists variant costPrice and round-trips it on read', async () => {
+    const sku = `SKU-COST-${runId}`;
+    const created = await products(tokenOwner, businessId)
+      .create(
+        baseProduct(sku, {
+          variants: [{ sku: `${sku}-A`, name: 'A', costPrice: 55.5, sellingPrice: 80 }],
+        }),
+      )
+      .expect(201);
+    const variant = (created.body.variants as { sku: string; costPrice?: number }[]).find(
+      (v) => v.sku === `${sku}-A`,
+    );
+    expect(variant?.costPrice).toBe(55.5);
+    // costPrice must not leak into the displayed attribute map.
+    const attrs = (variant as { attributes?: Record<string, string> }).attributes ?? {};
+    expect(attrs.costPrice).toBeUndefined();
+  });
+
+  it('reactivates an archived variant included in an update payload', async () => {
+    const sku = `SKU-RE-${runId}`;
+    const created = await products(tokenOwner, businessId)
+      .create(
+        baseProduct(sku, {
+          variants: [{ sku: `${sku}-X`, name: 'X', sellingPrice: 90 }],
+        }),
+      )
+      .expect(201);
+    const variant = (created.body.variants as { id: string; sku: string }[]).find(
+      (v) => v.sku === `${sku}-X`,
+    )!;
+    const pid = created.body.id as string;
+
+    // Archive it by omitting from the payload.
+    await products(tokenOwner, businessId)
+      .update(pid, { ...baseProduct(sku), variants: [] })
+      .expect(200);
+    let detail = await products(tokenOwner, businessId).get(pid).expect(200);
+    expect(
+      (detail.body.variants as { sku: string; status: string }[]).find((v) => v.sku === `${sku}-X`)
+        ?.status,
+    ).toBe('archived');
+
+    // Reactivate by including it with status ACTIVE.
+    const upd = await products(tokenOwner, businessId)
+      .update(pid, {
+        ...baseProduct(sku),
+        variants: [
+          { id: variant.id, sku: variant.sku, name: 'X', sellingPrice: 90, status: 'ACTIVE' },
+        ],
+      })
+      .expect(200);
+    expect(
+      (upd.body.variants as { sku: string; status: string }[]).find((v) => v.sku === `${sku}-X`)
+        ?.status,
+    ).toBe('active');
+    detail = await products(tokenOwner, businessId).get(pid).expect(200);
+    expect(
+      (detail.body.variants as { sku: string; status: string }[]).find((v) => v.sku === `${sku}-X`)
+        ?.status,
+    ).toBe('active');
   });
 
   // ------------------------------------------------------- brands + refs
