@@ -20,7 +20,9 @@ interface BusinessSummary {
     planCode: string;
     planName: string;
     status: string;
+    billingCycle: string;
     trialEndsAt: Date | null;
+    currentPeriodEnd: Date | null;
     featureKeys: string[];
     branchLimit: number | null;
   } | null;
@@ -130,7 +132,9 @@ export class MembershipService {
               planCode: sub.plan.code,
               planName: sub.plan.name,
               status: sub.status,
+              billingCycle: sub.billingCycle,
               trialEndsAt: sub.trialEndsAt,
+              currentPeriodEnd: sub.currentPeriodEnd,
               featureKeys: sub.plan.features.map((f) => f.featureKey),
               branchLimit:
                 branchesFeature && !branchesFeature.isUnlimited ? branchesFeature.limitValue : null,

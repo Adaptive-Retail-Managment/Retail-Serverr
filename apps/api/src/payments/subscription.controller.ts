@@ -9,6 +9,7 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Query,
   Req,
   UseGuards,
 } from '@nestjs/common';
@@ -57,6 +58,20 @@ export class SubscriptionController {
     @Req() req: AuthenticatedRequest,
   ) {
     return this.payments.getSubscriptionOverview(req.user.userId, businessId);
+  }
+
+  @Get('pricing')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Plan price quotes for a billing cycle with the owner discount applied',
+  })
+  pricing(
+    @Param('businessId', ParseUUIDPipe) businessId: string,
+    @Req() req: AuthenticatedRequest,
+    @Query('billingCycle') billingCycle?: string,
+  ) {
+    const cycle = billingCycle === 'ANNUAL' ? 'ANNUAL' : 'MONTHLY';
+    return this.payments.getPricingQuotes(req.user.userId, businessId, cycle);
   }
 
   @Patch()

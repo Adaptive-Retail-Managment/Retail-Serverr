@@ -18,10 +18,11 @@ import {
 } from './dto/platform-admin.dto';
 
 /** Settings keys the platform owner may edit, with their allowed value types. */
-const EDITABLE_SETTINGS: Record<string, 'boolean' | 'number' | 'numberOrNull'> = {
+const EDITABLE_SETTINGS: Record<string, 'boolean' | 'number' | 'numberOrNull' | 'json'> = {
   'platform.business_creation_enabled': 'boolean',
   'platform.max_businesses_per_owner': 'numberOrNull',
   'platform.default_trial_days': 'number',
+  'billing.multi_business_discounts': 'json',
 };
 
 interface PageParams {
@@ -534,6 +535,7 @@ export class PlatformAdminService {
           currency: true,
           providerReference: true,
           failureReason: true,
+          pricingBreakdown: true,
           billingCycle: true,
           createdAt: true,
           expiresAt: true,
@@ -589,7 +591,20 @@ export class PlatformAdminService {
               status: true,
               isOwner: true,
               role: { select: { code: true } },
-              business: { select: { id: true, name: true, status: true } },
+              business: {
+                select: {
+                  id: true,
+                  name: true,
+                  status: true,
+                  type: true,
+                  subscription: {
+                    select: {
+                      status: true,
+                      plan: { select: { code: true, name: true } },
+                    },
+                  },
+                },
+              },
             },
           },
         },
@@ -614,10 +629,18 @@ export class PlatformAdminService {
         memberships: u.memberships.map((m) => ({
           businessId: m.business.id,
           businessName: m.business.name,
+          businessType: m.business.type,
           businessStatus: m.business.status,
           role: m.role.code,
           membershipStatus: m.status,
           isOwner: m.isOwner,
+          subscription: m.business.subscription
+            ? {
+                status: m.business.subscription.status,
+                planCode: m.business.subscription.plan.code,
+                planName: m.business.subscription.plan.name,
+              }
+            : null,
         })),
       })),
       page,
@@ -787,6 +810,30 @@ export class PlatformAdminService {
       (typeof value !== 'number' || !Number.isFinite(value))
     ) {
       throw new BadRequestException(`${key} must be a number or null`);
+    }
+    if (rule === 'json') {
+      // Structural validation for the discount-tier config: an object with a
+      // tiers array of { minBusinesses:int>=1, discountPercent:0-100 }.
+      const tiers = (value as { tiers?: unknown })?.tiers;
+      const valid =
+        typeof value === 'object' &&
+        value !== null &&
+        Array.isArray(tiers) &&
+        tiers.every((t) => {
+          const row = t as { minBusinesses?: unknown; discountPercent?: unknown };
+          return (
+            Number.isInteger(row?.minBusinesses) &&
+            (row.minBusinesses as number) >= 1 &&
+            typeof row?.discountPercent === 'number' &&
+            row.discountPercent >= 0 &&
+            row.discountPercent <= 100
+          );
+        });
+      if (!valid) {
+        throw new BadRequestException(
+          `${key} must be { tiers: [{ minBusinesses: int>=1, discountPercent: 0-100 }] }`,
+        );
+      }
     }
 
     const existing = await this.prisma.platformSetting.findUnique({ where: { key } });
