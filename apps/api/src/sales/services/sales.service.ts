@@ -5,7 +5,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { Prisma, ProductStatus } from '@prisma/client';
+import { PaymentMethod, Prisma, ProductStatus } from '@prisma/client';
 import { randomUUID } from 'crypto';
 import { PrismaService } from '../../database/prisma.service';
 import { MembershipService } from '../../business/services/membership.service';
@@ -262,10 +262,12 @@ export class SalesService {
     );
     if (replay) return replay;
 
-    if (dto.payment.method === 'CASH') {
-      // Tendered amount is validated after totals are computed.
-    } else if (!dto.payment.reference && dto.payment.method === 'BANK_TRANSFER') {
-      // reference optional but encouraged — not blocking
+    // Exactly one payment form: legacy single `payment` or split `payments`.
+    if (dto.payment && dto.payments?.length) {
+      throw new BadRequestException('Provide either payment or payments, not both');
+    }
+    if (!dto.payment && !dto.payments?.length) {
+      throw new BadRequestException('Payment details are required');
     }
 
     return this.prisma.$transaction(async (tx) => {
@@ -360,16 +362,49 @@ export class SalesService {
       }
       const total = subtotal.minus(discount);
 
-      // Cash tendered must cover the total.
-      let tendered: Prisma.Decimal | null = null;
+      // Normalize payments into rows against the computed total. Split
+      // payments must sum exactly to the total; a lone `payment` covers it.
+      const paymentRows: {
+        method: PaymentMethod;
+        amount: Prisma.Decimal;
+        reference: string | null;
+      }[] = [];
       let change = new Prisma.Decimal(0);
-      if (dto.payment.method === 'CASH') {
-        tendered = dec(dto.payment.amountTendered ?? -1);
-        if (tendered.lt(total)) {
-          throw new BadRequestException('Amount tendered is less than the total');
+      if (dto.payments?.length) {
+        let splitSum = new Prisma.Decimal(0);
+        for (const p of dto.payments) {
+          const amount = dec(p.amount ?? -1);
+          if (amount.lte(0)) {
+            throw new BadRequestException('Split payment amounts must be positive');
+          }
+          splitSum = splitSum.plus(amount);
+          if (p.method === 'CASH') {
+            const tendered = dec(p.amountTendered ?? amount);
+            if (tendered.lt(amount)) {
+              throw new BadRequestException('Amount tendered is less than the cash payment');
+            }
+            change = change.plus(tendered.minus(amount));
+          }
+          paymentRows.push({ method: p.method, amount, reference: p.reference ?? null });
         }
-        change = tendered.minus(total);
+        if (!splitSum.equals(total)) {
+          throw new BadRequestException('Split payments must sum to the sale total');
+        }
+      } else {
+        const p = dto.payment!;
+        if (p.method === 'CASH') {
+          const tendered = dec(p.amountTendered ?? -1);
+          if (tendered.lt(total)) {
+            throw new BadRequestException('Amount tendered is less than the total');
+          }
+          change = tendered.minus(total);
+        }
+        paymentRows.push({ method: p.method, amount: total, reference: p.reference ?? null });
       }
+      // Only the cash component increases physical drawer cash.
+      const cashReceived = paymentRows
+        .filter((r) => r.method === 'CASH')
+        .reduce((acc, r) => acc.plus(r.amount), new Prisma.Decimal(0));
 
       // Deduct stock FIRST inside the same tx — insufficient stock aborts all.
       const occurredAt = new Date();
@@ -425,13 +460,13 @@ export class SalesService {
             })),
           },
           payments: {
-            create: {
-              method: dto.payment.method,
-              amount: total,
+            create: paymentRows.map((p) => ({
+              method: p.method,
+              amount: p.amount,
               currency,
-              reference: dto.payment.reference ?? null,
-              status: 'CAPTURED',
-            },
+              reference: p.reference,
+              status: 'CAPTURED' as const,
+            })),
           },
         },
         select: { id: true },
@@ -442,14 +477,16 @@ export class SalesService {
       });
 
       // Cash takings land in the register session's cash movements so the
-      // expected drawer balance at close is computed server-side.
-      if (shift && dto.payment.method === 'CASH') {
+      // expected drawer balance at close is computed server-side. Only the
+      // cash component of (possibly split) payments counts — change given
+      // back never entered the drawer.
+      if (shift && cashReceived.gt(0)) {
         await tx.shiftCashMovement.create({
           data: {
             businessId,
             shiftId: shift.id,
             type: 'SALE',
-            amount: total,
+            amount: cashReceived,
             currency,
             reason: `Sale ${receiptNo}`,
             recordedByUserId: membership.membershipId,
@@ -591,16 +628,19 @@ export class SalesService {
         where: { businessId_id: { businessId, id: sale.id } },
         data: { status: 'VOIDED', voidedAt: occurredAt, version: { increment: 1 } },
       });
-      // A voided cash sale returns cash to the customer — reverse it in the
-      // register session's movements so expected cash stays accurate.
-      const cashPayment = sale.payments.find((p) => p.method === 'CASH' && p.status === 'CAPTURED');
-      if (sale.shiftId && cashPayment) {
+      // A voided sale returns its captured cash to the customer — reverse the
+      // full cash component (split payments included) in the register
+      // session's movements so expected cash stays accurate.
+      const cashRefund = sale.payments
+        .filter((p) => p.method === 'CASH' && p.status === 'CAPTURED')
+        .reduce((acc, p) => acc.plus(dec(p.amount)), new Prisma.Decimal(0));
+      if (sale.shiftId && cashRefund.gt(0)) {
         await tx.shiftCashMovement.create({
           data: {
             businessId,
             shiftId: sale.shiftId,
             type: 'REFUND',
-            amount: cashPayment.amount,
+            amount: cashRefund,
             currency: sale.currency,
             reason: `Void ${sale.receiptNumber}: ${dto.reason}`,
             recordedByUserId: membership.membershipId,

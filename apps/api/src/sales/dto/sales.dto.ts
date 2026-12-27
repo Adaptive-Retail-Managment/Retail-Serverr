@@ -32,6 +32,16 @@ export class CheckoutPaymentDto {
   @IsIn(SALES_PAYMENT_METHODS)
   method!: PaymentMethod;
 
+  @ApiPropertyOptional({
+    description:
+      'Amount applied to the sale total. Required for split payments; when ' +
+      'omitted the payment covers the remaining total (single-payment mode).',
+  })
+  @IsOptional()
+  @IsNumber()
+  @Min(0.01)
+  amount?: number;
+
   @ApiPropertyOptional({ description: 'Cash tendered — required for CASH' })
   @IsOptional()
   @IsNumber()
@@ -53,10 +63,27 @@ export class CreateSaleDto {
   @Type(() => CheckoutLineDto)
   lines!: CheckoutLineDto[];
 
-  @ApiProperty({ type: CheckoutPaymentDto })
+  @ApiPropertyOptional({
+    type: CheckoutPaymentDto,
+    description: 'Single payment covering the full total. Mutually exclusive with `payments`.',
+  })
+  @IsOptional()
   @ValidateNested()
   @Type(() => CheckoutPaymentDto)
-  payment!: CheckoutPaymentDto;
+  payment?: CheckoutPaymentDto;
+
+  @ApiPropertyOptional({
+    type: [CheckoutPaymentDto],
+    description:
+      'Split payments — each entry applies `amount` of the total; amounts must ' +
+      'sum to the sale total. Mutually exclusive with `payment`.',
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMinSize(1)
+  @ValidateNested({ each: true })
+  @Type(() => CheckoutPaymentDto)
+  payments?: CheckoutPaymentDto[];
 
   @ApiPropertyOptional({
     description: 'Authorized order-level discount in ETB (>= 0, <= subtotal)',
