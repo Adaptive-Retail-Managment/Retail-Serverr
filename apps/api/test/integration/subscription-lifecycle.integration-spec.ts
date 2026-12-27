@@ -48,7 +48,10 @@ describe('Subscription lifecycle live integration (real PostgreSQL)', () => {
     return {
       get: (p: string) => request(s).get(p).set('Authorization', `Bearer ${token}`),
       post: (p: string, b?: unknown) =>
-        request(s).post(p).set('Authorization', `Bearer ${token}`).send(b ?? {}),
+        request(s)
+          .post(p)
+          .set('Authorization', `Bearer ${token}`)
+          .send(b ?? {}),
     };
   };
 
@@ -60,10 +63,7 @@ describe('Subscription lifecycle live integration (real PostgreSQL)', () => {
     return biz.body.business.id as string;
   }
 
-  async function makeSubscription(
-    bizId: string,
-    data: Record<string, unknown>,
-  ) {
+  async function makeSubscription(bizId: string, data: Record<string, unknown>) {
     return prisma.subscription.create({
       data: {
         businessId: bizId,
@@ -190,7 +190,9 @@ describe('Subscription lifecycle live integration (real PostgreSQL)', () => {
 
     // Period not yet ended — sweeper must not touch it.
     await lifecycle.processDueSubscriptions();
-    expect((await prisma.subscription.findUniqueOrThrow({ where: { id: sub.id } })).status).toBe('ACTIVE');
+    expect((await prisma.subscription.findUniqueOrThrow({ where: { id: sub.id } })).status).toBe(
+      'ACTIVE',
+    );
 
     // Move the period end into the past (controlled dates).
     await prisma.subscription.update({
@@ -253,7 +255,11 @@ describe('Subscription lifecycle live integration (real PostgreSQL)', () => {
 
     const res = await lifecycle.processDueSubscriptions();
     expect(res.attemptsExpired).toBeGreaterThanOrEqual(1);
-    expect((await prisma.paymentAttempt.findUniqueOrThrow({ where: { id: stale.id } })).status).toBe('EXPIRED');
-    expect((await prisma.paymentAttempt.findUniqueOrThrow({ where: { id: live.id } })).status).toBe('PENDING');
+    expect(
+      (await prisma.paymentAttempt.findUniqueOrThrow({ where: { id: stale.id } })).status,
+    ).toBe('EXPIRED');
+    expect((await prisma.paymentAttempt.findUniqueOrThrow({ where: { id: live.id } })).status).toBe(
+      'PENDING',
+    );
   }, 60000);
 });
