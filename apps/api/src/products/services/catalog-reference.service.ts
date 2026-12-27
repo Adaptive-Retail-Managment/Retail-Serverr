@@ -57,6 +57,11 @@ export interface AttributeDefinitionDto {
   isVariantAxis: boolean;
   isRequired: boolean;
   options?: AttributeOptionDto[];
+  /**
+   * Industry product-type keys this attribute applies to (empty/absent =
+   * all types). Lets the form scope fields by the selected product type.
+   */
+  productTypeKeys?: string[];
   sortOrder: number;
 }
 
@@ -156,6 +161,9 @@ export class CatalogReferenceService {
       isRequired: d.isRequired,
       options: Array.isArray(d.options)
         ? (d.options as unknown as AttributeOptionDto[])
+        : undefined,
+      productTypeKeys: Array.isArray(d.productTypeKeys)
+        ? (d.productTypeKeys as unknown[]).filter((k): k is string => typeof k === 'string')
         : undefined,
       sortOrder: d.sortOrder,
     }));

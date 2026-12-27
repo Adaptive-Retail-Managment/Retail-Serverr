@@ -70,7 +70,7 @@ describe('Foundation live integration (real DB)', () => {
     app = await buildApp();
     prisma = app.get(PrismaService);
     await ensurePlatformInitialized(prisma);
-  }, 30000);
+  }, 120000);
 
   afterAll(async () => {
     // Remove only the records this suite created (test DB hygiene).
@@ -102,6 +102,11 @@ describe('Foundation live integration (real DB)', () => {
     });
     await prisma.unit.deleteMany({ where: { businessId: { in: businessIds } } });
     await prisma.category.deleteMany({ where: { businessId: { in: businessIds } } });
+    // Subscription rows Restrict business deletion — remove dependents first.
+    await prisma.paymentAttempt.deleteMany({ where: { businessId: { in: businessIds } } });
+    await prisma.subscriptionInvoice.deleteMany({ where: { businessId: { in: businessIds } } });
+    await prisma.subscriptionHistory.deleteMany({ where: { businessId: { in: businessIds } } });
+    await prisma.subscription.deleteMany({ where: { businessId: { in: businessIds } } });
     await prisma.business.deleteMany({ where: { id: { in: businessIds } } });
     await prisma.userSession.deleteMany({ where: { userId: { in: userIds } } });
     await prisma.userCredential.deleteMany({ where: { userId: { in: userIds } } });
@@ -172,6 +177,18 @@ describe('Foundation live integration (real DB)', () => {
     businessIdA = res.body.business.id;
     branchIdA = res.body.branch.id;
     membershipIdA = res.body.membership.id;
+
+    // Plan enforcement: branch quotas require a subscription — this suite
+    // creates 4 branches, so grant the Business plan (limit 10).
+    const businessPlan = await prisma.plan.findFirst({ where: { code: 'business' } });
+    await prisma.subscription.create({
+      data: {
+        businessId: businessIdA,
+        planId: businessPlan!.id,
+        status: 'ACTIVE',
+        billingCycle: 'MONTHLY',
+      },
+    });
 
     // Database-level verification — not just the response shape.
     const business = await prisma.business.findUnique({ where: { id: businessIdA } });

@@ -20,12 +20,24 @@ export const PRODUCT_STATUSES = ['DRAFT', 'ACTIVE', 'ARCHIVED'] as const;
 
 export class ProductVariantInputDto {
   @ApiPropertyOptional() @IsString() @IsOptional() id?: string;
-  @ApiProperty() @IsString() @IsNotEmpty() @MaxLength(80) sku!: string;
+  @ApiPropertyOptional({
+    description:
+      'Variant SKU. Optional on create — the server generates a unique SKU ' +
+      'derived from the product SKU when omitted.',
+  })
+  @IsString()
+  @IsOptional()
+  @MaxLength(80)
+  sku?: string;
   @ApiProperty() @IsString() @IsNotEmpty() @MaxLength(200) name!: string;
   @ApiPropertyOptional() @IsString() @IsOptional() unit?: string;
   @ApiPropertyOptional() @IsObject() @IsOptional() attributes?: Record<string, string>;
   @ApiPropertyOptional() @IsNumber() @IsOptional() @Min(0) costPrice?: number;
   @ApiPropertyOptional() @IsNumber() @IsOptional() @Min(0) sellingPrice?: number;
+  @ApiPropertyOptional({ enum: ['ACTIVE', 'ARCHIVED'] })
+  @IsIn(['ACTIVE', 'ARCHIVED'])
+  @IsOptional()
+  status?: 'ACTIVE' | 'ARCHIVED';
 }
 
 export class CreateProductDto {
@@ -93,6 +105,9 @@ export class ProductVariantDto {
   id!: string;
   sku!: string;
   name!: string;
+  status!: string;
+  isDefault?: boolean;
+  archivedAt?: string;
   unit?: string;
   attributes?: Record<string, string>;
   costPrice?: number;
