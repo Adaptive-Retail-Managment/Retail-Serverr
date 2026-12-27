@@ -47,6 +47,8 @@ describe('Register sessions live integration (real PostgreSQL)', () => {
   let branchA = '';
   let branchB = '';
   let variantId = '';
+  let memberCashier = '';
+  let memberCashier2 = '';
 
   const api = (t: string) => {
     const s = app.getHttpServer();
@@ -57,6 +59,16 @@ describe('Register sessions live integration (real PostgreSQL)', () => {
           .post(p)
           .set('Authorization', `Bearer ${t}`)
           .send(b ?? {}),
+      put: (p: string, b?: unknown) =>
+        request(s)
+          .put(p)
+          .set('Authorization', `Bearer ${t}`)
+          .send(b ?? {}),
+      patch: (p: string, b?: unknown) =>
+        request(s)
+          .patch(p)
+          .set('Authorization', `Bearer ${t}`)
+          .send(b ?? {}),
     };
   };
   const open = (t: string, branch: string, body: unknown = { openingFloat: 500 }) =>
@@ -65,6 +77,15 @@ describe('Register sessions live integration (real PostgreSQL)', () => {
     api(t).get(`/api/v1/businesses/${businessId}/branches/${branch}/register-sessions/current`);
   const close = (t: string, sessionId: string, body: unknown = { actualCash: 0 }) =>
     api(t).post(`/api/v1/businesses/${businessId}/register-sessions/${sessionId}/close`, body);
+  const ensure = (t: string, branch: string, body: unknown = {}) =>
+    api(t).post(
+      `/api/v1/businesses/${businessId}/branches/${branch}/register-sessions/ensure`,
+      body,
+    );
+  const config = (t: string, branch: string) =>
+    api(t).get(`/api/v1/businesses/${businessId}/branches/${branch}/register-config`);
+  const putConfig = (t: string, branch: string, body: unknown) =>
+    api(t).put(`/api/v1/businesses/${businessId}/branches/${branch}/register-config`, body);
   const sell = (t: string, branch: string, body: unknown) =>
     api(t).post(`/api/v1/businesses/${businessId}/branches/${branch}/sales`, body);
   const checkout = (lines: { variantId: string; quantity: number }[], extra = {}) => ({
@@ -168,8 +189,8 @@ describe('Register sessions live integration (real PostgreSQL)', () => {
     tokenAdmin = await registerLogin(emailAdmin, 'Shift Admin');
     tokenManager = await registerLogin(emailManager, 'Shift Manager');
     tokenOther = await registerLogin(emailOther, 'Other Owner');
-    await addMember(emailCashier, 'CASHIER', [branchA]);
-    await addMember(emailCashier2, 'CASHIER', [branchA]);
+    memberCashier = (await addMember(emailCashier, 'CASHIER', [branchA])).id;
+    memberCashier2 = (await addMember(emailCashier2, 'CASHIER', [branchA])).id;
     await addMember(emailManager, 'MANAGER', [branchA]);
     // Note: emailAdmin is registered but not given membership
   }, 90000);
@@ -197,7 +218,9 @@ describe('Register sessions live integration (real PostgreSQL)', () => {
       await prisma.salePayment.deleteMany({ where: { businessId: bid } });
       await prisma.saleLine.deleteMany({ where: { businessId: bid } });
       await prisma.sale.deleteMany({ where: { businessId: bid } });
+      await prisma.registerHandover.deleteMany({ where: { businessId: bid } });
       await prisma.cashierShift.deleteMany({ where: { businessId: bid } });
+      await prisma.branchSetting.deleteMany({ where: { businessId: bid } });
       await prisma.posTerminal.deleteMany({ where: { businessId: bid } });
       await prisma.idempotencyRecord.deleteMany({ where: { businessId: bid } });
       await prisma.stockMovement.deleteMany({ where: { businessId: bid } });
@@ -424,6 +447,250 @@ describe('Register sessions live integration (real PostgreSQL)', () => {
     expect(closed.status).toBe(200);
     expect(Number(closed.body.expectedCash)).toBe(150); // 200 - 50
     expect(Number(closed.body.difference)).toBe(0);
+  });
+
+  it('ensure auto-opens from branch config, resumes idempotently, survives races', async () => {
+    // Owner configures branchB float; cashier lacks branchB access so owner ensures.
+    const cfgRes = await putConfig(tokenOwner, branchB, { openingFloat: 750 });
+    expect(cfgRes.status).toBe(200);
+    expect(cfgRes.body.openingFloat).toBe(750);
+
+    const deniedCfg = await putConfig(tokenCashier, branchB, { openingFloat: 1 });
+    expect([403, 404]).toContain(deniedCfg.status);
+
+    const first = await ensure(tokenOwner, branchB);
+    expect(first.status).toBe(200);
+    expect(first.body.resumed).toBe(false);
+    expect(first.body.openingFloat).toBe(750);
+    expect(first.body.openingSource).toBe('BRANCH');
+    const sessionId = first.body.id;
+
+    // Repeated ensure resumes the same session — never duplicates.
+    const second = await ensure(tokenOwner, branchB);
+    expect(second.status).toBe(200);
+    expect(second.body.resumed).toBe(true);
+    expect(second.body.id).toBe(sessionId);
+    expect(second.body.openingFloat).toBe(750);
+
+    // Concurrent ensures resolve to one session.
+    const [r1, r2] = await Promise.all([ensure(tokenOwner, branchB), ensure(tokenOwner, branchB)]);
+    expect(r1.status).toBe(200);
+    expect(r2.status).toBe(200);
+    expect(r1.body.id).toBe(sessionId);
+    expect(r2.body.id).toBe(sessionId);
+    const openCount = await prisma.cashierShift.count({
+      where: { businessId, branchId: branchB, status: { in: ['OPEN', 'CLOSING'] } },
+    });
+    expect(openCount).toBe(1);
+
+    await close(tokenOwner, sessionId, { actualCash: 750 });
+  });
+
+  it('ensure respects autoOpen=false and occupied registers require handover', async () => {
+    // Disable auto-open on branchB.
+    await putConfig(tokenOwner, branchB, { autoOpen: false });
+    const blocked = await ensure(tokenOwner, branchB);
+    expect(blocked.status).toBe(403);
+    await putConfig(tokenOwner, branchB, { autoOpen: true });
+
+    // Cashier1 opens branchA's register; cashier2's ensure hits the occupied
+    // terminal → 409 REGISTER_OCCUPIED (no silent takeover).
+    const s1 = (await open(tokenCashier, branchA, { openingFloat: 100 })).body;
+    const occupied = await ensure(tokenCashier2, branchA);
+    expect(occupied.status).toBe(409);
+    expect(occupied.body.code ?? occupied.body.message).toBeTruthy();
+    await close(tokenCashier, s1.id, { actualCash: 100 });
+  });
+
+  it('manual cash movements adjust expected cash; permissions enforced', async () => {
+    const session = (await open(tokenCashier, branchA, { openingFloat: 100 })).body;
+
+    // CASH_OUT requires a reason.
+    const noReason = await api(tokenCashier).post(
+      `/api/v1/businesses/${businessId}/register-sessions/${session.id}/movements`,
+      { type: 'CASH_OUT', amount: 10 },
+    );
+    expect(noReason.status).toBe(400);
+
+    const cashIn = await api(tokenCashier).post(
+      `/api/v1/businesses/${businessId}/register-sessions/${session.id}/movements`,
+      { type: 'CASH_IN', amount: 50, reason: 'change float top-up' },
+    );
+    expect(cashIn.status).toBe(201);
+    const cashOut = await api(tokenCashier).post(
+      `/api/v1/businesses/${businessId}/register-sessions/${session.id}/movements`,
+      { type: 'CASH_OUT', amount: 20, reason: 'supplier petty cash' },
+    );
+    expect(cashOut.status).toBe(201);
+
+    // Another cashier cannot post movements to this session.
+    const foreign = await api(tokenCashier2).post(
+      `/api/v1/businesses/${businessId}/register-sessions/${session.id}/movements`,
+      { type: 'CASH_IN', amount: 5 },
+    );
+    expect(foreign.status).toBe(403);
+
+    // Expected = 100 + 50 - 20 = 130.
+    const cur = await current(tokenCashier, branchA);
+    expect(Number(cur.body.expectedCash)).toBe(130);
+
+    const closed = await close(tokenCashier, session.id, { actualCash: 130 });
+    expect(closed.status).toBe(200);
+    expect(Number(closed.body.expectedCash)).toBe(130);
+    expect(Number(closed.body.difference)).toBe(0);
+
+    // Movements on a closed session are rejected.
+    const late = await api(tokenCashier).post(
+      `/api/v1/businesses/${businessId}/register-sessions/${session.id}/movements`,
+      { type: 'CASH_IN', amount: 5 },
+    );
+    expect(late.status).toBe(409);
+  });
+
+  it('handover closes the outgoing session and opens an accountable new one', async () => {
+    const from = (await open(tokenCashier, branchA, { openingFloat: 200 })).body;
+    await api(tokenCashier).post(
+      `/api/v1/businesses/${businessId}/register-sessions/${from.id}/movements`,
+      { type: 'CASH_IN', amount: 50, reason: 'float top-up' },
+    );
+
+    // Cashier2 cannot hand over cashier1's session (not their till).
+    const denied = await api(tokenCashier2).post(
+      `/api/v1/businesses/${businessId}/register-sessions/${from.id}/handover`,
+      { toMembershipId: memberCashier2, actualCash: 250 },
+    );
+    expect(denied.status).toBe(403);
+
+    const res = await api(tokenCashier).post(
+      `/api/v1/businesses/${businessId}/register-sessions/${from.id}/handover`,
+      { toMembershipId: memberCashier2, actualCash: 240, notes: 'short by 10' },
+    );
+    expect(res.status).toBe(200);
+    expect(res.body.handover.variance).toBe(-10);
+    expect(res.body.fromSession.status).toBe('closed');
+    expect(Number(res.body.fromSession.expectedCash)).toBe(250);
+    expect(Number(res.body.fromSession.difference)).toBe(-10);
+    expect(res.body.toSession.status).toBe('open');
+    expect(res.body.toSession.openingFloat).toBe(240);
+    expect(res.body.toSession.openingSource).toBe('HANDOVER');
+    expect(res.body.toSession.previousShiftId).toBe(from.id);
+
+    // RegisterHandover audit row exists.
+    const h = await prisma.registerHandover.findUniqueOrThrow({
+      where: { businessId_id: { businessId, id: res.body.handover.id } },
+    });
+    expect(h.fromMembershipId).toBe(memberCashier);
+    expect(h.toMembershipId).toBe(memberCashier2);
+
+    // Outgoing cashier has no session; incoming cashier resumes theirs.
+    // (null serializes to an empty body — assert on the missing id.)
+    const out = await current(tokenCashier, branchA);
+    expect(out.body.id).toBeUndefined();
+    const inn = await current(tokenCashier2, branchA);
+    expect(inn.body.id).toBe(res.body.toSession.id);
+
+    // Manager reviews the short handover close → RECONCILED.
+    const review = await api(tokenManager).post(
+      `/api/v1/businesses/${businessId}/register-sessions/${from.id}/review`,
+      {},
+    );
+    expect(review.status).toBe(200);
+    expect(review.body.shiftStatus).toBe('RECONCILED');
+
+    // Cashier cannot review.
+    const badReview = await api(tokenCashier).post(
+      `/api/v1/businesses/${businessId}/register-sessions/${from.id}/review`,
+      {},
+    );
+    expect(badReview.status).toBe(403);
+
+    await close(tokenCashier2, res.body.toSession.id, { actualCash: 240 });
+  });
+
+  /** Close the caller's open session on a branch, if any — test isolation. */
+  async function closeOwn(t: string, branch: string) {
+    const cur = await current(t, branch);
+    if (cur.body?.id) {
+      await close(t, cur.body.id, { actualCash: cur.body.expectedCash ?? 0 });
+    }
+  }
+
+  it('split payments: only the cash component hits the register ledger', async () => {
+    await closeOwn(tokenCashier, branchA);
+    await closeOwn(tokenCashier2, branchA);
+    const session = (await open(tokenCashier, branchA, { openingFloat: 0 })).body;
+
+    // 1 × 50 ETB split: 30 cash (tendered 50 → change 20) + 20 bank transfer.
+    const sale = (
+      await sell(tokenCashier, branchA, {
+        lines: [{ variantId, quantity: 1 }],
+        payments: [
+          { method: 'CASH', amount: 30, amountTendered: 50 },
+          { method: 'BANK_TRANSFER', amount: 20, reference: 'TRX-1' },
+        ],
+        idempotencyKey: `shift-split-${runId}`,
+      })
+    ).body;
+    expect(sale.id).toBeTruthy();
+    expect(Number(sale.changeTotal ?? sale.change ?? 0)).toBe(20);
+
+    const dbSale = await prisma.sale.findUniqueOrThrow({
+      where: { id: sale.id },
+      include: { payments: true },
+    });
+    expect(dbSale.payments).toHaveLength(2);
+    expect(dbSale.shiftId).toBe(session.id);
+
+    const movement = await prisma.shiftCashMovement.findFirst({
+      where: { businessId, shiftId: session.id, type: 'SALE' },
+    });
+    expect(movement).not.toBeNull();
+    expect(Number(movement!.amount)).toBe(30); // cash component only
+
+    // Split that does not sum to the total is rejected.
+    const bad = await sell(tokenCashier, branchA, {
+      lines: [{ variantId, quantity: 1 }],
+      payments: [
+        { method: 'CASH', amount: 10 },
+        { method: 'CARD', amount: 10 },
+      ],
+      idempotencyKey: `shift-split-bad-${runId}`,
+    });
+    expect(bad.status).toBe(400);
+
+    const closed = await close(tokenCashier, session.id, { actualCash: 30 });
+    expect(closed.status).toBe(200);
+    expect(Number(closed.body.expectedCash)).toBe(30);
+  });
+
+  it('close with variance flags requiresReview; terminal float override applies', async () => {
+    // Per-register float override beats the branch default.
+    const cfg = await config(tokenOwner, branchA);
+    expect(cfg.status).toBe(200);
+    const terminalId = cfg.body.terminals[0].id;
+    const patch = await api(tokenOwner).patch(
+      `/api/v1/businesses/${businessId}/branches/${branchA}/pos-terminals/${terminalId}`,
+      { defaultOpeningFloat: 333 },
+    );
+    expect(patch.status).toBe(200);
+
+    await closeOwn(tokenCashier, branchA);
+    await closeOwn(tokenCashier2, branchA);
+    const session = (await ensure(tokenCashier, branchA)).body;
+    expect(session.openingFloat).toBe(333);
+    expect(session.openingSource).toBe('TERMINAL');
+
+    const closed = await close(tokenCashier, session.id, { actualCash: 300, notes: 'counted' });
+    expect(closed.status).toBe(200);
+    expect(Number(closed.body.difference)).toBe(-33);
+    expect(closed.body.requiresReview).toBe(true);
+    expect(closed.body.closingNotes).toBe('counted');
+
+    // Clear the override so later tests are unaffected.
+    await api(tokenOwner).patch(
+      `/api/v1/businesses/${businessId}/branches/${branchA}/pos-terminals/${terminalId}`,
+      { defaultOpeningFloat: null },
+    );
   });
 
   it('history lists sessions with status filter and detail endpoint works', async () => {

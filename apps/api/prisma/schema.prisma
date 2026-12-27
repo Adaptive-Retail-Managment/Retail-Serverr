@@ -910,6 +910,7 @@ model Business {
   feedEvents               FeedEvent[]
   terminals                PosTerminal[]
   shifts                   CashierShift[]
+  registerHandovers        RegisterHandover[]
   sales                    Sale[]
   returnRequests           ReturnRequest[]
   refunds                  Refund[]
@@ -981,6 +982,7 @@ model Branch {
   sales                    Sale[]
   terminals                PosTerminal[]
   shifts                   CashierShift[]
+  registerHandovers        RegisterHandover[]
   returnRequests           ReturnRequest[]
   refunds                  Refund[]
   exchanges                Exchange[]
@@ -1032,6 +1034,9 @@ model Membership {
   sentInvitations           Invitation[]                 @relation("InvitationInviter")
   shifts                    CashierShift[]
   closedShifts              CashierShift[]               @relation("ShiftClosedBy")
+  reviewedShifts            CashierShift[]               @relation("ShiftReviewedBy")
+  handoversFrom             RegisterHandover[]           @relation("HandoverFrom")
+  handoversTo               RegisterHandover[]           @relation("HandoverTo")
   sales                     Sale[]
   reconciliationAssignments ReconciliationException[]    @relation("ReconciliationAssignee")
   reconciliationCashiers    ReconciliationException[]    @relation("ReconciliationCashier")
@@ -3485,20 +3490,22 @@ model FeedEvent {
 }
 
 model PosTerminal {
-  id         String            @id @default(uuid(7)) @db.Uuid
-  businessId String            @db.Uuid
-  branchId   String            @db.Uuid
-  code       String            @db.VarChar(40)
-  name       String            @db.VarChar(120)
-  status     PosTerminalStatus @default(ACTIVE)
-  deviceId   String?           @db.Uuid
-  createdAt  DateTime          @default(now()) @db.Timestamptz(6)
-  archivedAt DateTime?         @db.Timestamptz(6)
-  business   Business          @relation(fields: [businessId], references: [id], onDelete: Restrict)
-  branch     Branch            @relation(fields: [businessId, branchId], references: [businessId, id], onDelete: Restrict)
-  device     Device?           @relation(fields: [businessId, branchId, deviceId], references: [businessId, branchId, id], onDelete: Restrict)
-  shifts     CashierShift[]
-  sales      Sale[]
+  id                  String            @id @default(uuid(7)) @db.Uuid
+  businessId          String            @db.Uuid
+  branchId            String            @db.Uuid
+  code                String            @db.VarChar(40)
+  name                String            @db.VarChar(120)
+  status              PosTerminalStatus @default(ACTIVE)
+  deviceId            String?           @db.Uuid
+  defaultOpeningFloat Decimal?          @db.Decimal(18, 2)
+  createdAt           DateTime          @default(now()) @db.Timestamptz(6)
+  archivedAt          DateTime?         @db.Timestamptz(6)
+  business            Business          @relation(fields: [businessId], references: [id], onDelete: Restrict)
+  branch              Branch            @relation(fields: [businessId, branchId], references: [businessId, id], onDelete: Restrict)
+  device              Device?           @relation(fields: [businessId, branchId, deviceId], references: [businessId, branchId, id], onDelete: Restrict)
+  shifts              CashierShift[]
+  sales               Sale[]
+  handovers           RegisterHandover[]
 
   @@unique([branchId, code])
   @@unique([businessId, id])
@@ -3507,28 +3514,39 @@ model PosTerminal {
 }
 
 model CashierShift {
-  id                   String              @id @default(uuid(7)) @db.Uuid
-  businessId           String              @db.Uuid
-  branchId             String              @db.Uuid
-  terminalId           String              @db.Uuid
-  cashierMembershipId  String              @db.Uuid
-  status               ShiftStatus         @default(OPEN)
-  openingCash          Decimal             @db.Decimal(18, 2)
-  closingCash          Decimal?            @db.Decimal(18, 2)
-  expectedCash         Decimal?            @db.Decimal(18, 2)
-  variance             Decimal?            @db.Decimal(18, 2)
-  currency             String              @default("ETB") @db.VarChar(3)
-  openedAt             DateTime            @default(now()) @db.Timestamptz(6)
-  closedAt             DateTime?           @db.Timestamptz(6)
-  closedByMembershipId String?             @db.Uuid
-  version              Int                 @default(1)
-  business             Business            @relation(fields: [businessId], references: [id], onDelete: Restrict)
-  branch               Branch              @relation(fields: [businessId, branchId], references: [businessId, id], onDelete: Restrict)
-  terminal             PosTerminal         @relation(fields: [businessId, branchId, terminalId], references: [businessId, branchId, id], onDelete: Restrict)
-  cashierMembership    Membership          @relation(fields: [businessId, cashierMembershipId], references: [businessId, id], onDelete: Restrict)
-  closedByMembership   Membership?         @relation("ShiftClosedBy", fields: [businessId, closedByMembershipId], references: [businessId, id], onDelete: Restrict)
-  sales                Sale[]
-  cashMovements        ShiftCashMovement[]
+  id                      String              @id @default(uuid(7)) @db.Uuid
+  businessId              String              @db.Uuid
+  branchId                String              @db.Uuid
+  terminalId              String              @db.Uuid
+  cashierMembershipId     String              @db.Uuid
+  status                  ShiftStatus         @default(OPEN)
+  openingCash             Decimal             @db.Decimal(18, 2)
+  openingSource           String?             @db.VarChar(40)
+  previousShiftId         String?             @db.Uuid
+  closingCash             Decimal?            @db.Decimal(18, 2)
+  expectedCash            Decimal?            @db.Decimal(18, 2)
+  variance                Decimal?            @db.Decimal(18, 2)
+  closingNotes            String?             @db.VarChar(300)
+  requiresReview          Boolean             @default(false)
+  reviewedAt              DateTime?           @db.Timestamptz(6)
+  reviewedByMembershipId  String?             @db.Uuid
+  currency                String              @default("ETB") @db.VarChar(3)
+  openedAt                DateTime            @default(now()) @db.Timestamptz(6)
+  closedAt                DateTime?           @db.Timestamptz(6)
+  closedByMembershipId    String?             @db.Uuid
+  version                 Int                 @default(1)
+  business                Business            @relation(fields: [businessId], references: [id], onDelete: Restrict)
+  branch                  Branch              @relation(fields: [businessId, branchId], references: [businessId, id], onDelete: Restrict)
+  terminal                PosTerminal         @relation(fields: [businessId, branchId, terminalId], references: [businessId, branchId, id], onDelete: Restrict)
+  cashierMembership       Membership          @relation(fields: [businessId, cashierMembershipId], references: [businessId, id], onDelete: Restrict)
+  closedByMembership      Membership?         @relation("ShiftClosedBy", fields: [businessId, closedByMembershipId], references: [businessId, id], onDelete: Restrict)
+  reviewedByMembership    Membership?         @relation("ShiftReviewedBy", fields: [businessId, reviewedByMembershipId], references: [businessId, id], onDelete: Restrict)
+  previousShift           CashierShift?       @relation("ShiftHandover", fields: [businessId, previousShiftId], references: [businessId, id], onDelete: Restrict)
+  nextShifts              CashierShift[]      @relation("ShiftHandover")
+  sales                   Sale[]
+  cashMovements           ShiftCashMovement[]
+  handoverFrom            RegisterHandover[]  @relation("HandoverFromShift")
+  handoverTo              RegisterHandover[]  @relation("HandoverToShift")
 
   @@unique([businessId, id])
   @@unique([businessId, branchId, id])
@@ -3550,6 +3568,34 @@ model ShiftCashMovement {
 
   @@unique([businessId, id])
   @@index([businessId, shiftId, occurredAt])
+}
+
+model RegisterHandover {
+  id                  String       @id @default(uuid(7)) @db.Uuid
+  businessId          String       @db.Uuid
+  branchId            String       @db.Uuid
+  terminalId          String       @db.Uuid
+  fromShiftId         String       @db.Uuid
+  toShiftId           String       @db.Uuid
+  fromMembershipId    String       @db.Uuid
+  toMembershipId      String       @db.Uuid
+  expectedCash        Decimal      @db.Decimal(18, 2)
+  actualCash          Decimal      @db.Decimal(18, 2)
+  variance            Decimal      @db.Decimal(18, 2)
+  currency            String       @default("ETB") @db.VarChar(3)
+  notes               String?      @db.VarChar(300)
+  createdAt           DateTime     @default(now()) @db.Timestamptz(6)
+  business            Business     @relation(fields: [businessId], references: [id], onDelete: Restrict)
+  branch              Branch       @relation(fields: [businessId, branchId], references: [businessId, id], onDelete: Restrict)
+  terminal            PosTerminal  @relation(fields: [businessId, branchId, terminalId], references: [businessId, branchId, id], onDelete: Restrict)
+  fromShift           CashierShift @relation("HandoverFromShift", fields: [businessId, fromShiftId], references: [businessId, id], onDelete: Restrict)
+  toShift             CashierShift @relation("HandoverToShift", fields: [businessId, toShiftId], references: [businessId, id], onDelete: Restrict)
+  fromMembership      Membership   @relation("HandoverFrom", fields: [businessId, fromMembershipId], references: [businessId, id], onDelete: Restrict)
+  toMembership        Membership   @relation("HandoverTo", fields: [businessId, toMembershipId], references: [businessId, id], onDelete: Restrict)
+
+  @@unique([businessId, id])
+  @@index([businessId, branchId, createdAt])
+  @@index([businessId, terminalId, createdAt])
 }
 
 model Sale {
