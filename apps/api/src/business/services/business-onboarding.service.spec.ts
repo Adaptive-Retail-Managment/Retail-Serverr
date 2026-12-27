@@ -1,4 +1,4 @@
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import type { PrismaService } from '../../database/prisma.service';
 import { BusinessOnboardingService } from './business-onboarding.service';
 import type { IndustrySeedService } from './industry-seed.service';
@@ -14,7 +14,8 @@ const VALID_DTO: CreateBusinessDto = {
   firstBranch: { name: 'Main Branch', code: 'MAIN' },
 };
 
-function setup(roleFound = true) {
+function setup(roleFound = true, settings: Record<string, unknown> = {}) {
+  const settingValue = (key: string) => (key in settings ? { value: settings[key] } : null);
   const tx = {
     business: {
       findUnique: jest.fn().mockResolvedValue(null),
@@ -39,6 +40,12 @@ function setup(roleFound = true) {
   const prisma = {
     role: {
       findFirst: jest.fn().mockResolvedValue(roleFound ? { id: 'role-owner' } : null),
+    },
+    platformSetting: {
+      findUnique: jest.fn(async ({ where }: { where: { key: string } }) => settingValue(where.key)),
+    },
+    membership: {
+      count: jest.fn().mockResolvedValue(0),
     },
     $transaction: jest.fn(async (cb: (t: typeof tx) => Promise<unknown>) => cb(tx)),
   } as unknown as jest.Mocked<PrismaService>;
@@ -122,6 +129,35 @@ describe('BusinessOnboardingService.createBusiness', () => {
     const service = new BusinessOnboardingService(prisma, industrySeed);
     await expect(service.createBusiness(USER_ID, VALID_DTO)).rejects.toThrow(BadRequestException);
     expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it('rejects with 403 when platform.business_creation_enabled is false', async () => {
+    const { prisma, industrySeed } = setup(true, {
+      'platform.business_creation_enabled': false,
+    });
+    const service = new BusinessOnboardingService(prisma, industrySeed);
+    await expect(service.createBusiness(USER_ID, VALID_DTO)).rejects.toThrow(ForbiddenException);
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it('rejects with 403 when the owner already holds max_businesses_per_owner', async () => {
+    const { prisma, industrySeed } = setup(true, {
+      'platform.max_businesses_per_owner': 2,
+    });
+    (prisma.membership.count as jest.Mock).mockResolvedValue(2);
+    const service = new BusinessOnboardingService(prisma, industrySeed);
+    await expect(service.createBusiness(USER_ID, VALID_DTO)).rejects.toThrow(ForbiddenException);
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it('allows creation below the cap', async () => {
+    const { prisma, tx, industrySeed } = setup(true, {
+      'platform.max_businesses_per_owner': 3,
+    });
+    (prisma.membership.count as jest.Mock).mockResolvedValue(2);
+    const service = new BusinessOnboardingService(prisma, industrySeed);
+    await service.createBusiness(USER_ID, VALID_DTO);
+    expect(tx.business.create).toHaveBeenCalled();
   });
 
   it('uppercases currency and branch code', async () => {
