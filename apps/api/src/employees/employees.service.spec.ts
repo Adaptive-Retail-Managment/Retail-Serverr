@@ -1,7 +1,9 @@
 import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { EmployeesService } from './employees.service';
 import type { PrismaService } from '../database/prisma.service';
 import type { MembershipService } from '../business/services/membership.service';
+import type { EmailService } from '../email/email.service';
 
 const BIZ = '11111111-1111-1111-1111-111111111111';
 const EMP = '22222222-2222-2222-2222-222222222222';
@@ -46,6 +48,7 @@ function buildMockPrisma() {
     branch: { count: jest.fn() },
     role: { findFirst: jest.fn() },
     invitation: { findFirst: jest.fn(), create: jest.fn() },
+    business: { findUnique: jest.fn() },
     $transaction: jest.fn((fn: (tx: unknown) => Promise<unknown>) => fn(mockTx())),
   } as unknown as jest.Mocked<PrismaService>;
 }
@@ -77,15 +80,40 @@ function mockMembership(): jest.Mocked<MembershipService> {
   } as unknown as jest.Mocked<MembershipService>;
 }
 
+function mockEmail(): jest.Mocked<EmailService> {
+  return {
+    sendVerificationEmail: jest.fn(),
+    sendPasswordResetEmail: jest.fn(),
+    sendWelcomeEmail: jest.fn(),
+    sendInvitationEmail: jest.fn(),
+    isConfigured: jest.fn().mockReturnValue(true),
+  } as unknown as jest.Mocked<EmailService>;
+}
+
+function mockConfig(): jest.Mocked<ConfigService> {
+  return {
+    get: jest.fn((key: string) => {
+      const config: Record<string, string> = {
+        APP_BASE_URL: 'http://localhost:5173',
+      };
+      return config[key];
+    }),
+  } as unknown as jest.Mocked<ConfigService>;
+}
+
 describe('EmployeesService', () => {
   let prisma: ReturnType<typeof mockPrisma>;
   let membership: ReturnType<typeof mockMembership>;
+  let email: ReturnType<typeof mockEmail>;
+  let config: ReturnType<typeof mockConfig>;
   let service: EmployeesService;
 
   beforeEach(() => {
     prisma = mockPrisma();
     membership = mockMembership();
-    service = new EmployeesService(prisma, membership);
+    email = mockEmail();
+    config = mockConfig();
+    service = new EmployeesService(prisma, membership, email, config);
   });
 
   it('lists employees scoped to the business with branch data', async () => {
