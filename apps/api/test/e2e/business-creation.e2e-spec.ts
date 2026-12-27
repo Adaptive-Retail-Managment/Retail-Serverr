@@ -110,7 +110,9 @@ describe('POST /api/v1/businesses/onboarding (public registration)', () => {
     // Refresh token must travel via cookie only, never the body (P0 contract).
     expect(res.body.tokens.refreshToken).toBeUndefined();
     expect(res.body.tokens.accessToken).toBe('at');
-    expect(res.headers['set-cookie']?.join(';')).toContain('arp_rt=rt');
+    const setCookie = res.headers['set-cookie'];
+    const cookieHeader = Array.isArray(setCookie) ? setCookie.join(';') : (setCookie ?? '');
+    expect(cookieHeader).toContain('arp_rt=rt');
   });
 
   it('rejects invalid payloads with 400 (route is registered, validation active)', async () => {

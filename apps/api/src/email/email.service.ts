@@ -8,6 +8,7 @@ import {
 import { generatePasswordResetEmail } from './templates/password-reset.template';
 import { generateWelcomeEmail } from './templates/welcome.template';
 import { generateInvitationEmail } from './templates/invitation.template';
+import { PASSWORD_RESET_TOKEN_TTL_MINUTES } from './token.service';
 
 interface SendEmailParams {
   to: string;
@@ -105,7 +106,7 @@ export class EmailService {
    * Send password reset email
    */
   async sendPasswordResetEmail(to: string, toName: string, resetUrl: string): Promise<void> {
-    const expiryMinutes = 60;
+    const expiryMinutes = PASSWORD_RESET_TOKEN_TTL_MINUTES;
     const { subject, html, text } = generatePasswordResetEmail({
       userName: toName,
       resetUrl,
