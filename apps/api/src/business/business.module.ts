@@ -3,6 +3,7 @@ import { MembershipService } from './services/membership.service';
 import { OnboardingService } from './services/onboarding.service';
 import { BusinessOnboardingService } from './services/business-onboarding.service';
 import { IndustrySeedService } from './services/industry-seed.service';
+import { MultiBusinessDiscountService } from '../payments/multi-business-discount.service';
 import { BusinessController } from './business.controller';
 import { MeController } from './me.controller';
 import { BusinessAccessGuard } from './guards/business-access.guard';
@@ -19,6 +20,7 @@ import { EmailModule } from '../email/email.module';
     OnboardingService,
     BusinessOnboardingService,
     IndustrySeedService,
+    MultiBusinessDiscountService,
     BusinessAccessGuard,
     BranchAccessGuard,
     PermissionGuard,
@@ -28,6 +30,7 @@ import { EmailModule } from '../email/email.module';
     OnboardingService,
     BusinessOnboardingService,
     IndustrySeedService,
+    MultiBusinessDiscountService,
     BusinessAccessGuard,
     BranchAccessGuard,
     PermissionGuard,

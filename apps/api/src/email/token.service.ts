@@ -3,7 +3,8 @@ import { createHash, randomBytes } from 'crypto';
 import { PrismaService } from '../database/prisma.service';
 
 const VERIFICATION_CODE_TTL_MINUTES = 15;
-const PASSWORD_RESET_TOKEN_TTL_MINUTES = 60;
+/** Password-reset links live for 15 minutes — same window as verification codes. */
+export const PASSWORD_RESET_TOKEN_TTL_MINUTES = 15;
 
 @Injectable()
 export class TokenService {

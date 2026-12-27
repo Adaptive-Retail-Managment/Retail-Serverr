@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { BadRequestException, Injectable, Logger } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, Logger } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import { CreateBusinessDto } from '../dto/create-business.dto';
@@ -37,6 +37,36 @@ export class BusinessOnboardingService {
   ) {}
 
   async createBusiness(userId: string, dto: CreateBusinessDto): Promise<CreatedBusiness> {
+    // Platform-level gates (PlatformSetting is authoritative; both default
+    // to permissive when unset so existing deployments are unaffected).
+    const [creationSetting, capSetting] = await Promise.all([
+      this.prisma.platformSetting.findUnique({
+        where: { key: 'platform.business_creation_enabled' },
+        select: { value: true },
+      }),
+      this.prisma.platformSetting.findUnique({
+        where: { key: 'platform.max_businesses_per_owner' },
+        select: { value: true },
+      }),
+    ]);
+    if (creationSetting?.value === false) {
+      throw new ForbiddenException('Business creation is currently disabled on this platform');
+    }
+    const cap =
+      typeof capSetting?.value === 'number'
+        ? capSetting.value
+        : (capSetting?.value as { value?: number } | null)?.value;
+    if (typeof cap === 'number' && cap >= 0) {
+      const owned = await this.prisma.membership.count({
+        where: { userId, isOwner: true, status: 'ACTIVE' },
+      });
+      if (owned >= cap) {
+        throw new ForbiddenException(
+          `Business limit reached — your account can own at most ${cap} businesses`,
+        );
+      }
+    }
+
     const ownerRole = await this.prisma.role.findFirst({
       where: { businessId: null, isSystem: true, code: 'OWNER' },
       select: { id: true },

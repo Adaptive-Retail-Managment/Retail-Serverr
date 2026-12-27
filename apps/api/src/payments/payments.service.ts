@@ -12,6 +12,8 @@ import { ConfigService } from '@nestjs/config';
 import type { BillingCycle, PaymentAttempt, Prisma } from '@prisma/client';
 import { PrismaService } from '../database/prisma.service';
 import { MembershipService } from '../business/services/membership.service';
+import { MultiBusinessDiscountService } from './multi-business-discount.service';
+import type { PriceBreakdown } from './multi-business-discount.service';
 import { ChapaProvider } from './chapa.provider';
 import { PLAN_CATALOG } from '../platform-init/catalog';
 import type { InitializePaymentDto, VerifyPaymentDto } from './dto/payment.dto';
@@ -33,6 +35,7 @@ export class PaymentsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly membershipService: MembershipService,
+    private readonly discounts: MultiBusinessDiscountService,
     private readonly chapa: ChapaProvider,
     private readonly config: ConfigService,
   ) {}
@@ -153,7 +156,7 @@ export class PaymentsService {
     const txRef = `tx-${Date.now().toString(36)}-${randomUUID().slice(0, 8)}`;
     const now = new Date();
 
-    const attempt = await this.prisma.$transaction(async (tx) => {
+    const { attempt, breakdown } = await this.prisma.$transaction(async (tx) => {
       // Ensure a subscription row exists (TRIALING until payment verifies).
       let subscription = await tx.subscription.findUnique({
         where: { businessId: dto.businessId },
@@ -192,7 +195,19 @@ export class PaymentsService {
         });
       }
 
-      return tx.paymentAttempt.create({
+      // Multi-business discount: resolved INSIDE the transaction after the
+      // subscription row is ensured, so this business's own TRIALING/ACTIVE
+      // subscription counts toward the owner's qualifying portfolio. The
+      // breakdown is frozen onto the attempt — renewals re-resolve the
+      // current tier and can never inherit a stale discount.
+      const breakdown = await this.discounts.priceBreakdown(
+        userId,
+        Number(price.amount),
+        price.currency,
+        tx,
+      );
+
+      const attempt = await tx.paymentAttempt.create({
         data: {
           businessId: dto.businessId,
           subscriptionId: subscription.id,
@@ -201,18 +216,20 @@ export class PaymentsService {
           provider: 'CHAPA',
           txRef,
           idempotencyKey: key,
-          amount: price.amount,
+          amount: breakdown.finalAmount,
           currency: price.currency,
           status: 'PENDING',
           requestedByUserId: userId,
           expiresAt: new Date(now.getTime() + ATTEMPT_TTL_MS),
+          pricingBreakdown: breakdown as unknown as Prisma.InputJsonValue,
         },
       });
+      return { attempt, breakdown };
     });
 
     try {
       const checkout = await this.chapa.initialize({
-        amount: Number(price.amount),
+        amount: breakdown.finalAmount,
         currency: price.currency,
         email: user?.email ?? '',
         firstName: user?.fullName,
@@ -245,12 +262,23 @@ export class PaymentsService {
   }
 
   private toInitializeResponse(attempt: PaymentAttempt) {
+    const breakdown = attempt.pricingBreakdown as PriceBreakdown | null;
     return {
       txRef: attempt.txRef,
       checkoutUrl: attempt.checkoutUrl,
       amount: Number(attempt.amount),
       currency: attempt.currency,
       status: attempt.status,
+      pricing: breakdown
+        ? {
+            listAmount: breakdown.listAmount,
+            discountPercent: breakdown.discountPercent,
+            discountAmount: breakdown.discountAmount,
+            finalAmount: breakdown.finalAmount,
+            eligibleBusinesses: breakdown.eligibleBusinesses,
+            currency: breakdown.currency,
+          }
+        : null,
     };
   }
 
@@ -423,7 +451,10 @@ export class PaymentsService {
           number: `INV-${attempt.id.replace(/-/g, '').slice(0, 24)}`,
           periodStart: now,
           periodEnd,
-          subtotal: attempt.amount,
+          // List price vs discounted total — the invoice preserves both so
+          // revenue reporting and the customer receipt show the discount.
+          subtotal:
+            (attempt.pricingBreakdown as PriceBreakdown | null)?.listAmount ?? attempt.amount,
           total: attempt.amount,
           currency: attempt.currency,
           status: 'PAID',
@@ -627,6 +658,55 @@ export class PaymentsService {
         createdAt: a.createdAt,
         verifiedAt: a.verifiedAt,
       })),
+    };
+  }
+
+  /**
+   * Owner-facing price quotes for every public plan at a billing cycle,
+   * with the caller's current multi-business discount applied. Read-only —
+   * initialize re-resolves the discount server-side at charge time, so a
+   * stale quote can never under/over-charge.
+   */
+  async getPricingQuotes(userId: string, businessId: string, billingCycle: BillingCycle) {
+    await this.membershipService.validateAdminAccess(userId, businessId);
+
+    const [plans, resolution] = await Promise.all([
+      this.prisma.plan.findMany({
+        where: { status: 'ACTIVE', isPublic: true },
+        include: { prices: true },
+        orderBy: { code: 'asc' },
+      }),
+      this.discounts.resolveDiscount(userId),
+    ]);
+
+    const quotes = plans.flatMap((plan) => {
+      const price = plan.prices.find(
+        (p) => p.billingCycle === billingCycle && p.currency === 'ETB' && p.isActive,
+      );
+      if (!price) return [];
+      const listAmount = Number(price.amount);
+      const discountAmount =
+        Math.round(listAmount * (resolution.discountPercent / 100) * 100) / 100;
+      return [
+        {
+          planCode: plan.code,
+          planName: plan.name,
+          listAmount,
+          discountPercent: resolution.discountPercent,
+          discountAmount,
+          finalAmount: Math.round((listAmount - discountAmount) * 100) / 100,
+          currency: price.currency,
+        },
+      ];
+    });
+
+    return {
+      billingCycle,
+      currency: 'ETB',
+      eligibleBusinesses: resolution.eligibleBusinesses,
+      discountPercent: resolution.discountPercent,
+      tiers: resolution.tiers,
+      plans: quotes,
     };
   }
 

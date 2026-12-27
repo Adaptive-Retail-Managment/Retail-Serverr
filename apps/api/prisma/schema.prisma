@@ -1316,6 +1316,13 @@ model PaymentAttempt {
   requestedByUserId  String?                    @db.Uuid
   failureReason      String?                    @db.VarChar(300)
   rawPayload         Json?
+  /**
+   * Server-computed price breakdown at initialize time: list amount,
+   * multi-business discount percent/amount and eligible portfolio size.
+   * `amount` always holds the final charged value — this is audit/display
+   * metadata only and never affects verification.
+   */
+  pricingBreakdown   Json?
   createdAt          DateTime                   @default(now()) @db.Timestamptz(6)
   expiresAt          DateTime?                  @db.Timestamptz(6)
   verifiedAt         DateTime?                  @db.Timestamptz(6)

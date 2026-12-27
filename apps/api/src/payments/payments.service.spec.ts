@@ -198,9 +198,31 @@ function makeService(overrides?: { provider?: string; chapa?: Partial<any> }) {
     ...overrides?.chapa,
   };
   const membership = { validateAdminAccess: jest.fn(async () => OWNER) };
+  const discounts = {
+    priceBreakdown: jest.fn(async (_u: string, listAmount: number, currency: string) => ({
+      eligibleBusinesses: 1,
+      discountPercent: 0,
+      tiers: [],
+      listAmount,
+      discountAmount: 0,
+      finalAmount: listAmount,
+      currency,
+    })),
+    resolveDiscount: jest.fn(async () => ({
+      eligibleBusinesses: 1,
+      discountPercent: 0,
+      tiers: [],
+    })),
+  };
   const config = { get: jest.fn(() => undefined) };
-  const service = new PaymentsService(prisma, membership as any, chapa as any, config as any);
-  return { service, prisma, store, chapa, membership };
+  const service = new PaymentsService(
+    prisma,
+    membership as any,
+    discounts as any,
+    chapa as any,
+    config as any,
+  );
+  return { service, prisma, store, chapa, membership, discounts };
 }
 
 const DTO = { businessId: 'biz-1', planCode: 'growth', billingCycle: 'MONTHLY' as const };

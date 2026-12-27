@@ -230,4 +230,16 @@ export const PLATFORM_SETTINGS: readonly { key: string; value: unknown; descript
     value: 'manual',
     description: 'Payment provider: manual until Chapa credentials are configured',
   },
+  {
+    key: 'billing.multi_business_discounts',
+    value: {
+      tiers: [
+        { minBusinesses: 2, discountPercent: 10 },
+        { minBusinesses: 3, discountPercent: 15 },
+        { minBusinesses: 4, discountPercent: 20 },
+      ],
+    },
+    description:
+      'Multi-business owner discount tiers: discountPercent applies when the owner has at least minBusinesses qualifying businesses',
+  },
 ];
