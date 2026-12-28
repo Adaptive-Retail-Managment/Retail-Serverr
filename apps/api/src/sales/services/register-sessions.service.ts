@@ -37,10 +37,10 @@ const CASH_SIGN: Record<CashMovementType, 1 | -1> = {
 const SHIFT_INCLUDE = {
   terminal: { select: { id: true, code: true, name: true, status: true } },
   cashierMembership: {
-    select: { id: true, user: { select: { fullName: true } } },
+    select: { id: true, user: { select: { firstName: true, lastName: true } } },
   },
   closedByMembership: {
-    select: { id: true, user: { select: { fullName: true } } },
+    select: { id: true, user: { select: { firstName: true, lastName: true } } },
   },
 } as const;
 
@@ -64,13 +64,15 @@ function shiftToDto(s: ShiftRow) {
     registerCode: s.terminal.code,
     cashierMembershipId: s.cashierMembershipId,
     openedBy: s.cashierMembershipId,
-    openedByName: s.cashierMembership.user.fullName,
+    openedByName: `${s.cashierMembership.user.firstName} ${s.cashierMembership.user.lastName}`,
     openingFloat: num(s.openingCash),
     openingSource: s.openingSource ?? undefined,
     previousShiftId: s.previousShiftId ?? undefined,
     closedByMembershipId: s.closedByMembershipId,
     closedBy: s.closedByMembershipId,
-    closedByName: s.closedByMembership?.user.fullName,
+    closedByName: s.closedByMembership
+      ? `${s.closedByMembership.user.firstName} ${s.closedByMembership.user.lastName}`
+      : undefined,
     closedAt: s.closedAt?.toISOString(),
     expectedCash: s.expectedCash === null ? undefined : num(s.expectedCash),
     actualCash: s.closingCash === null ? undefined : num(s.closingCash),
@@ -578,7 +580,7 @@ export class RegisterSessionsService {
       select: {
         id: true,
         isOwner: true,
-        user: { select: { fullName: true } },
+        user: { select: { firstName: true, lastName: true } },
         role: { select: { code: true } },
         branchAssignments: {
           where: { revokedAt: null },
@@ -599,7 +601,7 @@ export class RegisterSessionsService {
       })
       .map((m) => ({
         membershipId: m.id,
-        displayName: m.user.fullName,
+        displayName: `${m.user.firstName} ${m.user.lastName}`,
         role: m.role.code,
         isOwner: m.isOwner,
       }));
