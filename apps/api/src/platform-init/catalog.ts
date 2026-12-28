@@ -45,8 +45,18 @@ function perm(
 
 export const PERMISSION_CATALOG: readonly PermissionSeed[] = [
   perm('platform', 'PLATFORM', false, 'Platform-wide administrative access'),
-  perm('full_access', 'BUSINESS', false, 'Complete control over business operations, settings, and data'),
-  perm('manage', 'BUSINESS', false, 'Operations management (inventory, catalog, purchasing, reports, employees)'),
+  perm(
+    'full_access',
+    'BUSINESS',
+    false,
+    'Complete control over business operations, settings, and data',
+  ),
+  perm(
+    'manage',
+    'BUSINESS',
+    false,
+    'Operations management (inventory, catalog, purchasing, reports, employees)',
+  ),
   perm('pos', 'BRANCH', false, 'Point-of-sale access for cashier operations'),
   perm('none', 'BUSINESS', false, 'No digital system access (physical staff only)'),
 ];

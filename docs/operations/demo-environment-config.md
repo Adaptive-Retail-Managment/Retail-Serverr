@@ -1,11 +1,13 @@
 # Demo Environment Configuration
 
 ## Overview
+
 The demo environment runs a separate instance of the platform with pre-seeded demo data. This allows potential customers to explore the platform without affecting production data.
 
 ## Database Configuration
 
 ### Docker Compose for Demo Database
+
 ```bash
 # Start demo database
 docker-compose -f infra/docker/compose.demo.yml up -d
@@ -15,6 +17,7 @@ docker-compose -f infra/docker/compose.demo.yml down
 ```
 
 ### Environment Variables
+
 Create a `.env.demo` file with the following configuration:
 
 ```bash
@@ -59,12 +62,14 @@ DEMO_RESET_SCHEDULE=daily
 ## Seeding Demo Data
 
 ### Manual Seed
+
 ```bash
 cd Retail-Server/apps/api
 NODE_ENV=demo node dist/platform-init/run-demo-seed.js
 ```
 
 ### Force Seed (bypass safety check)
+
 ```bash
 FORCE_DEMO_SEED=true node dist/platform-init/run-demo-seed.js
 ```
@@ -106,10 +111,12 @@ When this is set, the `/demo` route will automatically connect to the public dem
 ## Deployment
 
 ### Demo API URL
+
 - `https://demo-api.modernmanage.com` - Backend API
 - `https://demo.modernmanage.com` - Frontend application
 
 ### Security Considerations
+
 - Demo database is completely isolated from production
 - Demo users have clearly identifiable email addresses (demo.*@modernmanage.com)
 - Demo businesses have "Demo" in their name

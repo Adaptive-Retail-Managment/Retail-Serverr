@@ -27,7 +27,9 @@ export class DemoResetController {
    */
   @Post('reset')
   @HttpCode(HttpStatus.OK)
-  async resetDemo(@Body body?: { confirm?: string }): Promise<{ success: boolean; message: string }> {
+  async resetDemo(
+    @Body body?: { confirm?: string },
+  ): Promise<{ success: boolean; message: string }> {
     // Safety check: require confirmation in production-like environments
     if (process.env.NODE_ENV !== 'demo' && body?.confirm !== 'RESET_DEMO_DATA') {
       return {

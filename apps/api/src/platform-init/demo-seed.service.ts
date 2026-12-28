@@ -382,7 +382,7 @@ export class DemoSeedService {
         categoryId: 'traditional',
       },
       {
-        name: 'Men\'s Shirt',
+        name: "Men's Shirt",
         sku: 'FAS-002',
         costPrice: 300,
         sellingPrice: 450,
@@ -390,7 +390,7 @@ export class DemoSeedService {
         categoryId: 'mens',
       },
       {
-        name: 'Women\'s Blouse',
+        name: "Women's Blouse",
         sku: 'FAS-003',
         costPrice: 350,
         sellingPrice: 500,
