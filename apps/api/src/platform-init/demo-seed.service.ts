@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { Prisma, BusinessType } from '@prisma/client';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import { BusinessOnboardingService } from '../business/services/business-onboarding.service';
 import { IndustrySeedService } from '../business/services/industry-seed.service';

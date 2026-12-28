@@ -9,7 +9,6 @@ import { IndustrySeedService } from './industry-seed.service';
 import { EntitlementsService } from '../../entitlements/entitlements.service';
 import { TokenService } from '../../email/token.service';
 import { EmailService } from '../../email/email.service';
-import { PLAN_CATALOG } from '../platform-init/catalog';
 
 interface CreateBusinessDto {
   name: string;
