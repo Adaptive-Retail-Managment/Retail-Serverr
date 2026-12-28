@@ -1,3 +1,4 @@
+import { userName } from '../../common/user-name';
 import {
   BadRequestException,
   ConflictException,
@@ -21,7 +22,7 @@ const num = (v: Prisma.Decimal | number | null | undefined) =>
 
 const SALE_INCLUDE = {
   branch: { select: { id: true, name: true, code: true } },
-  cashierMembership: { select: { user: { select: { fullName: true } } } },
+  cashierMembership: { select: { user: { select: { firstName: true, lastName: true } } } },
   lines: {
     include: {
       variant: {
@@ -65,7 +66,7 @@ function saleToDto(s: SaleRow, returnedQty?: Map<string, number>) {
     status: s.status.toLowerCase(),
     origin: s.origin,
     cashierMembershipId: s.cashierMembershipId,
-    cashierName: s.cashierMembership.user.fullName,
+    cashierName: userName(s.cashierMembership.user),
     items,
     itemCount: items.reduce((a, i) => a + i.qty, 0),
     subtotal: num(s.subtotal),

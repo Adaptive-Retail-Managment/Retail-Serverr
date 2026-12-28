@@ -745,7 +745,7 @@ model IdempotencyRecord {
 model User {
   id                      String                   @id @default(uuid(7)) @db.Uuid
   email                   String                   @unique @db.VarChar(254)
-  phone                   String                   @unique @db.VarChar(32)
+  phone                   String?                  @unique @db.VarChar(32)
   firstName               String                   @db.VarChar(100)
   lastName                String                   @db.VarChar(100)
   status                  UserStatus               @default(ACTIVE)
