@@ -9,6 +9,7 @@ export interface LockedBalance {
   quantityOnHand: Prisma.Decimal;
   quantityReserved: Prisma.Decimal;
   quantityInTransit: Prisma.Decimal;
+  averageUnitCost: Prisma.Decimal | null;
   version: number;
 }
 
@@ -40,6 +41,8 @@ export interface ApplyDeltaResult {
   inTransitBefore: Prisma.Decimal;
   inTransitAfter: Prisma.Decimal;
   movementId: string;
+  /** Weighted-average unit cost after this movement (null when unknown). */
+  averageUnitCost: Prisma.Decimal | null;
 }
 
 const dec = (v: Prisma.Decimal | number | string) => new Prisma.Decimal(v);
@@ -80,7 +83,8 @@ export class StockLedgerService {
       ON CONFLICT ("branchId", "variantId") DO NOTHING`;
 
     const rows = await tx.$queryRaw<LockedBalance[]>`
-      SELECT "id", "quantityOnHand", "quantityReserved", "quantityInTransit", "version"
+      SELECT "id", "quantityOnHand", "quantityReserved", "quantityInTransit",
+             "averageUnitCost", "version"
       FROM "StockBalance"
       WHERE "businessId" = ${businessId}::uuid
         AND "branchId" = ${branchId}::uuid
@@ -201,10 +205,36 @@ export class StockLedgerService {
         WHERE "id" = ${batch.id}::uuid`;
     }
 
+    // Weighted-average cost maintenance:
+    //  - inbound qty WITH a unit cost blends into the running average
+    //    (avg' = (onHand*avg + delta*cost) / onHandAfter); a zero/negative
+    //    prior balance resets the average to the incoming cost;
+    //  - outbound qty and cost-less movements leave the average untouched.
+    const incomingCost = input.unitCost !== undefined && input.unitCost !== null
+      ? dec(input.unitCost)
+      : null;
+    const priorAvg =
+      balance.averageUnitCost === null || balance.averageUnitCost === undefined
+        ? null
+        : dec(balance.averageUnitCost);
+    let nextAvg = priorAvg;
+    if (delta.gt(0) && incomingCost !== null) {
+      if (onHandAfter.gt(0)) {
+        const priorValue =
+          balance.quantityOnHand.gt(0) && priorAvg !== null
+            ? balance.quantityOnHand.times(priorAvg)
+            : new Prisma.Decimal(0);
+        nextAvg = priorValue.plus(delta.times(incomingCost)).div(onHandAfter);
+      } else {
+        nextAvg = incomingCost;
+      }
+    }
+
     await tx.$executeRaw`
       UPDATE "StockBalance"
       SET "quantityOnHand" = ${onHandAfter},
           "quantityInTransit" = ${inTransitAfter},
+          "averageUnitCost" = ${nextAvg},
           "version" = "version" + 1,
           "lastMovementAt" = ${input.occurredAt ?? new Date()},
           "updatedAt" = now()
@@ -238,6 +268,7 @@ export class StockLedgerService {
       inTransitBefore: balance.quantityInTransit,
       inTransitAfter,
       movementId: movement.id,
+      averageUnitCost: nextAvg,
     };
   }
 

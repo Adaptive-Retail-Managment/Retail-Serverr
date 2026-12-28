@@ -22,6 +22,7 @@ import {
   PoInputDto,
   PoQueryDto,
   ReceiveDeliveryDto,
+  RecordSupplierPaymentDto,
   SupplierInputDto,
   SupplierQueryDto,
   SupplierStatusDto,
@@ -88,6 +89,16 @@ export class PurchasingController {
     @Req() req: AuthenticatedRequest,
   ) {
     return this.purchasing.setSupplierStatus(req.user.userId, businessId, supplierId, dto.status);
+  }
+
+  @Get('suppliers/:supplierId/balance')
+  @ApiOperation({ summary: 'Outstanding payable balance for a supplier' })
+  getSupplierBalance(
+    @Param('businessId', ParseUUIDPipe) businessId: string,
+    @Param('supplierId', ParseUUIDPipe) supplierId: string,
+    @Req() req: AuthenticatedRequest,
+  ) {
+    return this.purchasing.getSupplierBalance(req.user.userId, businessId, supplierId);
   }
 
   // -- Purchase orders ---------------------------------------------------------
@@ -218,5 +229,41 @@ export class PurchasingController {
     @Req() req: AuthenticatedRequest,
   ) {
     return this.purchasing.receiveDelivery(req.user.userId, businessId, orderId, dto);
+  }
+
+  // -- Supplier payments ------------------------------------------------------
+
+  @Get('purchase-orders/:orderId/payment-summary')
+  @ApiOperation({ summary: 'Total, paid, balance and status for a purchase order' })
+  getPaymentSummary(
+    @Param('businessId', ParseUUIDPipe) businessId: string,
+    @Param('orderId', ParseUUIDPipe) orderId: string,
+    @Req() req: AuthenticatedRequest,
+  ) {
+    return this.purchasing.getPaymentSummary(req.user.userId, businessId, orderId);
+  }
+
+  @Get('purchase-orders/:orderId/payments')
+  @ApiOperation({ summary: 'Payment history for a purchase order' })
+  listPayments(
+    @Param('businessId', ParseUUIDPipe) businessId: string,
+    @Param('orderId', ParseUUIDPipe) orderId: string,
+    @Req() req: AuthenticatedRequest,
+  ) {
+    return this.purchasing.listPayments(req.user.userId, businessId, orderId);
+  }
+
+  @Post('purchase-orders/:orderId/payments')
+  @HttpCode(HttpStatus.CREATED)
+  @ApiOperation({
+    summary: 'Record a full or partial supplier payment (liability settlement, not an expense)',
+  })
+  recordPayment(
+    @Param('businessId', ParseUUIDPipe) businessId: string,
+    @Param('orderId', ParseUUIDPipe) orderId: string,
+    @Body() dto: RecordSupplierPaymentDto,
+    @Req() req: AuthenticatedRequest,
+  ) {
+    return this.purchasing.recordPayment(req.user.userId, businessId, orderId, dto);
   }
 }

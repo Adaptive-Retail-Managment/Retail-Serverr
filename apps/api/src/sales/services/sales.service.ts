@@ -320,6 +320,16 @@ export class SalesService {
       const variantIds = [...qtyByVariant.keys()];
       const variants = await this.inventory.validateVariants(tx, businessId, variantIds);
 
+      // Current weighted-average cost per variant — snapshotted onto each
+      // sale line so COGS stays historically correct when costs change later.
+      const costBalances = await tx.stockBalance.findMany({
+        where: { businessId, branchId, variantId: { in: variantIds } },
+        select: { variantId: true, averageUnitCost: true },
+      });
+      const avgCostByVariant = new Map(
+        costBalances.map((b) => [b.variantId, b.averageUnitCost]),
+      );
+
       // Server-side pricing — never trust client totals.
       const priced: {
         variantId: string;
@@ -410,6 +420,7 @@ export class SalesService {
       const occurredAt = new Date();
       const saleId = randomUUID();
       for (const p of priced) {
+        const unitCost = avgCostByVariant.get(p.variantId) ?? null;
         await this.ledger.applyDelta(tx, {
           businessId,
           branchId,
@@ -419,6 +430,8 @@ export class SalesService {
           referenceType: 'SALE',
           referenceId: saleId,
           reason: 'POS sale',
+          unitCost: unitCost ?? undefined,
+          totalCost: unitCost !== null ? unitCost.times(p.qty) : undefined,
           actorMembershipId: membership.membershipId,
           occurredAt,
         });
@@ -457,6 +470,7 @@ export class SalesService {
               unitPrice: p.unitPrice,
               discountAmount: discount.times(p.lineTotal.div(subtotal)),
               lineTotal: p.lineTotal,
+              unitCostSnapshot: avgCostByVariant.get(p.variantId) ?? null,
             })),
           },
           payments: {
@@ -601,7 +615,8 @@ export class SalesService {
       if (sale.voidRecord) throw new ConflictException('Sale already has a void record');
 
       const occurredAt = new Date();
-      // Restore stock for every line (same-day void = full reversal).
+      // Restore stock for every line (same-day void = full reversal) at the
+      // original snapped cost so inventory value is preserved.
       for (const line of sale.lines) {
         await this.ledger.applyDelta(tx, {
           businessId,
@@ -612,6 +627,7 @@ export class SalesService {
           referenceType: 'SALE_VOID',
           referenceId: sale.id,
           reason: `Void: ${dto.reason}`,
+          unitCost: line.unitCostSnapshot ?? undefined,
           actorMembershipId: membership.membershipId,
           occurredAt,
         });
@@ -779,6 +795,7 @@ export class SalesService {
             referenceType: 'SALE_RETURN',
             referenceId: ret.id,
             reason: `Return ${number}`,
+            unitCost: line.unitCostSnapshot ?? undefined,
             actorMembershipId: membership.membershipId,
             occurredAt,
           });

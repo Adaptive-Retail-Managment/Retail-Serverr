@@ -5,7 +5,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { Prisma, SupplierStatus } from '@prisma/client';
+import { PaymentMethod, Prisma, SupplierStatus } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import { MembershipService } from '../../business/services/membership.service';
 import { InventoryService } from '../../inventory/services/inventory.service';
@@ -16,6 +16,7 @@ import type {
   ReceiveLineDto,
   PoQueryDto,
   ReceiveDeliveryDto,
+  RecordSupplierPaymentDto,
   SupplierInputDto,
   SupplierQueryDto,
 } from '../dto/purchasing.dto';
@@ -872,6 +873,9 @@ export class PurchasingService {
             referenceType: 'GOODS_RECEIPT',
             referenceId: receipt.id,
             reason: `PO ${po.number} receipt ${receiptNo}`,
+            unitCost: p.unitCost,
+            totalCost: p.unitCost.times(p.accepted),
+            currency: po.currency,
             actorMembershipId: membership.membershipId,
             occurredAt,
             batchId: batchId ?? undefined,
@@ -967,5 +971,209 @@ export class PurchasingService {
       })),
       receivedAt: r.receivedAt.toISOString(),
     }));
+  }
+
+  // ------------------------------------------------------------------ payments
+
+  /**
+   * Payment summary for one PO: total, paid, balance and derived status.
+   * Payments are settlements of the purchase liability — they never touch
+   * stock, valuation or COGS.
+   */
+  private async paymentSummary(
+    tx: Tx | PrismaService,
+    businessId: string,
+    purchaseOrderId: string,
+    total: Prisma.Decimal,
+  ) {
+    const payments = await tx.supplierPayment.findMany({
+      where: { businessId, purchaseOrderId, status: 'PAID' },
+      select: { id: true, number: true, amount: true, paidAt: true, method: true },
+      orderBy: { paidAt: 'asc' },
+    });
+    const paid = payments.reduce((a, p) => a.plus(p.amount), new Prisma.Decimal(0));
+    const balance = total.minus(paid);
+    return {
+      total: num(total),
+      paid: num(paid),
+      balance: Math.max(0, num(balance)),
+      paymentStatus:
+        balance.lte(0) ? 'paid' : paid.gt(0) ? 'partial' : total.gt(0) ? 'unpaid' : 'unpaid',
+      payments: payments.map((p) => ({
+        id: p.id,
+        number: p.number,
+        amount: num(p.amount),
+        paidAt: p.paidAt?.toISOString(),
+        method: p.method,
+      })),
+    };
+  }
+
+  async getPaymentSummary(userId: string, businessId: string, orderId: string) {
+    await this.requireView(userId, businessId);
+    const po = await this.prisma.purchaseOrder.findFirst({
+      where: { businessId, id: orderId },
+      select: { id: true, total: true },
+    });
+    if (!po) throw new NotFoundException('Purchase order not found');
+    return this.paymentSummary(this.prisma, businessId, orderId, po.total);
+  }
+
+  async listPayments(userId: string, businessId: string, orderId: string) {
+    await this.requireView(userId, businessId);
+    const payments = await this.prisma.supplierPayment.findMany({
+      where: { businessId, purchaseOrderId: orderId, status: 'PAID' },
+      orderBy: { paidAt: 'asc' },
+    });
+    return payments.map((p) => ({
+      id: p.id,
+      number: p.number,
+      amount: num(p.amount),
+      currency: p.currency,
+      method: p.method,
+      reference: p.reference ?? undefined,
+      paidAt: p.paidAt?.toISOString(),
+      notes: p.notes ?? undefined,
+      createdAt: p.createdAt.toISOString(),
+    }));
+  }
+
+  /**
+   * Record a full or partial supplier payment against a purchase order.
+   * Atomic: the PO row is locked, the outstanding balance is recomputed
+   * inside the transaction, and the payment can never exceed it. Creates a
+   * PAID SupplierPayment — a liability settlement, NOT an operating expense.
+   */
+  async recordPayment(
+    userId: string,
+    businessId: string,
+    orderId: string,
+    dto: RecordSupplierPaymentDto,
+  ) {
+    const membership = await this.requireWrite(userId, businessId);
+    const amount = dec(dto.amount);
+    if (amount.lte(0)) throw new BadRequestException('Payment amount must be positive');
+
+    return this.prisma.$transaction(async (tx) => {
+      const rows = await tx.$queryRaw<
+        {
+          id: string;
+          branchId: string;
+          supplierId: string;
+          total: Prisma.Decimal;
+          currency: string;
+          status: string;
+        }[]
+      >`
+        SELECT "id", "branchId", "supplierId", "total", "currency", "status"
+        FROM "PurchaseOrder"
+        WHERE "businessId" = ${businessId}::uuid AND "id" = ${orderId}::uuid
+        FOR UPDATE`;
+      const po = rows[0];
+      if (!po) throw new NotFoundException('Purchase order not found');
+      await this.membership.validateBranchAccess(userId, businessId, po.branchId);
+      if (po.status === 'CANCELLED' || po.status === 'DRAFT') {
+        throw new ConflictException(`Cannot pay against a ${po.status.toLowerCase()} order`);
+      }
+
+      const paidRows = await tx.supplierPayment.aggregate({
+        where: { businessId, purchaseOrderId: orderId, status: 'PAID' },
+        _sum: { amount: true },
+      });
+      const paid = paidRows._sum.amount ?? new Prisma.Decimal(0);
+      const remaining = po.total.minus(paid);
+      if (amount.gt(remaining)) {
+        throw new BadRequestException(
+          `Payment ${num(amount)} exceeds the outstanding balance ${num(remaining)}`,
+        );
+      }
+
+      const number = await this.inventory.nextDocumentNumber(tx, businessId, 'SP', () =>
+        tx.supplierPayment.count({ where: { businessId } }),
+      );
+      const payment = await tx.supplierPayment.create({
+        data: {
+          businessId,
+          supplierId: po.supplierId,
+          purchaseOrderId: orderId,
+          number,
+          amount,
+          currency: po.currency,
+          method: (dto.method ?? 'BANK_TRANSFER') as PaymentMethod,
+          status: 'PAID',
+          paidAt: dto.paidAt ? new Date(dto.paidAt) : new Date(),
+          reference: dto.reference ?? null,
+          notes: dto.notes ?? null,
+          recordedByUserId: membership.membershipId,
+        },
+      });
+
+      const summary = await this.paymentSummary(tx, businessId, orderId, po.total);
+      return {
+        payment: {
+          id: payment.id,
+          number: payment.number,
+          amount: num(payment.amount),
+          method: payment.method,
+          paidAt: payment.paidAt?.toISOString(),
+        },
+        ...summary,
+      };
+    });
+  }
+
+  /** Outstanding balance per supplier across all payable POs. */
+  async getSupplierBalance(userId: string, businessId: string, supplierId: string) {
+    await this.requireView(userId, businessId);
+    const pos = await this.prisma.purchaseOrder.findMany({
+      where: {
+        businessId,
+        supplierId,
+        status: { notIn: ['DRAFT', 'CANCELLED'] },
+      },
+      select: { id: true, total: true, number: true, status: true },
+    });
+    const payments = await this.prisma.supplierPayment.findMany({
+      where: {
+        businessId,
+        supplierId,
+        status: 'PAID',
+        purchaseOrderId: { in: pos.map((p) => p.id) },
+      },
+      select: { purchaseOrderId: true, amount: true },
+    });
+    const paidByPo = new Map<string, Prisma.Decimal>();
+    for (const p of payments) {
+      if (!p.purchaseOrderId) continue;
+      paidByPo.set(
+        p.purchaseOrderId,
+        (paidByPo.get(p.purchaseOrderId) ?? new Prisma.Decimal(0)).plus(p.amount),
+      );
+    }
+    let outstanding = new Prisma.Decimal(0);
+    let purchased = new Prisma.Decimal(0);
+    let paidTotal = new Prisma.Decimal(0);
+    const orders = pos.map((po) => {
+      const paid = paidByPo.get(po.id) ?? new Prisma.Decimal(0);
+      const balance = po.total.minus(paid);
+      purchased = purchased.plus(po.total);
+      paidTotal = paidTotal.plus(paid);
+      if (balance.gt(0)) outstanding = outstanding.plus(balance);
+      return {
+        purchaseOrderId: po.id,
+        poNumber: po.number,
+        poStatus: po.status,
+        total: num(po.total),
+        paid: num(paid),
+        balance: Math.max(0, num(balance)),
+      };
+    });
+    return {
+      supplierId,
+      purchaseTotal: num(purchased),
+      paidTotal: num(paidTotal),
+      outstanding: num(outstanding),
+      orders,
+    };
   }
 }
