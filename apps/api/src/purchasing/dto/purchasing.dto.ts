@@ -140,3 +140,28 @@ export class ReceiveDeliveryDto {
   @ApiPropertyOptional() @IsOptional() @IsString() notes?: string;
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(120) idempotencyKey?: string;
 }
+
+// ---- Supplier payments -------------------------------------------------------
+
+const SUPPLIER_PAYMENT_METHODS = [
+  'CASH',
+  'CARD',
+  'BANK_TRANSFER',
+  'MOBILE_MONEY',
+  'STORE_CREDIT',
+] as const;
+
+export class RecordSupplierPaymentDto {
+  @ApiProperty({ description: 'Payment amount — must not exceed the PO balance' })
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0.01)
+  amount!: number;
+  @ApiPropertyOptional({ enum: SUPPLIER_PAYMENT_METHODS })
+  @IsOptional()
+  @IsIn(SUPPLIER_PAYMENT_METHODS)
+  method?: (typeof SUPPLIER_PAYMENT_METHODS)[number];
+  @ApiPropertyOptional() @IsOptional() @IsDateString() paidAt?: string;
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(120) reference?: string;
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(500) notes?: string;
+}

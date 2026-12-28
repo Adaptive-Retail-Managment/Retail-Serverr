@@ -938,6 +938,9 @@ model Business {
   idempotencyRecords       IdempotencyRecord[]
   outboxEvents             OutboxEvent[]
   auditEvents              AuditEvent[]
+  expenses                 Expense[]
+  salaryRecords            SalaryRecord[]
+  salaryPayments           SalaryPayment[]
 
   @@unique([id, ownerMembershipId])
 }
@@ -1006,6 +1009,7 @@ model Branch {
   forecastRuns             ForecastRun[]
   recommendations          Recommendation[]
   auditEvents              AuditEvent[]
+  expenses                 Expense[]
 
   @@unique([businessId, code])
   @@unique([businessId, id])
@@ -1045,6 +1049,9 @@ model Membership {
   auditEvents               AuditEvent[]
   stockMovements            StockMovement[]
   reconciliationEvents      ReconciliationEvent[]
+  recordedExpenses          Expense[]
+  createdSalaryRecords      SalaryRecord[]
+  recordedSalaryPayments    SalaryPayment[]
 
   @@unique([businessId, userId])
   @@unique([businessId, id])
@@ -1147,12 +1154,15 @@ model Employee {
   status            EmployeeStatus             @default(ACTIVE)
   hiredAt           DateTime?                  @db.Date
   deactivatedAt     DateTime?                  @db.Timestamptz(6)
+  salaryType        SalaryPeriodType?
+  salaryAmount      Decimal?                   @db.Decimal(18, 2)
   createdAt         DateTime                   @default(now()) @db.Timestamptz(6)
   updatedAt         DateTime                   @updatedAt @db.Timestamptz(6)
   business          Business                   @relation(fields: [businessId], references: [id], onDelete: Restrict)
   user              User?                      @relation(fields: [userId], references: [id], onDelete: SetNull)
   branchAssignments EmployeeBranchAssignment[]
   statusHistory     EmploymentStatusHistory[]
+  salaryRecords     SalaryRecord[]
 
   @@unique([businessId, employeeCode])
   @@unique([businessId, id])
@@ -2094,6 +2104,7 @@ model StockBalance {
   quantityOnHand    Decimal        @default(0) @db.Decimal(18, 3)
   quantityReserved  Decimal        @default(0) @db.Decimal(18, 3)
   quantityInTransit Decimal        @default(0) @db.Decimal(18, 3)
+  averageUnitCost   Decimal?       @db.Decimal(18, 4)
   lastMovementAt    DateTime?      @db.Timestamptz(6)
   version           Int            @default(1)
   updatedAt         DateTime       @updatedAt @db.Timestamptz(6)
@@ -2932,6 +2943,7 @@ model PurchaseOrder {
   confirmations    SupplierConfirmation[]
   receipts         GoodsReceipt[]
   invoices         SupplierInvoice[]
+  supplierPayments SupplierPayment[]
 
   @@unique([businessId, number])
   @@unique([businessId, id])
@@ -3125,6 +3137,7 @@ model SupplierPayment {
   status           SupplierPaymentStatus @default(SCHEDULED)
   reference        String?               @db.VarChar(120)
   paidAt           DateTime?             @db.Timestamptz(6)
+  purchaseOrderId  String?               @db.Uuid
   recordedByUserId String?               @db.Uuid
   notes            String?
   version          Int                   @default(1)
@@ -3132,12 +3145,14 @@ model SupplierPayment {
   updatedAt        DateTime              @updatedAt @db.Timestamptz(6)
   business         Business              @relation(fields: [businessId], references: [id], onDelete: Restrict)
   supplier         Supplier              @relation(fields: [businessId, supplierId], references: [businessId, id], onDelete: Restrict)
+  purchaseOrder    PurchaseOrder?        @relation(fields: [businessId, purchaseOrderId], references: [businessId, id], onDelete: Restrict)
   allocations      PaymentAllocation[]
 
   @@unique([businessId, number])
   @@unique([businessId, id])
   @@unique([businessId, supplierId, id])
   @@index([businessId, supplierId, status, paidAt])
+  @@index([businessId, purchaseOrderId])
 }
 
 model PaymentAllocation {
@@ -4393,4 +4408,101 @@ enum PaymentReconciliationTaskStatus {
 enum ApprovalDecision {
   APPROVED
   REJECTED
+}
+
+enum ExpenseCategory {
+  RENT
+  ELECTRICITY
+  WATER
+  INTERNET
+  TRANSPORTATION
+  MARKETING
+  PACKAGING
+  MAINTENANCE
+  OFFICE_SUPPLIES
+  OTHER
+}
+
+enum ExpenseStatus {
+  ACTIVE
+  VOIDED
+}
+
+enum SalaryPeriodType {
+  MONTHLY
+  DAILY
+}
+
+// ---------------------------------------------------------------------------
+// Financial tracking: operating expenses, employee salary obligations and
+// supplier payment links. These models intentionally stay simple — this is
+// operational money-in/money-out tracking, not a full accounting ledger.
+// ---------------------------------------------------------------------------
+
+model Expense {
+  id                     String           @id @default(uuid(7)) @db.Uuid
+  businessId             String           @db.Uuid
+  branchId               String?          @db.Uuid
+  title                  String           @db.VarChar(200)
+  category               ExpenseCategory
+  amount                 Decimal          @db.Decimal(18, 2)
+  currency               String           @default("ETB") @db.VarChar(3)
+  expenseDate            DateTime         @db.Date
+  paymentMethod          PaymentMethod    @default(CASH)
+  description            String?
+  status                 ExpenseStatus    @default(ACTIVE)
+  recordedByMembershipId String?          @db.Uuid
+  createdAt              DateTime         @default(now()) @db.Timestamptz(6)
+  updatedAt              DateTime         @updatedAt @db.Timestamptz(6)
+  business               Business         @relation(fields: [businessId], references: [id], onDelete: Restrict)
+  branch                 Branch?          @relation(fields: [businessId, branchId], references: [businessId, id], onDelete: Restrict)
+  recordedBy             Membership?      @relation(fields: [businessId, recordedByMembershipId], references: [businessId, id], onDelete: Restrict)
+
+  @@unique([businessId, id])
+  @@index([businessId, expenseDate])
+  @@index([businessId, branchId, expenseDate])
+  @@index([businessId, category])
+}
+
+model SalaryRecord {
+  id                     String            @id @default(uuid(7)) @db.Uuid
+  businessId             String            @db.Uuid
+  employeeId             String            @db.Uuid
+  periodType             SalaryPeriodType
+  /** 'YYYY-MM' for MONTHLY, 'YYYY-MM-DD' for DAILY. */
+  periodKey              String            @db.VarChar(20)
+  amountDue              Decimal           @db.Decimal(18, 2)
+  amountPaid             Decimal           @default(0) @db.Decimal(18, 2)
+  currency               String            @default("ETB") @db.VarChar(3)
+  createdByMembershipId  String?           @db.Uuid
+  createdAt              DateTime          @default(now()) @db.Timestamptz(6)
+  updatedAt              DateTime          @updatedAt @db.Timestamptz(6)
+  business               Business          @relation(fields: [businessId], references: [id], onDelete: Restrict)
+  employee               Employee          @relation(fields: [businessId, employeeId], references: [businessId, id], onDelete: Restrict)
+  createdBy              Membership?       @relation(fields: [businessId, createdByMembershipId], references: [businessId, id], onDelete: Restrict)
+  payments               SalaryPayment[]
+
+  @@unique([businessId, employeeId, periodKey])
+  @@unique([businessId, id])
+  @@index([businessId, periodKey])
+}
+
+model SalaryPayment {
+  id                     String        @id @default(uuid(7)) @db.Uuid
+  businessId             String        @db.Uuid
+  salaryRecordId         String        @db.Uuid
+  amount                 Decimal       @db.Decimal(18, 2)
+  paidAt                 DateTime      @db.Timestamptz(6)
+  method                 PaymentMethod @default(CASH)
+  reference              String?       @db.VarChar(120)
+  notes                  String?
+  recordedByMembershipId String?       @db.Uuid
+  createdAt              DateTime      @default(now()) @db.Timestamptz(6)
+  business               Business      @relation(fields: [businessId], references: [id], onDelete: Restrict)
+  salaryRecord           SalaryRecord  @relation(fields: [businessId, salaryRecordId], references: [businessId, id], onDelete: Restrict)
+  recordedBy             Membership?   @relation(fields: [businessId, recordedByMembershipId], references: [businessId, id], onDelete: Restrict)
+
+  @@unique([businessId, id])
+  @@index([businessId, salaryRecordId])
+  @@index([businessId, paidAt])
 }
