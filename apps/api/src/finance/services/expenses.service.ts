@@ -1,3 +1,4 @@
+import { userName } from '../../common/user-name';
 import {
   BadRequestException,
   ForbiddenException,
@@ -26,7 +27,7 @@ function expenseToDto(e: {
   description: string | null;
   status: string;
   branch?: { id: string; name: string } | null;
-  recordedBy?: { user: { fullName: string } } | null;
+  recordedBy?: { user: { firstName: string; lastName: string } } | null;
   createdAt: Date;
   updatedAt: Date;
 }) {
@@ -43,7 +44,7 @@ function expenseToDto(e: {
     paymentMethod: e.paymentMethod,
     description: e.description ?? undefined,
     status: e.status === 'VOIDED' ? 'voided' : 'active',
-    recordedBy: e.recordedBy?.user?.fullName,
+    recordedBy: e.recordedBy ? userName(e.recordedBy.user) : undefined,
     createdAt: e.createdAt.toISOString(),
     updatedAt: e.updatedAt.toISOString(),
   };
@@ -51,7 +52,7 @@ function expenseToDto(e: {
 
 const EXPENSE_INCLUDE = {
   branch: { select: { id: true, name: true } },
-  recordedBy: { select: { user: { select: { fullName: true } } } },
+  recordedBy: { select: { user: { select: { firstName: true, lastName: true } } } },
 } as const;
 
 /**

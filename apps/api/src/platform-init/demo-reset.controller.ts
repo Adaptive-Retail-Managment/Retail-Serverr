@@ -1,6 +1,6 @@
 import { Controller, Post, HttpCode, HttpStatus, Body } from '@nestjs/common';
 import { DemoSeedService } from './demo-seed.service';
-import { PrismaService } from '../../database/prisma.service';
+import { PrismaService } from '../database/prisma.service';
 
 /**
  * Demo reset controller.
@@ -28,7 +28,7 @@ export class DemoResetController {
   @Post('reset')
   @HttpCode(HttpStatus.OK)
   async resetDemo(
-    @Body body?: { confirm?: string },
+    @Body() body?: { confirm?: string },
   ): Promise<{ success: boolean; message: string }> {
     // Safety check: require confirmation in production-like environments
     if (process.env.NODE_ENV !== 'demo' && body?.confirm !== 'RESET_DEMO_DATA') {

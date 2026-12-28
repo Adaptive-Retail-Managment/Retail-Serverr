@@ -1,3 +1,4 @@
+import { userName } from '../common/user-name';
 import {
   BadRequestException,
   ConflictException,
@@ -348,7 +349,7 @@ export class EmployeesService {
         role: { select: { code: true, name: true } },
         invitedBy: {
           select: {
-            user: { select: { fullName: true } },
+            user: { select: { firstName: true, lastName: true } },
           },
         },
       },
@@ -364,7 +365,9 @@ export class EmployeesService {
     try {
       const appBaseUrl = this.config.get<string>('APP_BASE_URL');
       const invitationUrl = `${appBaseUrl}/accept-invitation?token=${token}`;
-      const inviterName = invitation.invitedBy?.user?.fullName || 'A team member';
+      const inviterName = invitation.invitedBy?.user
+        ? userName(invitation.invitedBy.user)
+        : 'A team member';
 
       await this.email.sendInvitationEmail(
         invitation.email,

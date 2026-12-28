@@ -1,4 +1,7 @@
 import type { Prisma, PrismaClient } from '@prisma/client';
+import { PrismaService } from '../database/prisma.service';
+import { BusinessOnboardingService } from '../business/services/business-onboarding.service';
+import { IndustrySeedService } from '../business/services/industry-seed.service';
 import { PERMISSION_CATALOG, PLAN_CATALOG, PLATFORM_SETTINGS, SYSTEM_ROLES } from './catalog';
 
 export interface PlatformInitResult {
@@ -198,7 +201,10 @@ export async function ensurePlatformInitialized(db: Db): Promise<PlatformInitRes
  */
 export async function seedDemoEnvironment(db: PrismaClient): Promise<number> {
   const { DemoSeedService } = await import('./demo-seed.service');
-  const demoSeed = new DemoSeedService(db, null, null);
+  const prisma = db as PrismaService;
+  const industrySeed = new IndustrySeedService(prisma);
+  const onboarding = new BusinessOnboardingService(prisma, industrySeed);
+  const demoSeed = new DemoSeedService(prisma, onboarding);
 
   await demoSeed.seedDemoEnvironment(db);
 

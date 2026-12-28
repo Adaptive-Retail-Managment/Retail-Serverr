@@ -50,7 +50,8 @@ describe('BrandService Integration', () => {
       data: {
         id: randomUUID(),
         email: `it-test-brand-business@example.com`,
-        fullName: 'Integration Tester',
+        firstName: 'Integration',
+        lastName: 'Tester',
       },
     });
     const membership = await prisma.membership.create({

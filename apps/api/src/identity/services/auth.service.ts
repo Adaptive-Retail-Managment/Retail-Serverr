@@ -1,3 +1,4 @@
+import { userName } from '../../common/user-name';
 import {
   Injectable,
   Logger,
@@ -65,7 +66,8 @@ export class AuthService {
         data: {
           email: dto.email,
           phone: dto.phone,
-          fullName: dto.fullName,
+          firstName: dto.fullName.trim().split(/\s+/)[0] ?? '',
+          lastName: dto.fullName.trim().split(/\s+/).slice(1).join(' '),
           status: 'ACTIVE',
           credential: {
             create: {
@@ -95,7 +97,7 @@ export class AuthService {
         id: user.id,
         email: user.email,
         phone: user.phone,
-        fullName: user.fullName,
+        fullName: userName(user),
         status: user.status,
       },
     };
@@ -126,7 +128,8 @@ export class AuthService {
         id: true,
         email: true,
         phone: true,
-        fullName: true,
+        firstName: true,
+        lastName: true,
         status: true,
         preferredLocale: true,
         platformRole: { select: { code: true, businessId: true, isSystem: true } },
@@ -147,7 +150,7 @@ export class AuthService {
         ? user.platformRole.code
         : null;
 
-    return { ...user, platformRole };
+    return { ...user, fullName: userName(user), platformRole };
   }
 
   /**
@@ -229,7 +232,7 @@ export class AuthService {
       user: {
         id: user.id,
         email: user.email,
-        fullName: user.fullName,
+        fullName: userName(user),
         preferredLocale: user.preferredLocale,
       },
     };
@@ -301,7 +304,7 @@ export class AuthService {
   async sendEmailVerification(userId: string): Promise<void> {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
-      select: { id: true, email: true, fullName: true, emailVerifiedAt: true },
+      select: { id: true, email: true, firstName: true, lastName: true, emailVerifiedAt: true },
     });
 
     if (!user) {
@@ -319,7 +322,7 @@ export class AuthService {
     const code = await this.token.createEmailVerificationCode(userId);
 
     // Send verification email with code
-    await this.email.sendVerificationCodeEmail(user.email, user.fullName, code);
+    await this.email.sendVerificationCodeEmail(user.email, userName(user), code);
     this.logger.log(`Verification code sent to ${user.email}`);
   }
 
@@ -344,13 +347,13 @@ export class AuthService {
     // Send welcome email
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
-      select: { email: true, fullName: true },
+      select: { email: true, firstName: true, lastName: true },
     });
 
     if (user) {
       const appBaseUrl = this.config.get<string>('APP_BASE_URL');
       const loginUrl = `${appBaseUrl}/login`;
-      await this.email.sendWelcomeEmail(user.email, user.fullName, loginUrl);
+      await this.email.sendWelcomeEmail(user.email, userName(user), loginUrl);
     }
 
     return { success: true, message: 'Email verified successfully' };
@@ -362,7 +365,7 @@ export class AuthService {
   async resendVerificationEmail(email: string): Promise<void> {
     const user = await this.prisma.user.findUnique({
       where: { email },
-      select: { id: true, email: true, fullName: true, emailVerifiedAt: true },
+      select: { id: true, email: true, firstName: true, lastName: true, emailVerifiedAt: true },
     });
 
     // Generic response to prevent email enumeration
@@ -385,7 +388,7 @@ export class AuthService {
   async forgotPassword(email: string): Promise<void> {
     const user = await this.prisma.user.findUnique({
       where: { email },
-      select: { id: true, email: true, fullName: true },
+      select: { id: true, email: true, firstName: true, lastName: true },
     });
 
     // Generic response to prevent email enumeration
@@ -404,7 +407,7 @@ export class AuthService {
     const appBaseUrl = this.config.get<string>('APP_BASE_URL');
     const resetUrl = `${appBaseUrl}/reset-password?token=${token}`;
 
-    await this.email.sendPasswordResetEmail(user.email, user.fullName, resetUrl);
+    await this.email.sendPasswordResetEmail(user.email, userName(user), resetUrl);
     this.logger.log(`Password reset email sent to ${user.email}`);
   }
 

@@ -1,3 +1,4 @@
+import { userName } from '../common/user-name';
 import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
 import {
   BadGatewayException,
@@ -150,7 +151,7 @@ export class PaymentsService {
 
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
-      select: { email: true, fullName: true },
+      select: { email: true, firstName: true, lastName: true },
     });
 
     const txRef = `tx-${Date.now().toString(36)}-${randomUUID().slice(0, 8)}`;
@@ -232,7 +233,7 @@ export class PaymentsService {
         amount: breakdown.finalAmount,
         currency: price.currency,
         email: user?.email ?? '',
-        firstName: user?.fullName,
+        firstName: user ? userName(user) : undefined,
         txRef,
         callbackUrl: `${this.apiPublicUrl}/api/v1/payments/webhook`,
         returnUrl: `${this.appPublicUrl}/payment/return?tx_ref=${encodeURIComponent(txRef)}`,

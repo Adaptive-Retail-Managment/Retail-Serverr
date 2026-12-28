@@ -1,3 +1,4 @@
+import { userName } from '../common/user-name';
 import {
   BadRequestException,
   ConflictException,
@@ -32,7 +33,7 @@ function paymentToDto(p: {
   method: string;
   reference: string | null;
   notes: string | null;
-  recordedBy?: { user: { fullName: string } } | null;
+  recordedBy?: { user: { firstName: string; lastName: string } } | null;
 }) {
   return {
     id: p.id,
@@ -41,7 +42,7 @@ function paymentToDto(p: {
     method: p.method,
     reference: p.reference ?? undefined,
     notes: p.notes ?? undefined,
-    recordedBy: p.recordedBy?.user?.fullName,
+    recordedBy: p.recordedBy ? userName(p.recordedBy.user) : undefined,
   };
 }
 
@@ -49,7 +50,7 @@ const RECORD_INCLUDE = {
   employee: { select: { id: true, fullName: true, employeeCode: true } },
   payments: {
     orderBy: { paidAt: 'asc' as const },
-    include: { recordedBy: { select: { user: { select: { fullName: true } } } } },
+    include: { recordedBy: { select: { user: { select: { firstName: true, lastName: true } } } } },
   },
 } as const;
 

@@ -1,3 +1,4 @@
+import { userName } from '../common/user-name';
 import {
   Controller,
   Post,
@@ -60,13 +61,13 @@ export class EmailController {
     // Send welcome email
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
-      select: { email: true, fullName: true },
+      select: { email: true, firstName: true, lastName: true },
     });
 
     if (user) {
       const appBaseUrl = process.env.APP_BASE_URL || 'http://localhost:5173';
       const loginUrl = `${appBaseUrl}/login`;
-      await this.emailService.sendWelcomeEmail(user.email, user.fullName, loginUrl);
+      await this.emailService.sendWelcomeEmail(user.email, userName(user), loginUrl);
     }
 
     return { message: 'Email verified successfully' };
@@ -104,7 +105,7 @@ export class EmailController {
     const code = await this.tokenService.createEmailVerificationCode(user.id);
 
     // Send email with code
-    await this.emailService.sendVerificationCodeEmail(user.email, user.fullName, code);
+    await this.emailService.sendVerificationCodeEmail(user.email, userName(user), code);
 
     this.logger.log(`Verification code resent to ${user.email}`);
 
@@ -141,7 +142,7 @@ export class EmailController {
     const appBaseUrl = process.env.APP_BASE_URL || 'http://localhost:5173';
     const resetUrl = `${appBaseUrl}/reset-password?token=${token}`;
 
-    await this.emailService.sendPasswordResetEmail(user.email, user.fullName, resetUrl);
+    await this.emailService.sendPasswordResetEmail(user.email, userName(user), resetUrl);
 
     this.logger.log(`Password reset email sent to ${user.email}`);
 

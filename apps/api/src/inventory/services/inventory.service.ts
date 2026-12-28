@@ -1,3 +1,4 @@
+import { userName } from '../../common/user-name';
 import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { randomUUID } from 'crypto';
@@ -390,7 +391,7 @@ export class InventoryService {
           branch: { select: { id: true, name: true } },
           variant: { select: VARIANT_SELECT },
           actorMembership: {
-            select: { user: { select: { fullName: true } } },
+            select: { user: { select: { firstName: true, lastName: true } } },
           },
         },
         orderBy: { occurredAt: 'desc' },
@@ -424,7 +425,7 @@ export class InventoryService {
           reason: m.reason,
           sourceKey: m.sourceKey,
           batchId: m.batchId,
-          performedBy: m.actorMembership?.user.fullName ?? null,
+          performedBy: m.actorMembership ? userName(m.actorMembership.user) : null,
           actorMembershipId: m.actorMembershipId,
           occurredAt: m.occurredAt.toISOString(),
           recordedAt: m.recordedAt.toISOString(),
@@ -1080,7 +1081,7 @@ export class InventoryService {
         branch: { select: { id: true, name: true } },
         variant: { select: VARIANT_SELECT },
         batch: { select: { id: true, batchNumber: true, expiryDate: true } },
-        actorMembership: { select: { user: { select: { fullName: true } } } },
+        actorMembership: { select: { user: { select: { firstName: true, lastName: true } } } },
       },
       orderBy: { occurredAt: 'desc' },
       take: 1000,
@@ -1115,7 +1116,7 @@ export class InventoryService {
         reference: null,
         notes: first.reason,
         currency: first.currency,
-        createdBy: first.actorMembership?.user.fullName ?? null,
+        createdBy: first.actorMembership ? userName(first.actorMembership.user) : null,
         createdAt: first.occurredAt.toISOString(),
         lines: [...byVariant.values()].map((l) => ({
           variantId: l.info.id,

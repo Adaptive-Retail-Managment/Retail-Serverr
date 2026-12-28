@@ -1,10 +1,9 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
-import { PrismaService } from '../../database/prisma.service';
+import { Prisma, PrismaClient } from '@prisma/client';
+import { PrismaService } from '../database/prisma.service';
 import { BusinessOnboardingService } from '../business/services/business-onboarding.service';
-import { IndustrySeedService } from '../business/services/industry-seed.service';
 
-type Db = Prisma.TransactionClient | PrismaService;
+type Db = Prisma.TransactionClient | PrismaClient;
 
 /**
  * Demo environment seeding service.
@@ -26,7 +25,6 @@ export class DemoSeedService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly onboarding: BusinessOnboardingService,
-    private readonly industrySeed: IndustrySeedService,
   ) {}
 
   /**
@@ -81,8 +79,7 @@ export class DemoSeedService {
    * Seed a grocery store demo business.
    */
   private async seedGroceryDemo(db: Db): Promise<void> {
-    const businessId = 'demo-grocery-001';
-    const existing = await db.business.findUnique({ where: { id: businessId } });
+    const existing = await db.business.findFirst({ where: { name: 'Addis Grocery Demo' } });
     if (existing) {
       this.logger.log('Grocery demo business already exists, skipping');
       return;
@@ -95,11 +92,11 @@ export class DemoSeedService {
       where: { email: 'demo.grocery@modernmanage.com' },
       update: {},
       create: {
-        id: 'demo-user-grocery',
         email: 'demo.grocery@modernmanage.com',
-        emailVerified: true,
-        passwordHash: 'demo_hash_not_used', // Demo users don't use password auth
-        name: 'Grocery Demo Owner',
+        phone: 'demo-grocery',
+        firstName: 'Grocery',
+        lastName: 'Demo Owner',
+        emailVerifiedAt: new Date(),
       },
     });
 
@@ -142,8 +139,7 @@ export class DemoSeedService {
    * Seed a fashion retail demo business.
    */
   private async seedFashionDemo(db: Db): Promise<void> {
-    const businessId = 'demo-fashion-001';
-    const existing = await db.business.findUnique({ where: { id: businessId } });
+    const existing = await db.business.findFirst({ where: { name: 'Habesha Fashion Demo' } });
     if (existing) {
       this.logger.log('Fashion demo business already exists, skipping');
       return;
@@ -155,11 +151,11 @@ export class DemoSeedService {
       where: { email: 'demo.fashion@modernmanage.com' },
       update: {},
       create: {
-        id: 'demo-user-fashion',
         email: 'demo.fashion@modernmanage.com',
-        emailVerified: true,
-        passwordHash: 'demo_hash_not_used',
-        name: 'Fashion Demo Owner',
+        phone: 'demo-fashion',
+        firstName: 'Fashion',
+        lastName: 'Demo Owner',
+        emailVerifiedAt: new Date(),
       },
     });
 
@@ -191,8 +187,7 @@ export class DemoSeedService {
    * Seed a pharmacy demo business.
    */
   private async seedPharmacyDemo(db: Db): Promise<void> {
-    const businessId = 'demo-pharmacy-001';
-    const existing = await db.business.findUnique({ where: { id: businessId } });
+    const existing = await db.business.findFirst({ where: { name: 'EthioMed Demo' } });
     if (existing) {
       this.logger.log('Pharmacy demo business already exists, skipping');
       return;
@@ -204,11 +199,11 @@ export class DemoSeedService {
       where: { email: 'demo.pharmacy@modernmanage.com' },
       update: {},
       create: {
-        id: 'demo-user-pharmacy',
         email: 'demo.pharmacy@modernmanage.com',
-        emailVerified: true,
-        passwordHash: 'demo_hash_not_used',
-        name: 'Pharmacy Demo Owner',
+        phone: 'demo-pharmacy',
+        firstName: 'Pharmacy',
+        lastName: 'Demo Owner',
+        emailVerifiedAt: new Date(),
       },
     });
 
@@ -240,8 +235,7 @@ export class DemoSeedService {
    * Seed a cosmetics demo business.
    */
   private async seedCosmeticsDemo(db: Db): Promise<void> {
-    const businessId = 'demo-cosmetics-001';
-    const existing = await db.business.findUnique({ where: { id: businessId } });
+    const existing = await db.business.findFirst({ where: { name: 'BeautyPlus Demo' } });
     if (existing) {
       this.logger.log('Cosmetics demo business already exists, skipping');
       return;
@@ -253,11 +247,11 @@ export class DemoSeedService {
       where: { email: 'demo.cosmetics@modernmanage.com' },
       update: {},
       create: {
-        id: 'demo-user-cosmetics',
         email: 'demo.cosmetics@modernmanage.com',
-        emailVerified: true,
-        passwordHash: 'demo_hash_not_used',
-        name: 'Cosmetics Demo Owner',
+        phone: 'demo-cosmetics',
+        firstName: 'Cosmetics',
+        lastName: 'Demo Owner',
+        emailVerifiedAt: new Date(),
       },
     });
 
@@ -335,35 +329,12 @@ export class DemoSeedService {
       },
     ];
 
-    for (const product of products) {
-      const created = await db.product.create({
-        data: {
-          businessId,
-          name: product.name,
-          sku: product.sku,
-          costPrice: product.costPrice,
-          sellingPrice: product.sellingPrice,
-          compareAtPrice: product.compareAtPrice,
-          status: 'ACTIVE',
-          defaultUnitCode: 'PCS',
-        },
-      });
-
-      // Create inventory balances for each branch
-      for (const branch of branches) {
-        await db.stockBalance.create({
-          data: {
-            productId: created.id,
-            branchId: branch.id,
-            onHand: Math.floor(Math.random() * 50) + 10, // Random stock 10-60
-            onOrder: Math.floor(Math.random() * 20),
-            available: 0, // Will be calculated
-          },
-        });
-      }
-    }
-
-    this.logger.log(`Seeded ${products.length} grocery products`);
+    await this.seedProducts(
+      db,
+      businessId,
+      branches.map((branch) => branch.id),
+      products,
+    );
   }
 
   /**
@@ -415,34 +386,12 @@ export class DemoSeedService {
       },
     ];
 
-    for (const product of products) {
-      const created = await db.product.create({
-        data: {
-          businessId,
-          name: product.name,
-          sku: product.sku,
-          costPrice: product.costPrice,
-          sellingPrice: product.sellingPrice,
-          compareAtPrice: product.compareAtPrice,
-          status: 'ACTIVE',
-          defaultUnitCode: 'PCS',
-        },
-      });
-
-      for (const branch of branches) {
-        await db.stockBalance.create({
-          data: {
-            productId: created.id,
-            branchId: branch.id,
-            onHand: Math.floor(Math.random() * 30) + 5,
-            onOrder: Math.floor(Math.random() * 10),
-            available: 0,
-          },
-        });
-      }
-    }
-
-    this.logger.log(`Seeded ${products.length} fashion products`);
+    await this.seedProducts(
+      db,
+      businessId,
+      branches.map((branch) => branch.id),
+      products,
+    );
   }
 
   /**
@@ -494,34 +443,12 @@ export class DemoSeedService {
       },
     ];
 
-    for (const product of products) {
-      const created = await db.product.create({
-        data: {
-          businessId,
-          name: product.name,
-          sku: product.sku,
-          costPrice: product.costPrice,
-          sellingPrice: product.sellingPrice,
-          compareAtPrice: product.compareAtPrice,
-          status: 'ACTIVE',
-          defaultUnitCode: 'PCS',
-        },
-      });
-
-      for (const branch of branches) {
-        await db.stockBalance.create({
-          data: {
-            productId: created.id,
-            branchId: branch.id,
-            onHand: Math.floor(Math.random() * 100) + 20,
-            onOrder: Math.floor(Math.random() * 30),
-            available: 0,
-          },
-        });
-      }
-    }
-
-    this.logger.log(`Seeded ${products.length} pharmacy products`);
+    await this.seedProducts(
+      db,
+      businessId,
+      branches.map((branch) => branch.id),
+      products,
+    );
   }
 
   /**
@@ -573,33 +500,62 @@ export class DemoSeedService {
       },
     ];
 
+    await this.seedProducts(
+      db,
+      businessId,
+      branches.map((branch) => branch.id),
+      products,
+    );
+  }
+  private async seedProducts(
+    db: Db,
+    businessId: string,
+    branchIds: string[],
+    products: { name: string; sku: string; costPrice: number; sellingPrice: number }[],
+  ): Promise<void> {
+    const priceList = await db.priceList.upsert({
+      where: { businessId_name: { businessId, name: 'Default' } },
+      update: {},
+      create: { businessId, name: 'Default', currency: 'ETB', isDefault: true, status: 'ACTIVE' },
+    });
     for (const product of products) {
+      const existing = await db.product.findUnique({
+        where: { businessId_sku: { businessId, sku: product.sku } },
+      });
+      if (existing) continue;
       const created = await db.product.create({
+        data: { businessId, name: product.name, sku: product.sku, status: 'ACTIVE' },
+      });
+      const variant = await db.productVariant.create({
         data: {
           businessId,
+          productId: created.id,
           name: product.name,
           sku: product.sku,
-          costPrice: product.costPrice,
-          sellingPrice: product.sellingPrice,
-          compareAtPrice: product.compareAtPrice,
-          status: 'ACTIVE',
-          defaultUnitCode: 'PCS',
+          isDefault: true,
         },
       });
-
-      for (const branch of branches) {
+      await db.productPrice.create({
+        data: {
+          businessId,
+          priceListId: priceList.id,
+          variantId: variant.id,
+          amount: product.sellingPrice,
+          currency: 'ETB',
+          effectiveFrom: new Date(),
+        },
+      });
+      for (const branchId of branchIds) {
         await db.stockBalance.create({
           data: {
-            productId: created.id,
-            branchId: branch.id,
-            onHand: Math.floor(Math.random() * 40) + 10,
-            onOrder: Math.floor(Math.random() * 15),
-            available: 0,
+            businessId,
+            branchId,
+            variantId: variant.id,
+            quantityOnHand: 20,
+            averageUnitCost: product.costPrice,
           },
         });
       }
     }
-
-    this.logger.log(`Seeded ${products.length} cosmetics products`);
   }
 }
