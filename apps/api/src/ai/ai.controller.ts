@@ -21,6 +21,8 @@ import { PlanFeatureGuard, RequirePlanFeature } from '../entitlements/plan-featu
 import { ForecastService } from './services/forecast.service';
 import { SalesDataService } from './services/sales-data.service';
 import { MembershipService } from '../business/services/membership.service';
+import { OpenAiService } from './services/openai.service';
+import { InsightSummaryDto } from './dto/insight-summary.dto';
 import { GenerateForecastDto, GetForecastsQueryDto } from './dto/forecast.dto';
 
 interface AuthenticatedRequest {
@@ -55,7 +57,36 @@ export class AiController {
     private readonly forecastService: ForecastService,
     private readonly salesData: SalesDataService,
     private readonly membership: MembershipService,
+    private readonly openAi: OpenAiService,
   ) {}
+
+  @Post('insights/ai-summary')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermissions('ai.insights')
+  async generateInsightSummary(
+    @Param('businessId') businessId: string,
+    @Req() req: AuthenticatedRequest,
+    @Body() dto: InsightSummaryDto,
+  ) {
+    await this.assertBranchAccess(req.user.userId, businessId, dto.branchId);
+    const [summary, products] = await Promise.all([
+      this.salesData.getSalesSummary(businessId, dto.branchId, 30),
+      this.salesData.getTopSellingProducts(businessId, dto.branchId, 30, 5),
+    ]);
+    const text = await this.openAi.explainRetailSummary({
+      period: { start: summary.startDate, end: summary.endDate },
+      sales: summary.totalSales,
+      revenue: summary.totalRevenue,
+      currency: summary.currency,
+      uniqueProducts: summary.uniqueProducts,
+      topProducts: products.map(({ productName, quantity, revenue }) => ({
+        productName,
+        quantity,
+        revenue,
+      })),
+    });
+    return { text, generatedAt: new Date().toISOString() };
+  }
 
   /**
    * Throws unless the caller may access the given branch within the
