@@ -326,9 +326,7 @@ export class SalesService {
         where: { businessId, branchId, variantId: { in: variantIds } },
         select: { variantId: true, averageUnitCost: true },
       });
-      const avgCostByVariant = new Map(
-        costBalances.map((b) => [b.variantId, b.averageUnitCost]),
-      );
+      const avgCostByVariant = new Map(costBalances.map((b) => [b.variantId, b.averageUnitCost]));
 
       // Server-side pricing — never trust client totals.
       const priced: {

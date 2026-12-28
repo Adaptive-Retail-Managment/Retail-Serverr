@@ -997,8 +997,13 @@ export class PurchasingService {
       total: num(total),
       paid: num(paid),
       balance: Math.max(0, num(balance)),
-      paymentStatus:
-        balance.lte(0) ? 'paid' : paid.gt(0) ? 'partial' : total.gt(0) ? 'unpaid' : 'unpaid',
+      paymentStatus: balance.lte(0)
+        ? 'paid'
+        : paid.gt(0)
+          ? 'partial'
+          : total.gt(0)
+            ? 'unpaid'
+            : 'unpaid',
       payments: payments.map((p) => ({
         id: p.id,
         number: p.number,

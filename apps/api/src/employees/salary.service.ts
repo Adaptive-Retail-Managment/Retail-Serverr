@@ -106,7 +106,9 @@ export class SalaryService {
 
   private validatePeriodKey(periodType: string, periodKey: string): void {
     const ok =
-      periodType === 'MONTHLY' ? /^\d{4}-\d{2}$/.test(periodKey) : /^\d{4}-\d{2}-\d{2}$/.test(periodKey);
+      periodType === 'MONTHLY'
+        ? /^\d{4}-\d{2}$/.test(periodKey)
+        : /^\d{4}-\d{2}-\d{2}$/.test(periodKey);
     if (!ok) {
       throw new BadRequestException(
         periodType === 'MONTHLY'
@@ -348,10 +350,7 @@ export class SalaryService {
         amountPaid: num(dec(record.amountPaid).plus(amount)),
         amountDue: num(record.amountDue),
         remaining: num(remaining.minus(amount)),
-        status: periodStatus(
-          dec(record.amountDue),
-          dec(record.amountPaid).plus(amount),
-        ),
+        status: periodStatus(dec(record.amountDue), dec(record.amountPaid).plus(amount)),
       };
     });
   }

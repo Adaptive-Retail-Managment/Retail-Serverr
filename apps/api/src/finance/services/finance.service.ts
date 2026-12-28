@@ -130,9 +130,7 @@ export class FinanceService {
     }
     // Effective branch restriction: explicit ?branchId wins; otherwise
     // restricted users clamp to their assignments; business-wide users see all.
-    const effectiveBranchIds = scope.branchId
-      ? [scope.branchId]
-      : scope.restrictedBranchIds;
+    const effectiveBranchIds = scope.branchId ? [scope.branchId] : scope.restrictedBranchIds;
     const branchScope =
       effectiveBranchIds === null
         ? undefined
@@ -306,7 +304,11 @@ export class FinanceService {
     const branchBucket = (id: string) => {
       let b = byBranch.get(id);
       if (!b) {
-        b = { revenue: new Prisma.Decimal(0), cogs: new Prisma.Decimal(0), expenses: new Prisma.Decimal(0) };
+        b = {
+          revenue: new Prisma.Decimal(0),
+          cogs: new Prisma.Decimal(0),
+          expenses: new Prisma.Decimal(0),
+        };
         byBranch.set(id, b);
       }
       return b;
@@ -324,7 +326,7 @@ export class FinanceService {
       const cost =
         l.unitCostSnapshot !== null
           ? dec(l.unitCostSnapshot)
-          : avgCost.get(`${branchId}:${l.variantId}`) ?? new Prisma.Decimal(0);
+          : (avgCost.get(`${branchId}:${l.variantId}`) ?? new Prisma.Decimal(0));
       const lineCogs = soldQty.times(cost);
       cogs = cogs.plus(lineCogs);
       const bucket = branchBucket(branchId);

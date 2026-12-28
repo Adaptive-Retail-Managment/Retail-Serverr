@@ -41,7 +41,8 @@ export class SalaryTermsDto {
 }
 
 export class UpsertSalaryRecordDto {
-  @ApiProperty({ enum: SALARY_PERIOD_TYPES }) @IsIn(SALARY_PERIOD_TYPES)
+  @ApiProperty({ enum: SALARY_PERIOD_TYPES })
+  @IsIn(SALARY_PERIOD_TYPES)
   periodType!: (typeof SALARY_PERIOD_TYPES)[number];
 
   /** MONTHLY: 'YYYY-MM' · DAILY: 'YYYY-MM-DD' */
@@ -61,7 +62,9 @@ export class UpsertSalaryRecordDto {
 export class RecordSalaryPaymentDto {
   @ApiProperty() @Type(() => Number) @IsNumber() @Min(0.01) amount!: number;
   @ApiPropertyOptional() @IsOptional() @IsDateString() paidAt?: string;
-  @ApiPropertyOptional({ enum: SALARY_PAYMENT_METHODS }) @IsOptional() @IsIn(SALARY_PAYMENT_METHODS)
+  @ApiPropertyOptional({ enum: SALARY_PAYMENT_METHODS })
+  @IsOptional()
+  @IsIn(SALARY_PAYMENT_METHODS)
   method?: PaymentMethod;
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(120) reference?: string;
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(500) notes?: string;
@@ -69,7 +72,9 @@ export class RecordSalaryPaymentDto {
 
 export class SalaryRecordQueryDto {
   @ApiPropertyOptional() @IsOptional() @IsUUID() employeeId?: string;
-  @ApiPropertyOptional({ enum: SALARY_PERIOD_TYPES }) @IsOptional() @IsIn(SALARY_PERIOD_TYPES)
+  @ApiPropertyOptional({ enum: SALARY_PERIOD_TYPES })
+  @IsOptional()
+  @IsIn(SALARY_PERIOD_TYPES)
   periodType?: (typeof SALARY_PERIOD_TYPES)[number];
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(20) periodKey?: string;
   @ApiPropertyOptional({ enum: ['UNPAID', 'PARTIAL', 'PAID', 'all'] })
@@ -77,6 +82,11 @@ export class SalaryRecordQueryDto {
   @IsIn(['UNPAID', 'PARTIAL', 'PAID', 'all'])
   status?: 'UNPAID' | 'PARTIAL' | 'PAID' | 'all';
   @ApiPropertyOptional() @IsOptional() @Type(() => Number) @IsNumber() @Min(1) page?: number;
-  @ApiPropertyOptional() @IsOptional() @Type(() => Number) @IsNumber() @Min(1) @Max(100)
+  @ApiPropertyOptional()
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(1)
+  @Max(100)
   pageSize?: number;
 }

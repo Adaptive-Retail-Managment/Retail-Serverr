@@ -2,7 +2,10 @@ import { Controller, Get, Param, Query, Req, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { BusinessAccessGuard } from '../../business/guards/business-access.guard';
 import { PermissionGuard } from '../../business/guards/permission.guard';
-import { RequireAnyPermissions, RequirePermissions } from '../../business/decorators/require-permissions.decorator';
+import {
+  RequireAnyPermissions,
+  RequirePermissions,
+} from '../../business/decorators/require-permissions.decorator';
 import { FinanceService } from '../services/finance.service';
 import { FinanceOverviewQueryDto, FinanceReportQueryDto } from '../dto/finance.dto';
 

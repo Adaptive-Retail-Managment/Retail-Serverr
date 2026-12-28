@@ -50,9 +50,7 @@ function service(prisma: jest.Mocked<PrismaService>) {
 describe('FinanceService.getOverview', () => {
   it('computes revenue, WAC COGS, gross profit, OpEx and net profit', async () => {
     const prisma = mockPrisma();
-    prisma.sale.findMany.mockResolvedValue([
-      { id: 's1', branchId: 'b1', total: D(1000) },
-    ] as never);
+    prisma.sale.findMany.mockResolvedValue([{ id: 's1', branchId: 'b1', total: D(1000) }] as never);
     prisma.saleLine.findMany.mockResolvedValue([
       { id: 'l1', saleId: 's1', variantId: 'v1', quantity: D(10), unitCostSnapshot: D(50) },
     ] as never);
@@ -75,9 +73,14 @@ describe('FinanceService.getOverview', () => {
     ] as never);
     prisma.purchaseOrder.findMany.mockResolvedValue([
       {
-        id: 'po1', branchId: 'b1', total: D(1000), supplierId: 'sup1',
-        number: 'PO-1', status: 'RECEIVED',
-        supplier: { name: 'Supplier' }, branch: { name: 'Branch' },
+        id: 'po1',
+        branchId: 'b1',
+        total: D(1000),
+        supplierId: 'sup1',
+        number: 'PO-1',
+        status: 'RECEIVED',
+        supplier: { name: 'Supplier' },
+        branch: { name: 'Branch' },
       },
     ] as never);
     prisma.supplierPayment.findMany.mockResolvedValue([
@@ -103,9 +106,7 @@ describe('FinanceService.getOverview', () => {
 
   it('falls back to current WAC when unitCostSnapshot is missing', async () => {
     const prisma = mockPrisma();
-    prisma.sale.findMany.mockResolvedValue([
-      { id: 's1', branchId: 'b1', total: D(200) },
-    ] as never);
+    prisma.sale.findMany.mockResolvedValue([{ id: 's1', branchId: 'b1', total: D(200) }] as never);
     prisma.saleLine.findMany.mockResolvedValue([
       { id: 'l1', saleId: 's1', variantId: 'v1', quantity: D(4), unitCostSnapshot: null },
     ] as never);
@@ -123,8 +124,11 @@ describe('FinanceService.getOverview', () => {
     // Two payments against the same SalaryRecord must not double-count.
     prisma.salaryRecord.findMany.mockResolvedValue([
       {
-        employeeId: 'e1', periodType: 'MONTHLY', periodKey: '2026-12',
-        amountDue: D(1000), amountPaid: D(400),
+        employeeId: 'e1',
+        periodType: 'MONTHLY',
+        periodKey: '2026-12',
+        amountDue: D(1000),
+        amountPaid: D(400),
         employee: { fullName: 'A', employeeCode: 'E1' },
       },
     ] as never);
@@ -146,9 +150,7 @@ describe('FinanceService.getOverview', () => {
 
   it('clamps branch-restricted users to their assigned branches', async () => {
     const prisma = mockPrisma();
-    prisma.sale.findMany.mockResolvedValue([
-      { id: 's1', branchId: 'b1', total: D(500) },
-    ] as never);
+    prisma.sale.findMany.mockResolvedValue([{ id: 's1', branchId: 'b1', total: D(500) }] as never);
     await service(prisma).loadFinancials(
       makeScope({ businessWide: false, restrictedBranchIds: ['b1'] }),
     );
@@ -178,12 +180,25 @@ describe('FinanceService reports', () => {
     const prisma = mockPrisma();
     prisma.purchaseOrder.findMany
       .mockResolvedValueOnce([
-        { id: 'po1', branchId: 'b1', total: D(1000), supplierId: 'sup1', number: 'PO-1', status: 'RECEIVED', supplier: { name: 'S' }, branch: { name: 'B' } },
+        {
+          id: 'po1',
+          branchId: 'b1',
+          total: D(1000),
+          supplierId: 'sup1',
+          number: 'PO-1',
+          status: 'RECEIVED',
+          supplier: { name: 'S' },
+          branch: { name: 'B' },
+        },
       ] as never)
       .mockResolvedValueOnce([
         {
-          id: 'po1', number: 'PO-1', total: D(1000), status: 'RECEIVED',
-          supplierId: 'sup1', branchId: 'b1',
+          id: 'po1',
+          number: 'PO-1',
+          total: D(1000),
+          status: 'RECEIVED',
+          supplierId: 'sup1',
+          branchId: 'b1',
           supplier: { name: 'Supplier One', code: 'SUP1' },
           branch: { name: 'Branch One' },
           supplierPayments: [

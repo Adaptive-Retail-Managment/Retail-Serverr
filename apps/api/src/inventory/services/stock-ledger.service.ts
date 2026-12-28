@@ -210,9 +210,8 @@ export class StockLedgerService {
     //    (avg' = (onHand*avg + delta*cost) / onHandAfter); a zero/negative
     //    prior balance resets the average to the incoming cost;
     //  - outbound qty and cost-less movements leave the average untouched.
-    const incomingCost = input.unitCost !== undefined && input.unitCost !== null
-      ? dec(input.unitCost)
-      : null;
+    const incomingCost =
+      input.unitCost !== undefined && input.unitCost !== null ? dec(input.unitCost) : null;
     const priorAvg =
       balance.averageUnitCost === null || balance.averageUnitCost === undefined
         ? null
