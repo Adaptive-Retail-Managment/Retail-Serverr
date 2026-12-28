@@ -9,7 +9,7 @@ import type { MembershipService } from '../../business/services/membership.servi
 
 const D = (v: number | string) => new Prisma.Decimal(v);
 
-function mockPrisma(overrides: Record<string, unknown> = {}): jest.Mocked<PrismaService> {
+function mockPrisma(overrides: Record<string, unknown> = {}) {
   const base = {
     sale: { findMany: jest.fn().mockResolvedValue([]) },
     saleLine: { findMany: jest.fn().mockResolvedValue([]) },
@@ -22,7 +22,7 @@ function mockPrisma(overrides: Record<string, unknown> = {}): jest.Mocked<Prisma
     stockBalance: { findMany: jest.fn().mockResolvedValue([]) },
     branch: { findMany: jest.fn().mockResolvedValue([]) },
   };
-  return { ...base, ...overrides } as unknown as jest.Mocked<PrismaService>;
+  return { ...base, ...overrides };
 }
 
 function makeScope(overrides: Partial<FinanceScope> = {}): FinanceScope {
@@ -38,9 +38,9 @@ function makeScope(overrides: Partial<FinanceScope> = {}): FinanceScope {
   };
 }
 
-function service(prisma: jest.Mocked<PrismaService>) {
+function service(prisma: ReturnType<typeof mockPrisma>) {
   const membership = {} as MembershipService;
-  return new FinanceService(prisma, membership);
+  return new FinanceService(prisma as unknown as PrismaService, membership);
 }
 
 // ---------------------------------------------------------------------------
@@ -211,9 +211,9 @@ describe('FinanceService reports', () => {
     ] as never);
 
     const out = await service(prisma).getSupplierBalances(makeScope());
-    expect(out.items[0].balance).toBe(600);
-    expect(out.items[0].paymentStatus).toBe('PARTIAL');
-    expect(out.suppliers[0].outstanding).toBe(600);
+    expect(out.items[0]!.balance).toBe(600);
+    expect(out.items[0]!.paymentStatus).toBe('PARTIAL');
+    expect(out.suppliers[0]!.outstanding).toBe(600);
     expect(out.totalOutstanding).toBe(600);
   });
 });
