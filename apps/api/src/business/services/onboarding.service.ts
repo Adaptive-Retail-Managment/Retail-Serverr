@@ -9,19 +9,23 @@ import { IndustrySeedService } from './industry-seed.service';
 import { EntitlementsService } from '../../entitlements/entitlements.service';
 import { TokenService } from '../../email/token.service';
 import { EmailService } from '../../email/email.service';
+import { PLAN_CATALOG } from '../platform-init/catalog';
 
 interface CreateBusinessDto {
   name: string;
   slug: string;
   type: 'GROCERY' | 'FASHION' | 'PHARMACY' | 'COSMETICS';
   ownerEmail: string;
-  ownerFullName: string;
+  ownerFirstName: string;
+  ownerLastName: string;
   ownerPassword: string;
-  ownerPhone?: string;
+  ownerPhone: string;
   defaultBranchName: string;
   defaultBranchCode: string;
   defaultCurrency?: string;
   timezone?: string;
+  planCode: string;
+  billingCycle: 'MONTHLY' | 'ANNUAL';
 }
 
 interface BusinessOnboardingResult {
@@ -82,15 +86,13 @@ export class OnboardingService {
         throw new NotFoundException('Email already registered');
       }
 
-      // Check if phone already exists (if provided)
-      if (dto.ownerPhone) {
-        const existingPhone = await tx.user.findUnique({
-          where: { phone: dto.ownerPhone },
-        });
+      // Check if phone already exists (required)
+      const existingPhone = await tx.user.findUnique({
+        where: { phone: dto.ownerPhone },
+      });
 
-        if (existingPhone) {
-          throw new NotFoundException('Phone number already registered');
-        }
+      if (existingPhone) {
+        throw new NotFoundException('Phone number already registered');
       }
 
       // Check if business slug already exists
@@ -107,7 +109,8 @@ export class OnboardingService {
         data: {
           email: dto.ownerEmail,
           phone: dto.ownerPhone,
-          fullName: dto.ownerFullName,
+          firstName: dto.ownerFirstName,
+          lastName: dto.ownerLastName,
           status: 'ACTIVE',
           credential: {
             create: {
@@ -219,12 +222,37 @@ export class OnboardingService {
       // Create session for the new user
       const session = await this.sessionService.createSessionInTransaction(tx, user.id);
 
+      // Find the selected plan from database
+      const plan = await tx.plan.findFirst({
+        where: { code: dto.planCode, status: 'ACTIVE' },
+      });
+      if (!plan) {
+        throw new NotFoundException(`Plan not found: ${dto.planCode}`);
+      }
+
+      // Create subscription with 14-day trial
+      const trialDays = 14;
+      const trialEnd = new Date(Date.now() + trialDays * 24 * 60 * 60 * 1000);
+      const subscription = await tx.subscription.create({
+        data: {
+          businessId: business.id,
+          planId: plan.id,
+          status: 'TRIALING',
+          billingCycle: dto.billingCycle,
+          trialStartedAt: new Date(),
+          trialEndsAt: trialEnd,
+          currentPeriodStart: new Date(),
+          currentPeriodEnd: trialEnd,
+        },
+      });
+
       return {
         user,
         business,
         branch,
         membership,
         session,
+        subscription,
       };
     });
 
@@ -239,7 +267,7 @@ export class OnboardingService {
       const code = await this.tokenService.createEmailVerificationCode(result.user.id);
       await this.emailService.sendVerificationCodeEmail(
         result.user.email,
-        result.user.fullName,
+        `${result.user.firstName} ${result.user.lastName}`,
         code,
       );
     } catch (error) {

@@ -1,16 +1,18 @@
 /**
- * Canonical platform catalog: permissions, system roles, role→permission
+ * Simplified platform catalog: permissions, system roles, role→permission
  * mappings, subscription plans and platform settings.
  *
- * Permission codes intentionally match the client-side ROLE_PERMISSIONS keys
- * (apps/web session.tsx) so `GET /businesses/:id/context` permissions can
- * shape navigation directly. Enforcement is always server-side.
+ * SIMPLIFIED PERMISSION MODEL:
+ * - 5 broad permissions instead of 19 granular ones
+ * - Easier to understand, implement, and maintain
+ * - Permission codes match client-side ROLE_PERMISSIONS (apps/web session.tsx)
  *
- * Role boundaries (MASTER_PROJECT_REQUIREMENTS §3):
- *  - OWNER: full business authority incl. subscription/billing, POS access.
- *  - MANAGER: assigned-branch physical stock operations and POS access.
- *  - CASHIER: POS access only — NO inventory permissions at all.
- *  - SELLER: physical-only staff — NO digital access.
+ * Role boundaries:
+ *  - OWNER: full_access - Complete control over business
+ *  - MANAGER: manage - Operations management (except billing/settings)
+ *  - CASHIER: pos - POS access only
+ *  - SELLER: none - No digital access (physical staff)
+ *  - PLATFORM_OWNER: platform - Platform-wide administration
  */
 
 export interface PermissionSeed {
@@ -42,32 +44,11 @@ function perm(
 }
 
 export const PERMISSION_CATALOG: readonly PermissionSeed[] = [
-  perm('subscription.manage', 'BUSINESS', false, 'View and manage the business subscription'),
-  perm('business.settings', 'BUSINESS', false, 'Business-wide settings'),
-  perm('business.settings.digital', 'BUSINESS', false, 'Digital (non-physical) business settings'),
-  perm('branch.manage', 'BUSINESS', false, 'Create and manage branches'),
-  perm('branch.operations', 'BRANCH', true, 'Day-to-day branch operations'),
-  perm('catalog.manage', 'BUSINESS', false, 'Create and edit catalog items'),
-  perm('catalog.view', 'BRANCH', false, 'View catalog items'),
-  perm('inventory.manage', 'BUSINESS', false, 'Inventory configuration and oversight'),
-  perm('inventory.records', 'BUSINESS', false, 'Digital inventory records (no physical counts)'),
-  perm(
-    'inventory.physical',
-    'BRANCH',
-    true,
-    'Physical stock operations: stocktakes, transfers, quarantine',
-  ),
-  perm('purchasing.manage', 'BUSINESS', false, 'Purchasing orders and approvals'),
-  perm('purchasing.records', 'BUSINESS', false, 'Digital purchasing records'),
-  perm('purchasing.prepare', 'BRANCH', false, 'Prepare purchase requests'),
-  perm('suppliers.manage', 'BUSINESS', false, 'Supplier management'),
-  perm('employees.manage', 'BUSINESS', false, 'Employee directory, roles and invitations'),
-  perm('expenses.manage', 'BUSINESS', false, 'Operating expenses and financial tracking'),
-  perm('reports.view', 'BUSINESS', false, 'Business-wide reports'),
-  perm('reports.branch', 'BRANCH', false, 'Branch-scoped reports'),
-  perm('ai.insights', 'BUSINESS', false, 'AI insights and forecasting'),
-  perm('sales.view', 'BUSINESS', false, 'View sales history and reports'),
-  perm('pos.access', 'BRANCH', false, 'Point-of-sale access'),
+  perm('platform', 'PLATFORM', false, 'Platform-wide administrative access'),
+  perm('full_access', 'BUSINESS', false, 'Complete control over business operations, settings, and data'),
+  perm('manage', 'BUSINESS', false, 'Operations management (inventory, catalog, purchasing, reports, employees)'),
+  perm('pos', 'BRANCH', false, 'Point-of-sale access for cashier operations'),
+  perm('none', 'BUSINESS', false, 'No digital system access (physical staff only)'),
 ];
 
 export interface RoleSeed {
@@ -82,58 +63,31 @@ export const SYSTEM_ROLES: readonly RoleSeed[] = [
     code: 'PLATFORM_OWNER',
     name: 'Platform Owner / Super Administrator',
     description: 'Platform-wide administrative authority (not a business-level role)',
-    permissionCodes: [
-      // Platform owners operate at platform level, not business level
-      // Platform-specific permissions would be defined here when platform admin features are implemented
-    ],
+    permissionCodes: ['platform'],
   },
   {
     code: 'OWNER',
     name: 'Business Owner',
-    description: 'Business ownership, subscriptions and global settings',
-    permissionCodes: [
-      'subscription.manage',
-      'business.settings',
-      'branch.manage',
-      'catalog.manage',
-      'inventory.manage',
-      'purchasing.manage',
-      'suppliers.manage',
-      'employees.manage',
-      'expenses.manage',
-      'reports.view',
-      'ai.insights',
-      'sales.view',
-      'pos.access', // Owner can access POS in their business
-    ],
+    description: 'Business ownership with complete control over business operations',
+    permissionCodes: ['full_access'],
   },
   {
     code: 'MANAGER',
     name: 'Manager',
     description: 'Operational management within assigned branches',
-    permissionCodes: [
-      'branch.operations',
-      'inventory.physical',
-      'catalog.view',
-      'purchasing.prepare',
-      'reports.branch',
-      'sales.view',
-      'pos.access', // Managers can access POS in their assigned branches
-    ],
+    permissionCodes: ['manage'],
   },
   {
     code: 'SELLER',
     name: 'Seller',
     description: 'Physical sales staff without digital system access',
-    permissionCodes: [
-      // Sellers are physical-only staff with no digital permissions
-    ],
+    permissionCodes: ['none'],
   },
   {
     code: 'CASHIER',
     name: 'Cashier',
     description: 'Digital POS user with cashier operations access',
-    permissionCodes: ['pos.access'],
+    permissionCodes: ['pos'],
   },
 ];
 
@@ -227,12 +181,12 @@ export const PLATFORM_SETTINGS: readonly { key: string; value: unknown; descript
   {
     key: 'platform.default_trial_days',
     value: 14,
-    description: 'Default trial length for new subscriptions',
+    description: 'Default trial length for new subscriptions (14 days)',
   },
   {
     key: 'billing.provider',
-    value: 'manual',
-    description: 'Payment provider: manual until Chapa credentials are configured',
+    value: 'chapa',
+    description: 'Payment provider: chapa for real payments (configure CHAPA_SECRET_KEY in .env)',
   },
   {
     key: 'billing.multi_business_discounts',

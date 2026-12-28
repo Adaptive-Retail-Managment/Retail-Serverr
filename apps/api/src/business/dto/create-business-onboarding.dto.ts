@@ -49,13 +49,22 @@ export class CreateBusinessOnboardingDto {
   ownerEmail!: string;
 
   @ApiProperty({
-    description: 'Owner full name',
-    example: 'John Doe',
+    description: 'Owner first name',
+    example: 'John',
   })
   @IsString()
   @IsNotEmpty()
-  @MaxLength(200)
-  ownerFullName!: string;
+  @MaxLength(100)
+  ownerFirstName!: string;
+
+  @ApiProperty({
+    description: 'Owner last name',
+    example: 'Doe',
+  })
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(100)
+  ownerLastName!: string;
 
   @ApiProperty({
     description: 'Owner password',
@@ -67,17 +76,16 @@ export class CreateBusinessOnboardingDto {
   ownerPassword!: string;
 
   @ApiProperty({
-    description: 'Owner phone (optional)',
+    description: 'Owner phone (required)',
     example: '+251911234567',
-    required: false,
   })
   @IsString()
-  @IsOptional()
+  @IsNotEmpty()
   @MaxLength(32)
   @Matches(/^\+?[0-9]{10,15}$/, {
     message: 'Phone must be a valid international phone number',
   })
-  ownerPhone?: string;
+  ownerPhone!: string;
 
   @ApiProperty({
     description: 'Default branch name',
@@ -119,4 +127,20 @@ export class CreateBusinessOnboardingDto {
   @IsOptional()
   @MaxLength(64)
   timezone?: string;
+
+  @ApiProperty({
+    description: 'Selected subscription plan code',
+    example: 'growth',
+  })
+  @IsString()
+  @IsNotEmpty()
+  planCode!: string;
+
+  @ApiProperty({
+    description: 'Billing cycle',
+    enum: ['MONTHLY', 'ANNUAL'],
+    example: 'MONTHLY',
+  })
+  @IsEnum(['MONTHLY', 'ANNUAL'])
+  billingCycle!: 'MONTHLY' | 'ANNUAL';
 }
