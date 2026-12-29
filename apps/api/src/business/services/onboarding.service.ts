@@ -108,8 +108,8 @@ export class OnboardingService {
         data: {
           email: dto.ownerEmail,
           phone: dto.ownerPhone,
-          firstName: dto.ownerFirstName,
-          lastName: dto.ownerLastName,
+          firstName: dto.ownerFirstName.trim(),
+          lastName: dto.ownerLastName.trim(),
           status: 'ACTIVE',
           credential: {
             create: {

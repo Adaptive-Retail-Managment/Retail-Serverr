@@ -9,6 +9,7 @@ import {
   IsEnum,
   Matches,
 } from 'class-validator';
+import { Transform } from 'class-transformer';
 
 export class CreateBusinessOnboardingDto {
   @ApiProperty({
@@ -55,6 +56,9 @@ export class CreateBusinessOnboardingDto {
   @IsString()
   @IsNotEmpty()
   @MaxLength(100)
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim() : value,
+  )
   ownerFirstName!: string;
 
   @ApiProperty({
@@ -64,6 +68,9 @@ export class CreateBusinessOnboardingDto {
   @IsString()
   @IsNotEmpty()
   @MaxLength(100)
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim() : value,
+  )
   ownerLastName!: string;
 
   @ApiProperty({

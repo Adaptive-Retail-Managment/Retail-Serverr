@@ -20,7 +20,10 @@ async function buildApp(prismaOverride: object): Promise<INestApplication> {
     .overrideProvider(DatabaseHealthService)
     .useValue({ check: jest.fn().mockResolvedValue({ status: 'up', latencyMs: 1 }) })
     .overrideProvider(PrismaService)
-    .useValue(prismaOverride)
+    .useValue({
+      ...prismaOverride,
+      industryProductType: { upsert: jest.fn() },
+    })
     .compile();
 
   const app = moduleRef.createNestApplication();
@@ -40,7 +43,9 @@ async function buildApp(prismaOverride: object): Promise<INestApplication> {
 const ACTIVE_USER = {
   id: 'user-uuid-1',
   email: 'alice@example.com',
-  fullName: 'Alice',
+  phone: '+251911234567',
+  firstName: 'Alice',
+  lastName: 'Smith',
   status: 'ACTIVE',
   lastLoginAt: null,
   credential: {
@@ -83,7 +88,9 @@ describe('POST /api/v1/auth/register', () => {
         create: jest.fn().mockResolvedValue({
           id: 'new-user-id',
           email: 'new@example.com',
-          fullName: 'New User',
+          phone: '+251911234567',
+          firstName: 'New',
+          lastName: 'User',
           status: 'ACTIVE',
         }),
       },
@@ -93,12 +100,15 @@ describe('POST /api/v1/auth/register', () => {
             create: jest.fn().mockResolvedValue({
               id: 'new-user-id',
               email: 'new@example.com',
-              fullName: 'New User',
+              phone: '+251911234567',
+              firstName: 'New',
+              lastName: 'User',
               status: 'ACTIVE',
             }),
           },
         }),
       ),
+      industryProductType: { upsert: jest.fn() },
     };
 
     app = await buildApp(prisma);
@@ -107,7 +117,9 @@ describe('POST /api/v1/auth/register', () => {
       .post('/api/v1/auth/register')
       .send({
         email: 'new@example.com',
-        fullName: 'New User',
+        firstName: 'New',
+        lastName: 'User',
+        phone: '+251911234567',
         password: 'SecurePass123!',
       })
       .expect(201);
@@ -128,7 +140,9 @@ describe('POST /api/v1/auth/register', () => {
         create: jest.fn().mockResolvedValue({
           id: 'new-user-id',
           email: 'new@example.com',
-          fullName: 'New User',
+          phone: '+251911234567',
+          firstName: 'New',
+          lastName: 'User',
           status: 'ACTIVE',
         }),
       },
@@ -138,12 +152,15 @@ describe('POST /api/v1/auth/register', () => {
             create: jest.fn().mockResolvedValue({
               id: 'new-user-id',
               email: 'new@example.com',
-              fullName: 'New User',
+              phone: '+251911234567',
+              firstName: 'New',
+              lastName: 'User',
               status: 'ACTIVE',
             }),
           },
         }),
       ),
+      industryProductType: { upsert: jest.fn() },
     };
 
     app = await buildApp(prisma);
@@ -152,7 +169,9 @@ describe('POST /api/v1/auth/register', () => {
       .post('/api/v1/auth/register')
       .send({
         email: 'new@example.com',
-        fullName: 'New User',
+        firstName: 'New',
+        lastName: 'User',
+        phone: '+251911234567',
         password: 'SecurePass123!',
       })
       .expect(201);
@@ -180,12 +199,14 @@ describe('POST /api/v1/auth/register', () => {
   });
 
   it('returns 400 when email field is missing', async () => {
-    app = await buildApp({ user: { findUnique: jest.fn() } });
+    app = await buildApp({ user: { findUnique: jest.fn() }, industryProductType: { upsert: jest.fn() } });
 
     const res = await request(app.getHttpServer())
       .post('/api/v1/auth/register')
       .send({
-        fullName: 'New User',
+        firstName: 'New',
+        lastName: 'User',
+        phone: '+251911234567',
         password: 'SecurePass123!',
       })
       .expect(400);
@@ -194,13 +215,15 @@ describe('POST /api/v1/auth/register', () => {
   });
 
   it('returns 400 when password is shorter than 8 characters', async () => {
-    app = await buildApp({ user: { findUnique: jest.fn() } });
+    app = await buildApp({ user: { findUnique: jest.fn() }, industryProductType: { upsert: jest.fn() } });
 
     const res = await request(app.getHttpServer())
       .post('/api/v1/auth/register')
       .send({
         email: 'new@example.com',
-        fullName: 'New User',
+        firstName: 'New',
+        lastName: 'User',
+        phone: '+251911234567',
         password: 'short',
       })
       .expect(400);
@@ -225,6 +248,7 @@ describe('GET /api/v1/auth/me', () => {
       .useValue({
         user: { findUnique: jest.fn(), update: jest.fn() },
         userSession: { create: jest.fn() },
+        industryProductType: { upsert: jest.fn() },
       })
       .compile();
 
@@ -307,6 +331,7 @@ describe('POST /api/v1/auth/login', () => {
       .useValue({
         user: { findUnique: jest.fn(), update: jest.fn() },
         userSession: { create: jest.fn() },
+        industryProductType: { upsert: jest.fn() },
       })
       .compile();
 
@@ -609,6 +634,7 @@ describe('POST /api/v1/auth/logout', () => {
       .useValue({
         user: { findUnique: jest.fn(), update: jest.fn() },
         userSession: { create: jest.fn() },
+        industryProductType: { upsert: jest.fn() },
       })
       .compile();
 
@@ -686,6 +712,7 @@ describe('POST /api/v1/auth/logout-all', () => {
       .useValue({
         user: { findUnique: jest.fn(), update: jest.fn() },
         userSession: { create: jest.fn() },
+        industryProductType: { upsert: jest.fn() },
       })
       .compile();
 

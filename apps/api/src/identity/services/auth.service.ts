@@ -66,8 +66,8 @@ export class AuthService {
         data: {
           email: dto.email,
           phone: dto.phone,
-          firstName: dto.fullName.trim().split(/\s+/)[0] ?? '',
-          lastName: dto.fullName.trim().split(/\s+/).slice(1).join(' '),
+          firstName: dto.firstName.trim(),
+          lastName: dto.lastName.trim(),
           status: 'ACTIVE',
           credential: {
             create: {

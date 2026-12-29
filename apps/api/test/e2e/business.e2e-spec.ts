@@ -30,6 +30,9 @@ function mockPrisma(overrides: Partial<PrismaService> = {}): jest.Mocked<PrismaS
     subscription: {
       findMany: jest.fn().mockResolvedValue([]),
     },
+    industryProductType: {
+      upsert: jest.fn(),
+    },
     ...overrides,
   } as unknown as jest.Mocked<PrismaService>;
 }
@@ -39,7 +42,10 @@ async function buildApp(prismaOverride: object): Promise<INestApplication> {
     .overrideProvider(DatabaseHealthService)
     .useValue({ check: jest.fn().mockResolvedValue({ status: 'up', latencyMs: 1 }) })
     .overrideProvider(PrismaService)
-    .useValue(prismaOverride)
+    .useValue({
+      ...prismaOverride,
+      industryProductType: { upsert: jest.fn() },
+    })
     .compile();
 
   const app = moduleRef.createNestApplication();
@@ -100,6 +106,7 @@ describe('GET /api/v1/businesses', () => {
       .useValue({
         user: { findUnique: jest.fn() },
         membership: { findUnique: jest.fn() },
+        industryProductType: { upsert: jest.fn() },
       })
       .compile();
 
@@ -179,6 +186,7 @@ describe('GET /api/v1/businesses/:businessId/branches', () => {
       .useValue({
         user: { findUnique: jest.fn() },
         membership: { findUnique: jest.fn() },
+        industryProductType: { upsert: jest.fn() },
       })
       .compile();
 
@@ -263,6 +271,7 @@ describe('GET /api/v1/businesses/:businessId/context', () => {
       .useValue({
         user: { findUnique: jest.fn() },
         membership: { findUnique: jest.fn() },
+        industryProductType: { upsert: jest.fn() },
       })
       .compile();
 
