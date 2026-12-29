@@ -8,6 +8,7 @@ import {
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import { MembershipService } from '../../business/services/membership.service';
+import { hasPermission } from '../../business/permission-policy';
 import type { CreateExpenseDto, ExpenseQueryDto, UpdateExpenseDto } from '../dto/finance.dto';
 
 const dec = (v: Prisma.Decimal | number | string) => new Prisma.Decimal(v);
@@ -72,7 +73,7 @@ export class ExpensesService {
     const membership = await this.membershipService.validateBusinessAccess(userId, businessId);
     const permissions = await this.membershipService.getUserPermissions(userId, businessId);
     const effective = membership.isOwner ? [...permissions, '*'] : permissions;
-    if (!effective.includes('*') && !effective.includes('expenses.manage')) {
+    if (!effective.includes('*') && !hasPermission(effective, 'expenses.manage')) {
       throw new ForbiddenException('expenses.manage permission required');
     }
     return membership;

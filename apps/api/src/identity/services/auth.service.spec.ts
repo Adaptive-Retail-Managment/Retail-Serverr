@@ -172,6 +172,7 @@ describe('AuthService.register', () => {
     await expect(
       service.register({
         email: 'test@example.com',
+        phone: '+251911234567',
         firstName: 'Test',
         lastName: 'User',
         password: 'SecurePass123!',

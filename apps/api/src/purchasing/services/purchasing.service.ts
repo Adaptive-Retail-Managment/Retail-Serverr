@@ -8,6 +8,7 @@ import {
 import { PaymentMethod, Prisma, SupplierStatus } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import { MembershipService } from '../../business/services/membership.service';
+import { hasPermission } from '../../business/permission-policy';
 import { InventoryService } from '../../inventory/services/inventory.service';
 import { IdempotencyService } from '../../inventory/services/idempotency.service';
 import { StockLedgerService } from '../../inventory/services/stock-ledger.service';
@@ -194,7 +195,7 @@ export class PurchasingService {
   }
 
   private can(permissions: string[], ...codes: string[]) {
-    return permissions.includes('*') || codes.some((c) => permissions.includes(c));
+    return permissions.includes('*') || codes.some((c) => hasPermission(permissions, c));
   }
 
   private async requireView(userId: string, businessId: string) {

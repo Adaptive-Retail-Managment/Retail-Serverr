@@ -23,6 +23,9 @@ async function buildApp(prismaOverride: object): Promise<INestApplication> {
     .useValue({
       ...prismaOverride,
       industryProductType: { upsert: jest.fn() },
+      productTemplate: { upsert: jest.fn() },
+      industryBrandReference: { upsert: jest.fn() },
+      business: { findMany: jest.fn().mockResolvedValue([]) },
     })
     .compile();
 
@@ -190,7 +193,9 @@ describe('POST /api/v1/auth/register', () => {
       .post('/api/v1/auth/register')
       .send({
         email: 'alice@example.com',
-        fullName: 'New User',
+        phone: '+251911234567',
+        firstName: 'New',
+        lastName: 'User',
         password: 'SecurePass123!',
       })
       .expect(409);
@@ -275,7 +280,8 @@ describe('GET /api/v1/auth/me', () => {
           id: 'user-uuid-1',
           email: 'alice@example.com',
           phone: '+251911234567',
-          fullName: 'Alice',
+          firstName: 'Alice',
+          lastName: 'Smith',
           status: 'ACTIVE',
           emailVerifiedAt: null,
           lastLoginAt: new Date(),
@@ -294,7 +300,7 @@ describe('GET /api/v1/auth/me', () => {
     expect(res.body).toMatchObject({
       id: 'user-uuid-1',
       email: 'alice@example.com',
-      fullName: 'Alice',
+      fullName: 'Alice Smith',
       status: 'ACTIVE',
     });
     expect(res.body).not.toHaveProperty('password');

@@ -22,6 +22,9 @@ async function buildApp(prismaOverride: object): Promise<INestApplication> {
     .useValue({
       ...prismaOverride,
       industryProductType: { upsert: jest.fn() },
+      productTemplate: { upsert: jest.fn() },
+      industryBrandReference: { upsert: jest.fn() },
+      business: { findMany: jest.fn().mockResolvedValue([]) },
     })
     .compile();
 

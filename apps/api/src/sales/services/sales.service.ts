@@ -10,6 +10,7 @@ import { PaymentMethod, Prisma, ProductStatus } from '@prisma/client';
 import { randomUUID } from 'crypto';
 import { PrismaService } from '../../database/prisma.service';
 import { MembershipService } from '../../business/services/membership.service';
+import { hasPermission } from '../../business/permission-policy';
 import { InventoryService } from '../../inventory/services/inventory.service';
 import { IdempotencyService } from '../../inventory/services/idempotency.service';
 import { StockLedgerService } from '../../inventory/services/stock-ledger.service';
@@ -146,7 +147,7 @@ export class SalesService {
     const effective = membership.isOwner
       ? [...permissions, 'pos.access', 'sales.view']
       : permissions;
-    if (!effective.includes('pos.access')) {
+    if (!hasPermission(effective, 'pos.access')) {
       throw new ForbiddenException('POS access required');
     }
     if (branchId) {
@@ -161,7 +162,7 @@ export class SalesService {
     const effective = membership.isOwner
       ? [...permissions, 'pos.access', 'sales.view']
       : permissions;
-    if (!effective.includes('sales.view') && !effective.includes('pos.access')) {
+    if (!hasPermission(effective, 'sales.view') && !hasPermission(effective, 'pos.access')) {
       throw new ForbiddenException('Sales view permission required');
     }
     return membership;
@@ -174,7 +175,7 @@ export class SalesService {
     const effective = membership.isOwner
       ? [...permissions, 'pos.access', 'sales.view']
       : permissions;
-    if (!effective.includes('sales.view')) {
+    if (!hasPermission(effective, 'sales.view')) {
       throw new ForbiddenException('Sales management permission required');
     }
     return membership;

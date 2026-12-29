@@ -25,6 +25,9 @@ const prismaStub = {
   user: { findUnique: jest.fn() },
   membership: { findUnique: jest.fn(), findMany: jest.fn().mockResolvedValue([]) },
   industryProductType: { upsert: jest.fn() },
+  productTemplate: { upsert: jest.fn() },
+  industryBrandReference: { upsert: jest.fn() },
+  business: { findMany: jest.fn().mockResolvedValue([]) },
 } as unknown as PrismaService;
 
 async function buildApp(overrides: {
@@ -35,7 +38,13 @@ async function buildApp(overrides: {
     .overrideProvider(DatabaseHealthService)
     .useValue({ check: jest.fn().mockResolvedValue({ status: 'up', latencyMs: 1 }) })
     .overrideProvider(PrismaService)
-    .useValue(prismaStub);
+    .useValue({
+      ...prismaStub,
+      industryProductType: { upsert: jest.fn() },
+      productTemplate: { upsert: jest.fn() },
+      industryBrandReference: { upsert: jest.fn() },
+      business: { findMany: jest.fn().mockResolvedValue([]) },
+    });
 
   if (overrides.onboarding) {
     builder.overrideProvider(OnboardingService).useValue(overrides.onboarding);
