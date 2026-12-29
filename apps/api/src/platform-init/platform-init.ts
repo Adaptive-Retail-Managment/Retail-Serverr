@@ -1,4 +1,7 @@
 import type { Prisma, PrismaClient } from '@prisma/client';
+import { PrismaService } from '../database/prisma.service';
+import { BusinessOnboardingService } from '../business/services/business-onboarding.service';
+import { IndustrySeedService } from '../business/services/industry-seed.service';
 import { PERMISSION_CATALOG, PLAN_CATALOG, PLATFORM_SETTINGS, SYSTEM_ROLES } from './catalog';
 
 export interface PlatformInitResult {
@@ -13,6 +16,7 @@ export interface PlatformInitResult {
   planPricesCreated: number;
   settingsCreated: number;
   settingsExisting: number;
+  demoBusinessesCreated?: number;
 }
 
 type Db = PrismaClient | Prisma.TransactionClient;
@@ -189,4 +193,25 @@ export async function ensurePlatformInitialized(db: Db): Promise<PlatformInitRes
   }
 
   return result;
+}
+
+/**
+ * Seed demo environment with pre-configured demo businesses.
+ * This is separate from platform initialization and should only run in demo environments.
+ */
+export async function seedDemoEnvironment(db: PrismaClient): Promise<number> {
+  const { DemoSeedService } = await import('./demo-seed.service');
+  const prisma = db as PrismaService;
+  const industrySeed = new IndustrySeedService(prisma);
+  const onboarding = new BusinessOnboardingService(prisma, industrySeed);
+  const demoSeed = new DemoSeedService(prisma, onboarding);
+
+  await demoSeed.seedDemoEnvironment(db);
+
+  // Count demo businesses created
+  const demoBusinesses = await db.business.count({
+    where: { name: { contains: 'Demo' } },
+  });
+
+  return demoBusinesses;
 }

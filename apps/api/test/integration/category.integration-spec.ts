@@ -55,7 +55,8 @@ describe('CategoryService Integration', () => {
       data: {
         id: randomUUID(),
         email: `it-test-business@example.com`,
-        fullName: 'Integration Tester',
+        firstName: 'Integration',
+        lastName: 'Tester',
       },
     });
     const membership = await prisma.membership.create({

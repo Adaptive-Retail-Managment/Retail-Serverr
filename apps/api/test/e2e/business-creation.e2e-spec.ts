@@ -24,6 +24,10 @@ import { BusinessOnboardingService } from '../../src/business/services/business-
 const prismaStub = {
   user: { findUnique: jest.fn() },
   membership: { findUnique: jest.fn(), findMany: jest.fn().mockResolvedValue([]) },
+  industryProductType: { upsert: jest.fn() },
+  productTemplate: { upsert: jest.fn() },
+  industryBrandReference: { upsert: jest.fn() },
+  business: { findMany: jest.fn().mockResolvedValue([]) },
 } as unknown as PrismaService;
 
 async function buildApp(overrides: {
@@ -34,7 +38,13 @@ async function buildApp(overrides: {
     .overrideProvider(DatabaseHealthService)
     .useValue({ check: jest.fn().mockResolvedValue({ status: 'up', latencyMs: 1 }) })
     .overrideProvider(PrismaService)
-    .useValue(prismaStub);
+    .useValue({
+      ...prismaStub,
+      industryProductType: { upsert: jest.fn() },
+      productTemplate: { upsert: jest.fn() },
+      industryBrandReference: { upsert: jest.fn() },
+      business: { findMany: jest.fn().mockResolvedValue([]) },
+    });
 
   if (overrides.onboarding) {
     builder.overrideProvider(OnboardingService).useValue(overrides.onboarding);
@@ -59,7 +69,10 @@ async function accessToken(): Promise<string> {
     .overrideProvider(DatabaseHealthService)
     .useValue({ check: jest.fn() })
     .overrideProvider(PrismaService)
-    .useValue(prismaStub)
+    .useValue({
+      ...prismaStub,
+      industryProductType: { upsert: jest.fn() },
+    })
     .compile();
   const { JwtService } = await import('../../src/identity/services/jwt.service');
   const token = await tmp.get(JwtService).generateAccessToken('user-1');
@@ -72,10 +85,14 @@ const ONBOARDING_DTO = {
   slug: 'selam-mart',
   type: 'GROCERY',
   ownerEmail: 'owner@example.com',
-  ownerFullName: 'Owner One',
+  ownerFirstName: 'Owner',
+  ownerLastName: 'One',
   ownerPassword: 'SecurePass123',
+  ownerPhone: '+251911234567',
   defaultBranchName: 'Head Office',
   defaultBranchCode: 'HO01',
+  planCode: 'growth',
+  billingCycle: 'MONTHLY',
 };
 
 const CREATE_BUSINESS_DTO = {

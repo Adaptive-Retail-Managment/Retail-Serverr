@@ -7,6 +7,7 @@ import { AllExceptionsFilter } from '../../src/common/filters/all-exceptions.fil
 import { PrismaService } from '../../src/database/prisma.service';
 import { SubscriptionLifecycleService } from '../../src/payments/subscription-lifecycle.service';
 import { ensurePlatformInitialized } from '../../src/platform-init/platform-init';
+import { registrationFields } from './registration-fields';
 
 /**
  * Phase 5 — subscription lifecycle integration tests against real PostgreSQL.
@@ -83,7 +84,7 @@ describe('Subscription lifecycle live integration (real PostgreSQL)', () => {
 
     await request(app.getHttpServer())
       .post('/api/v1/auth/register')
-      .send({ email: emailOwner, fullName: 'Life Owner', password: PASSWORD })
+      .send({ ...registrationFields(emailOwner, 'Life Owner'), password: PASSWORD })
       .expect(201);
     const login = await request(app.getHttpServer())
       .post('/api/v1/auth/login')

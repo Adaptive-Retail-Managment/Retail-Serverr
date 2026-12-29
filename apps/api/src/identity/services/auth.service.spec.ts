@@ -95,7 +95,8 @@ function mockConfig(overrides: Partial<ConfigService> = {}): jest.Mocked<ConfigS
 const ACTIVE_USER = {
   id: 'user-1',
   email: 'test@example.com',
-  fullName: 'Test User',
+  firstName: 'Test',
+  lastName: 'User',
   status: 'ACTIVE' as const,
   credential: { passwordHash: 'hashed' },
   lastLoginAt: null,
@@ -118,8 +119,9 @@ describe('AuthService.register', () => {
           create: jest.fn().mockResolvedValue({
             id: 'new-user-id',
             email: 'new@example.com',
-            phone: null,
-            fullName: 'New User',
+            phone: '+251911234567',
+            firstName: 'New',
+            lastName: 'User',
             status: 'ACTIVE',
           }),
         },
@@ -138,14 +140,16 @@ describe('AuthService.register', () => {
     );
     const result = await service.register({
       email: 'new@example.com',
-      fullName: 'New User',
+      phone: '+251911234567',
+      firstName: 'New',
+      lastName: 'User',
       password: 'SecurePass123!',
     });
 
     expect(result.user).toMatchObject({
       id: 'new-user-id',
       email: 'new@example.com',
-      phone: null,
+      phone: '+251911234567',
       fullName: 'New User',
       status: 'ACTIVE',
     });
@@ -169,7 +173,9 @@ describe('AuthService.register', () => {
     await expect(
       service.register({
         email: 'test@example.com',
-        fullName: 'Test User',
+        phone: '+251911234567',
+        firstName: 'Test',
+        lastName: 'User',
         password: 'SecurePass123!',
       }),
     ).rejects.toThrow(ConflictException);
@@ -195,7 +201,8 @@ describe('AuthService.register', () => {
       service.register({
         email: 'new@example.com',
         phone: '+251911234567',
-        fullName: 'Test User',
+        firstName: 'Test',
+        lastName: 'User',
         password: 'SecurePass123!',
       }),
     ).rejects.toThrow(ConflictException);
@@ -214,7 +221,8 @@ describe('AuthService.register', () => {
             id: 'new-user-id',
             email: 'new@example.com',
             phone: '+251911234567',
-            fullName: 'New User',
+            firstName: 'New',
+            lastName: 'User',
             status: 'ACTIVE',
           }),
         },
@@ -234,7 +242,8 @@ describe('AuthService.register', () => {
     const result = await service.register({
       email: 'new@example.com',
       phone: '+251911234567',
-      fullName: 'New User',
+      firstName: 'New',
+      lastName: 'User',
       password: 'SecurePass123!',
     });
 
@@ -259,7 +268,8 @@ describe('AuthService.getCurrentUser', () => {
       id: 'user-1',
       email: 'test@example.com',
       phone: '+251911234567',
-      fullName: 'Test User',
+      firstName: 'Test',
+      lastName: 'User',
       status: 'ACTIVE',
       emailVerifiedAt: null,
       lastLoginAt: new Date(),

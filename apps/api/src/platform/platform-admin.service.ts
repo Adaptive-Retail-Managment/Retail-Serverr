@@ -241,7 +241,7 @@ export class PlatformAdminService {
           ownerMembership: {
             select: {
               isOwner: true,
-              user: { select: { id: true, email: true, fullName: true } },
+              user: { select: { id: true, email: true, firstName: true, lastName: true } },
             },
           },
           _count: { select: { branches: true, memberships: true } },
@@ -266,7 +266,13 @@ export class PlatformAdminService {
         status: b.status,
         currency: b.defaultCurrency,
         createdAt: b.createdAt,
-        owner: b.ownerMembership?.user ?? null,
+        owner: b.ownerMembership
+          ? {
+              id: b.ownerMembership.user.id,
+              email: b.ownerMembership.user.email,
+              fullName: `${b.ownerMembership.user.firstName} ${b.ownerMembership.user.lastName}`,
+            }
+          : null,
         branchCount: b._count.branches,
         memberCount: b._count.memberships,
         subscription: b.subscription
@@ -303,7 +309,9 @@ export class PlatformAdminService {
             id: true,
             isOwner: true,
             status: true,
-            user: { select: { id: true, email: true, fullName: true, status: true } },
+            user: {
+              select: { id: true, email: true, firstName: true, lastName: true, status: true },
+            },
           },
         },
         _count: { select: { branches: true, memberships: true } },
@@ -394,7 +402,21 @@ export class PlatformAdminService {
     if (!business) {
       throw new NotFoundException('Business not found');
     }
-    return business;
+    const owner = business.ownerMembership;
+    return {
+      ...business,
+      ownerMembership: owner
+        ? {
+            ...owner,
+            user: {
+              id: owner.user.id,
+              email: owner.user.email,
+              status: owner.user.status,
+              fullName: `${owner.user.firstName} ${owner.user.lastName}`,
+            },
+          }
+        : null,
+    };
   }
 
   /**
@@ -559,7 +581,22 @@ export class PlatformAdminService {
         ? {
             OR: [
               { email: { contains: query.q, mode: 'insensitive' } },
-              { fullName: { contains: query.q, mode: 'insensitive' } },
+              { firstName: { contains: query.q, mode: 'insensitive' } },
+              { lastName: { contains: query.q, mode: 'insensitive' } },
+              ...(query.q.trim().includes(' ')
+                ? [
+                    {
+                      firstName: {
+                        startsWith: query.q.trim().split(/\s+/)[0],
+                        mode: 'insensitive' as const,
+                      },
+                      lastName: {
+                        contains: query.q.trim().split(/\s+/).slice(1).join(' '),
+                        mode: 'insensitive' as const,
+                      },
+                    },
+                  ]
+                : []),
             ],
           }
         : {}),
@@ -577,7 +614,8 @@ export class PlatformAdminService {
           id: true,
           email: true,
           phone: true,
-          fullName: true,
+          firstName: true,
+          lastName: true,
           status: true,
           preferredLocale: true,
           emailVerifiedAt: true,
@@ -618,7 +656,7 @@ export class PlatformAdminService {
         id: u.id,
         email: u.email,
         phone: u.phone,
-        fullName: u.fullName,
+        fullName: `${u.firstName} ${u.lastName}`,
         status: u.status,
         preferredLocale: u.preferredLocale,
         emailVerifiedAt: u.emailVerifiedAt,

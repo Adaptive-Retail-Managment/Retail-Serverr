@@ -19,7 +19,13 @@ async function buildApp(prismaOverride: object): Promise<INestApplication> {
     .overrideProvider(DatabaseHealthService)
     .useValue({ check: jest.fn().mockResolvedValue({ status: 'up', latencyMs: 1 }) })
     .overrideProvider(PrismaService)
-    .useValue(prismaOverride)
+    .useValue({
+      ...prismaOverride,
+      industryProductType: { upsert: jest.fn() },
+      productTemplate: { upsert: jest.fn() },
+      industryBrandReference: { upsert: jest.fn() },
+      business: { findMany: jest.fn().mockResolvedValue([]) },
+    })
     .compile();
 
   const app = moduleRef.createNestApplication();
@@ -37,7 +43,9 @@ async function makeToken(userId: string): Promise<string> {
     .overrideProvider(DatabaseHealthService)
     .useValue({ check: jest.fn() })
     .overrideProvider(PrismaService)
-    .useValue({})
+    .useValue({
+      industryProductType: { upsert: jest.fn() },
+    })
     .compile();
 
   const jwtSvc = tmpModule.get(JwtService);

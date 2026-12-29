@@ -2,6 +2,7 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import { MembershipService } from '../../business/services/membership.service';
+import { hasPermission } from '../../business/permission-policy';
 
 const dec = (v: Prisma.Decimal | number | string | null | undefined) =>
   v === null || v === undefined ? new Prisma.Decimal(0) : new Prisma.Decimal(v);
@@ -81,7 +82,7 @@ export class FinanceService {
       await this.membershipService.getAccessibleBranches(userId, businessId)
     ).map((b) => b.id);
     const permissions = await this.membershipService.getUserPermissions(userId, businessId);
-    const businessWide = membership.isOwner || permissions.includes('reports.view');
+    const businessWide = membership.isOwner || hasPermission(permissions, 'reports.view');
 
     const branchId = opts.branchId ?? null;
     if (branchId && !accessibleBranchIds.includes(branchId)) {

@@ -1,3 +1,4 @@
+import { userName } from '../../common/user-name';
 import {
   BadRequestException,
   ForbiddenException,
@@ -7,6 +8,7 @@ import {
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import { MembershipService } from '../../business/services/membership.service';
+import { hasPermission } from '../../business/permission-policy';
 import type { CreateExpenseDto, ExpenseQueryDto, UpdateExpenseDto } from '../dto/finance.dto';
 
 const dec = (v: Prisma.Decimal | number | string) => new Prisma.Decimal(v);
@@ -26,7 +28,7 @@ function expenseToDto(e: {
   description: string | null;
   status: string;
   branch?: { id: string; name: string } | null;
-  recordedBy?: { user: { fullName: string } } | null;
+  recordedBy?: { user: { firstName: string; lastName: string } } | null;
   createdAt: Date;
   updatedAt: Date;
 }) {
@@ -43,7 +45,7 @@ function expenseToDto(e: {
     paymentMethod: e.paymentMethod,
     description: e.description ?? undefined,
     status: e.status === 'VOIDED' ? 'voided' : 'active',
-    recordedBy: e.recordedBy?.user?.fullName,
+    recordedBy: e.recordedBy ? userName(e.recordedBy.user) : undefined,
     createdAt: e.createdAt.toISOString(),
     updatedAt: e.updatedAt.toISOString(),
   };
@@ -51,7 +53,7 @@ function expenseToDto(e: {
 
 const EXPENSE_INCLUDE = {
   branch: { select: { id: true, name: true } },
-  recordedBy: { select: { user: { select: { fullName: true } } } },
+  recordedBy: { select: { user: { select: { firstName: true, lastName: true } } } },
 } as const;
 
 /**
@@ -71,7 +73,7 @@ export class ExpensesService {
     const membership = await this.membershipService.validateBusinessAccess(userId, businessId);
     const permissions = await this.membershipService.getUserPermissions(userId, businessId);
     const effective = membership.isOwner ? [...permissions, '*'] : permissions;
-    if (!effective.includes('*') && !effective.includes('expenses.manage')) {
+    if (!effective.includes('*') && !hasPermission(effective, 'expenses.manage')) {
       throw new ForbiddenException('expenses.manage permission required');
     }
     return membership;

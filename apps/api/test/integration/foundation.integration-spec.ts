@@ -7,6 +7,7 @@ import { AppModule } from '../../src/app.module';
 import { AllExceptionsFilter } from '../../src/common/filters/all-exceptions.filter';
 import { PrismaService } from '../../src/database/prisma.service';
 import { ensurePlatformInitialized } from '../../src/platform-init/platform-init';
+import { registrationFields } from './registration-fields';
 
 /**
  * LIVE foundation integration tests — real AppModule, real PrismaService,
@@ -118,13 +119,13 @@ describe('Foundation live integration (real DB)', () => {
   it('registers user A (201) and rejects duplicate email (409)', async () => {
     const res = await request(app.getHttpServer())
       .post('/api/v1/auth/register')
-      .send({ email: emailA, fullName: 'Foundation A', password: PASSWORD })
+      .send({ ...registrationFields(emailA, 'Foundation A'), password: PASSWORD })
       .expect(201);
     expect(res.body.user ?? res.body).toBeTruthy();
 
     await request(app.getHttpServer())
       .post('/api/v1/auth/register')
-      .send({ email: emailA, fullName: 'Dup', password: PASSWORD })
+      .send({ ...registrationFields(emailA, 'Dup'), password: PASSWORD })
       .expect(409);
   });
 
@@ -316,7 +317,7 @@ describe('Foundation live integration (real DB)', () => {
   it('user B registers, logs in and creates an independent business', async () => {
     await request(app.getHttpServer())
       .post('/api/v1/auth/register')
-      .send({ email: emailB, fullName: 'Foundation B', password: PASSWORD })
+      .send({ ...registrationFields(emailB, 'Foundation B'), password: PASSWORD })
       .expect(201);
 
     const login = await request(app.getHttpServer())
@@ -446,7 +447,7 @@ describe('Foundation live integration (real DB)', () => {
     async function registerAndLogin(email: string, name: string): Promise<string> {
       await request(app.getHttpServer())
         .post('/api/v1/auth/register')
-        .send({ email, fullName: name, password: PASSWORD })
+        .send({ ...registrationFields(email, name), password: PASSWORD })
         .expect(201);
       const login = await request(app.getHttpServer())
         .post('/api/v1/auth/login')

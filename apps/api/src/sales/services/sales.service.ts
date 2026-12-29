@@ -1,3 +1,4 @@
+import { userName } from '../../common/user-name';
 import {
   BadRequestException,
   ConflictException,
@@ -9,6 +10,7 @@ import { PaymentMethod, Prisma, ProductStatus } from '@prisma/client';
 import { randomUUID } from 'crypto';
 import { PrismaService } from '../../database/prisma.service';
 import { MembershipService } from '../../business/services/membership.service';
+import { hasPermission } from '../../business/permission-policy';
 import { InventoryService } from '../../inventory/services/inventory.service';
 import { IdempotencyService } from '../../inventory/services/idempotency.service';
 import { StockLedgerService } from '../../inventory/services/stock-ledger.service';
@@ -21,7 +23,7 @@ const num = (v: Prisma.Decimal | number | null | undefined) =>
 
 const SALE_INCLUDE = {
   branch: { select: { id: true, name: true, code: true } },
-  cashierMembership: { select: { user: { select: { fullName: true } } } },
+  cashierMembership: { select: { user: { select: { firstName: true, lastName: true } } } },
   lines: {
     include: {
       variant: {
@@ -65,7 +67,7 @@ function saleToDto(s: SaleRow, returnedQty?: Map<string, number>) {
     status: s.status.toLowerCase(),
     origin: s.origin,
     cashierMembershipId: s.cashierMembershipId,
-    cashierName: s.cashierMembership.user.fullName,
+    cashierName: userName(s.cashierMembership.user),
     items,
     itemCount: items.reduce((a, i) => a + i.qty, 0),
     subtotal: num(s.subtotal),
@@ -145,7 +147,7 @@ export class SalesService {
     const effective = membership.isOwner
       ? [...permissions, 'pos.access', 'sales.view']
       : permissions;
-    if (!effective.includes('pos.access')) {
+    if (!hasPermission(effective, 'pos.access')) {
       throw new ForbiddenException('POS access required');
     }
     if (branchId) {
@@ -160,7 +162,7 @@ export class SalesService {
     const effective = membership.isOwner
       ? [...permissions, 'pos.access', 'sales.view']
       : permissions;
-    if (!effective.includes('sales.view') && !effective.includes('pos.access')) {
+    if (!hasPermission(effective, 'sales.view') && !hasPermission(effective, 'pos.access')) {
       throw new ForbiddenException('Sales view permission required');
     }
     return membership;
@@ -173,7 +175,7 @@ export class SalesService {
     const effective = membership.isOwner
       ? [...permissions, 'pos.access', 'sales.view']
       : permissions;
-    if (!effective.includes('sales.view')) {
+    if (!hasPermission(effective, 'sales.view')) {
       throw new ForbiddenException('Sales management permission required');
     }
     return membership;

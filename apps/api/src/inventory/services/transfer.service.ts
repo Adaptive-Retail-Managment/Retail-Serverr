@@ -1,3 +1,4 @@
+import { userName } from '../../common/user-name';
 import {
   BadRequestException,
   ConflictException,
@@ -143,9 +144,9 @@ export class TransferService {
     if (ids.length === 0) return new Map();
     const users = await this.prisma.user.findMany({
       where: { id: { in: ids } },
-      select: { id: true, fullName: true },
+      select: { id: true, firstName: true, lastName: true },
     });
-    return new Map(users.map((u) => [u.id, u.fullName]));
+    return new Map(users.map((u) => [u.id, userName(u)]));
   }
 
   private async toDtoWithNames(t: TransferRow) {

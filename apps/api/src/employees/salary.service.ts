@@ -1,3 +1,4 @@
+import { userName } from '../common/user-name';
 import {
   BadRequestException,
   ConflictException,
@@ -8,6 +9,7 @@ import {
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../database/prisma.service';
 import { MembershipService } from '../business/services/membership.service';
+import { hasPermission } from '../business/permission-policy';
 import type {
   RecordSalaryPaymentDto,
   SalaryRecordQueryDto,
@@ -32,7 +34,7 @@ function paymentToDto(p: {
   method: string;
   reference: string | null;
   notes: string | null;
-  recordedBy?: { user: { fullName: string } } | null;
+  recordedBy?: { user: { firstName: string; lastName: string } } | null;
 }) {
   return {
     id: p.id,
@@ -41,7 +43,7 @@ function paymentToDto(p: {
     method: p.method,
     reference: p.reference ?? undefined,
     notes: p.notes ?? undefined,
-    recordedBy: p.recordedBy?.user?.fullName,
+    recordedBy: p.recordedBy ? userName(p.recordedBy.user) : undefined,
   };
 }
 
@@ -49,7 +51,7 @@ const RECORD_INCLUDE = {
   employee: { select: { id: true, fullName: true, employeeCode: true } },
   payments: {
     orderBy: { paidAt: 'asc' as const },
-    include: { recordedBy: { select: { user: { select: { fullName: true } } } } },
+    include: { recordedBy: { select: { user: { select: { firstName: true, lastName: true } } } } },
   },
 } as const;
 
@@ -98,7 +100,7 @@ export class SalaryService {
     const membership = await this.membershipService.validateBusinessAccess(userId, businessId);
     const permissions = await this.membershipService.getUserPermissions(userId, businessId);
     const effective = membership.isOwner ? [...permissions, '*'] : permissions;
-    if (!effective.includes('*') && !effective.includes('employees.manage')) {
+    if (!effective.includes('*') && !hasPermission(effective, 'employees.manage')) {
       throw new ForbiddenException('Salary tracking requires employees.manage');
     }
     return membership;
