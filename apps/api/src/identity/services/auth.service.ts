@@ -15,6 +15,8 @@ import { EmailService } from '../../email/email.service';
 import { TokenService } from '../../email/token.service';
 import { LoginDto } from '../dto/login.dto';
 import { RegisterDto } from '../dto/register.dto';
+import { UpdateProfileDto } from '../dto/update-profile.dto';
+import { ChangePasswordDto } from '../dto/change-password.dto';
 
 @Injectable()
 export class AuthService {
@@ -170,6 +172,102 @@ export class AuthService {
       data: { preferredLocale: locale },
       select: { id: true, preferredLocale: true },
     });
+  }
+
+  /**
+   * Update user profile information (name, phone)
+   * Phone must be unique across all users
+   */
+  async updateProfile(
+    userId: string,
+    dto: UpdateProfileDto,
+  ): Promise<{
+    id: string;
+    email: string;
+    phone: string | null;
+    fullName: string;
+  }> {
+    // Check for duplicate phone if phone is being updated
+    if (dto.phone) {
+      const existingPhone = await this.prisma.user.findFirst({
+        where: {
+          phone: dto.phone,
+          id: { not: userId },
+        },
+      });
+      if (existingPhone) {
+        throw new ConflictException('Phone number is already in use by another account');
+      }
+    }
+
+    const user = await this.prisma.user.update({
+      where: { id: userId },
+      data: {
+        ...(dto.firstName && { firstName: dto.firstName.trim() }),
+        ...(dto.lastName && { lastName: dto.lastName.trim() }),
+        ...(dto.phone !== undefined && { phone: dto.phone || null }),
+      },
+      select: {
+        id: true,
+        email: true,
+        phone: true,
+        firstName: true,
+        lastName: true,
+      },
+    });
+
+    this.logger.log(`Profile updated for user: ${user.email}`);
+
+    return {
+      id: user.id,
+      email: user.email,
+      phone: user.phone,
+      fullName: userName(user),
+    };
+  }
+
+  /**
+   * Change user password with current password verification
+   */
+  async changePassword(userId: string, dto: ChangePasswordDto): Promise<void> {
+    // Verify new password matches confirmation
+    if (dto.newPassword !== dto.confirmPassword) {
+      throw new BadRequestException('New password and confirmation do not match');
+    }
+
+    // Get user with credential
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      include: { credential: true },
+    });
+
+    if (!user || !user.credential) {
+      throw new BadRequestException('User account not found or has no password set');
+    }
+
+    // Verify current password
+    const isValid = await this.password.verify(user.credential.passwordHash, dto.currentPassword);
+    if (!isValid) {
+      throw new BadRequestException('Current password is incorrect');
+    }
+
+    // Hash new password
+    const newPasswordHash = await this.password.hash(dto.newPassword);
+
+    // Update credential
+    await this.prisma.userCredential.update({
+      where: { userId },
+      data: {
+        passwordHash: newPasswordHash,
+        algorithm: 'argon2id',
+        pepperVersion: 1,
+      },
+    });
+
+    this.logger.log(`Password changed for user: ${user.email}`);
+
+    // Optionally: revoke other sessions for security
+    // This depends on whether session revocation is implemented
   }
 
   /**

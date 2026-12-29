@@ -119,7 +119,7 @@ describe('AuthService.register', () => {
           create: jest.fn().mockResolvedValue({
             id: 'new-user-id',
             email: 'new@example.com',
-            phone: null,
+            phone: '+251911234567',
             firstName: 'New',
             lastName: 'User',
             status: 'ACTIVE',
@@ -140,14 +140,16 @@ describe('AuthService.register', () => {
     );
     const result = await service.register({
       email: 'new@example.com',
-      fullName: 'New User',
+      phone: '+251911234567',
+      firstName: 'New',
+      lastName: 'User',
       password: 'SecurePass123!',
     });
 
     expect(result.user).toMatchObject({
       id: 'new-user-id',
       email: 'new@example.com',
-      phone: null,
+      phone: '+251911234567',
       fullName: 'New User',
       status: 'ACTIVE',
     });
@@ -171,7 +173,9 @@ describe('AuthService.register', () => {
     await expect(
       service.register({
         email: 'test@example.com',
-        fullName: 'Test User',
+        phone: '+251911234567',
+        firstName: 'Test',
+        lastName: 'User',
         password: 'SecurePass123!',
       }),
     ).rejects.toThrow(ConflictException);
@@ -197,7 +201,8 @@ describe('AuthService.register', () => {
       service.register({
         email: 'new@example.com',
         phone: '+251911234567',
-        fullName: 'Test User',
+        firstName: 'Test',
+        lastName: 'User',
         password: 'SecurePass123!',
       }),
     ).rejects.toThrow(ConflictException);
@@ -237,7 +242,8 @@ describe('AuthService.register', () => {
     const result = await service.register({
       email: 'new@example.com',
       phone: '+251911234567',
-      fullName: 'New User',
+      firstName: 'New',
+      lastName: 'User',
       password: 'SecurePass123!',
     });
 

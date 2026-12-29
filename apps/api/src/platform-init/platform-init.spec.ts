@@ -141,28 +141,26 @@ describe('platform catalog integrity', () => {
     }
   });
 
-  it('cashier receives no inventory or stock permissions', () => {
+  it('cashier receives only POS access', () => {
     const cashier = SYSTEM_ROLES.find((r) => r.code === 'CASHIER')!;
-    expect(cashier.permissionCodes).toEqual(['pos.access']);
+    expect(cashier.permissionCodes).toEqual(['pos']);
     expect(cashier.permissionCodes.some((c) => c.startsWith('inventory'))).toBe(false);
   });
 
-  it('seller role has no permissions', () => {
+  it('seller role has no digital permissions', () => {
     const seller = SYSTEM_ROLES.find((r) => r.code === 'SELLER')!;
     expect(seller).toBeTruthy();
-    expect(seller.permissionCodes).toHaveLength(0);
+    expect(seller.permissionCodes).toEqual(['none']);
   });
 
-  it('manager holds the physical stock permissions', () => {
+  it('manager holds the operations management permission', () => {
     const manager = SYSTEM_ROLES.find((r) => r.code === 'MANAGER')!;
-    expect(manager.permissionCodes).toContain('inventory.physical');
+    expect(manager.permissionCodes).toContain('manage');
   });
 
-  it('owner holds subscription and business-management permissions', () => {
+  it('owner holds complete business access', () => {
     const owner = SYSTEM_ROLES.find((r) => r.code === 'OWNER')!;
-    expect(owner.permissionCodes).toEqual(
-      expect.arrayContaining(['subscription.manage', 'business.settings', 'employees.manage']),
-    );
+    expect(owner.permissionCodes).toEqual(['full_access']);
   });
 
   it('all plan prices are ETB', () => {

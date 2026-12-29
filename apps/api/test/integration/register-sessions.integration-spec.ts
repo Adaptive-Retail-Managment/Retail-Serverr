@@ -7,6 +7,7 @@ import { AppModule } from '../../src/app.module';
 import { AllExceptionsFilter } from '../../src/common/filters/all-exceptions.filter';
 import { PrismaService } from '../../src/database/prisma.service';
 import { ensurePlatformInitialized } from '../../src/platform-init/platform-init';
+import { registrationFields } from './registration-fields';
 
 /** P5.2 — register sessions (CashierShift) live integration tests. */
 
@@ -97,7 +98,7 @@ describe('Register sessions live integration (real PostgreSQL)', () => {
   async function registerLogin(email: string, name: string) {
     await request(app.getHttpServer())
       .post('/api/v1/auth/register')
-      .send({ email, fullName: name, password: PASSWORD })
+      .send({ ...registrationFields(email, name), password: PASSWORD })
       .expect(201);
     const l = await request(app.getHttpServer())
       .post('/api/v1/auth/login')
@@ -295,7 +296,7 @@ describe('Register sessions live integration (real PostgreSQL)', () => {
     expect(again.status).toBe(409);
   });
 
-  it('cashier opens at assigned branch only; admin/manager/outsider denied', async () => {
+  it('cashier and manager open at assigned branches; non-members are denied', async () => {
     const okRes = await open(tokenCashier, branchA, { openingFloat: 200 });
     expect(okRes.status).toBe(201);
     const sessionId = okRes.body.id;

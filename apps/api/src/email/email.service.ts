@@ -1,4 +1,12 @@
-import { Injectable, Logger, InternalServerErrorException } from '@nestjs/common';
+import { userName } from '../common/user-name';
+import {
+  Injectable,
+  Logger,
+  InternalServerErrorException,
+  BadRequestException,
+  NotFoundException,
+  ConflictException,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { BrevoClient } from '@getbrevo/brevo';
 import {
@@ -9,6 +17,8 @@ import { generatePasswordResetEmail } from './templates/password-reset.template'
 import { generateWelcomeEmail } from './templates/welcome.template';
 import { generateInvitationEmail } from './templates/invitation.template';
 import { PASSWORD_RESET_TOKEN_TTL_MINUTES } from './token.service';
+import { PrismaService } from '../database/prisma.service';
+import { createHash } from 'crypto';
 
 interface SendEmailParams {
   to: string;
@@ -26,7 +36,10 @@ export class EmailService {
   private readonly senderName: string;
   private readonly client: BrevoClient;
 
-  constructor(private readonly config: ConfigService) {
+  constructor(
+    private readonly config: ConfigService,
+    private readonly prisma: PrismaService,
+  ) {
     this.apiKey = this.config.get<string>('BREVO_API_KEY', '');
     this.senderEmail = this.config.get<string>('BREVO_SENDER_EMAIL', '');
     this.senderName = this.config.get<string>('BREVO_SENDER_NAME', 'Adaptive Retail');
@@ -137,6 +150,7 @@ export class EmailService {
     businessName: string,
     roleName: string,
     invitationUrl: string,
+    branchNames?: string[],
   ): Promise<void> {
     const expiryDays = 7;
     const { subject, html, text } = generateInvitationEmail({
@@ -145,8 +159,232 @@ export class EmailService {
       roleName,
       invitationUrl,
       expiryDays,
+      branchNames,
     });
 
     await this.sendEmail({ to, toName: '', subject, html, text });
+  }
+
+  /**
+   * Validate an invitation token and return invitation info
+   */
+  async validateInvitation(token: string): Promise<{
+    businessId: string;
+    businessName: string;
+    roleCode: string;
+    roleName: string;
+    email: string;
+    expiresAt: Date;
+    requiresRegistration: boolean;
+    requiresLogin: boolean;
+    branchIds: string[];
+  }> {
+    const tokenHash = createHash('sha256').update(token).digest('hex');
+
+    const invitation = await this.prisma.invitation.findUnique({
+      where: { tokenHash },
+      include: {
+        business: { select: { id: true, name: true } },
+        role: { select: { code: true, name: true } },
+        invitedBy: {
+          include: {
+            user: { select: { firstName: true, lastName: true } },
+          },
+        },
+      },
+    });
+
+    if (!invitation) {
+      throw new NotFoundException('Invitation not found');
+    }
+
+    if (invitation.status !== 'PENDING') {
+      throw new BadRequestException('Invitation has already been accepted or revoked');
+    }
+
+    if (invitation.expiresAt < new Date()) {
+      throw new BadRequestException('Invitation has expired');
+    }
+
+    // Check if user already exists
+    const existingUser = await this.prisma.user.findUnique({
+      where: { email: invitation.email },
+      select: { id: true },
+    });
+
+    // Get branch assignments from the invitation
+    const branchIds: string[] = (invitation.branchAssignments as string[]) ?? [];
+
+    return {
+      businessId: invitation.businessId,
+      businessName: invitation.business.name,
+      roleCode: invitation.role.code,
+      roleName: invitation.role.name,
+      email: invitation.email,
+      expiresAt: invitation.expiresAt,
+      requiresRegistration: !existingUser,
+      requiresLogin: !!existingUser,
+      branchIds,
+    };
+  }
+
+  /**
+   * Accept an invitation and create the membership
+   */
+  async acceptInvitation(
+    token: string,
+    userId: string,
+  ): Promise<{
+    businessId: string;
+    membershipId: string;
+    roleCode: string;
+  }> {
+    const tokenHash = createHash('sha256').update(token).digest('hex');
+
+    const invitation = await this.prisma.invitation.findUnique({
+      where: { tokenHash },
+      include: {
+        business: { select: { id: true, name: true } },
+        role: { select: { id: true, code: true, name: true, businessId: true } },
+        invitedBy: {
+          include: {
+            user: { select: { firstName: true, lastName: true } },
+          },
+        },
+      },
+    });
+
+    if (!invitation) {
+      throw new NotFoundException('Invitation not found');
+    }
+
+    if (invitation.status !== 'PENDING') {
+      throw new BadRequestException('Invitation has already been accepted or revoked');
+    }
+
+    if (invitation.expiresAt < new Date()) {
+      throw new BadRequestException('Invitation has expired');
+    }
+
+    // Verify the user matches the invitation email
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { id: true, email: true, firstName: true, lastName: true },
+    });
+
+    if (!user) {
+      throw new NotFoundException('User not found');
+    }
+
+    if (user.email.toLowerCase() !== invitation.email.toLowerCase()) {
+      throw new BadRequestException('This invitation was sent to a different email address');
+    }
+
+    // Check if user already has a membership in this business
+    const existingMembership = await this.prisma.membership.findUnique({
+      where: {
+        businessId_userId: {
+          businessId: invitation.businessId,
+          userId: user.id,
+        },
+      },
+    });
+
+    if (existingMembership) {
+      throw new ConflictException('You are already a member of this business');
+    }
+
+    // Create the membership in a transaction
+    const result = await this.prisma.$transaction(async (tx) => {
+      // Create membership
+      // For system roles (businessId is null), roleBusinessId should be null
+      // For business-scoped roles, roleBusinessId should match the business
+      const membership = await tx.membership.create({
+        data: {
+          businessId: invitation.businessId,
+          userId: user.id,
+          roleId: invitation.role.id,
+          roleBusinessId: invitation.role.businessId === null ? null : invitation.businessId,
+          status: 'ACTIVE',
+          joinedAt: new Date(),
+        },
+      });
+
+      // Mark invitation as accepted
+      await tx.invitation.update({
+        where: { id: invitation.id },
+        data: {
+          status: 'ACCEPTED',
+          acceptedAt: new Date(),
+        },
+      });
+
+      // Create employee record if it doesn't exist
+      const existingEmployee = await tx.employee.findFirst({
+        where: {
+          businessId: invitation.businessId,
+          userId: user.id,
+        },
+      });
+
+      let employeeId: string;
+      if (!existingEmployee) {
+        const employeeCount = await tx.employee.count({
+          where: { businessId: invitation.businessId },
+        });
+        const employeeCode = `EMP-${String(employeeCount + 1).padStart(4, '0')}`;
+
+        const employee = await tx.employee.create({
+          data: {
+            businessId: invitation.businessId,
+            userId: user.id,
+            employeeCode,
+            fullName: userName(user),
+            email: user.email,
+            status: 'ACTIVE',
+          },
+        });
+        employeeId = employee.id;
+      } else {
+        employeeId = existingEmployee.id;
+      }
+
+      // Apply branch assignments from the invitation
+      const branchIds = (invitation.branchAssignments as string[]) ?? [];
+      if (branchIds.length > 0) {
+        for (const branchId of branchIds) {
+          await tx.employeeBranchAssignment.create({
+            data: {
+              businessId: invitation.businessId,
+              employeeId,
+              branchId,
+            },
+          });
+        }
+      }
+
+      // Also assign branch assignments to the membership
+      for (const branchId of branchIds) {
+        await tx.membershipBranchAssignment.create({
+          data: {
+            businessId: invitation.businessId,
+            membershipId: membership.id,
+            branchId,
+          },
+        });
+      }
+
+      return {
+        businessId: invitation.businessId,
+        membershipId: membership.id,
+        roleCode: invitation.role.code,
+      };
+    });
+
+    this.logger.log(
+      `Invitation accepted: user ${userId} joined business ${invitation.businessId} as ${result.roleCode}`,
+    );
+
+    return result;
   }
 }

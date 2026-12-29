@@ -530,4 +530,42 @@ export class MembershipService {
       permissions,
     };
   }
+
+  /**
+   * Validate that a user can invite employees to specific branches
+   *
+   * Policy:
+   * - OWNER: Can invite to any branch
+   * - MANAGER: Can only invite to branches they have access to
+   * - CASHIER: Cannot invite employees (handled by permission guard)
+   */
+  async validateInvitationBranchAccess(
+    userId: string,
+    businessId: string,
+    branchIds: string[],
+  ): Promise<void> {
+    const membership = await this.validateBusinessAccess(userId, businessId);
+    const roleCode = membership.roleCode;
+
+    // OWNER can invite to any branch
+    if (roleCode === 'OWNER') {
+      return;
+    }
+
+    // For MANAGER and other roles, check branch assignments
+    const accessibleBranchIds = await this.getBranchAssignmentIds(userId, businessId);
+
+    // If user has no branch assignments, they cannot invite to any branch
+    if (accessibleBranchIds.length === 0) {
+      throw new ForbiddenException('You do not have branch access to invite employees');
+    }
+
+    // Check if all requested branches are in the user's accessible branches
+    const accessibleSet = new Set(accessibleBranchIds);
+    for (const branchId of branchIds) {
+      if (!accessibleSet.has(branchId)) {
+        throw new ForbiddenException(`You do not have access to branch ${branchId}`);
+      }
+    }
+  }
 }

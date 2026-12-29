@@ -23,6 +23,8 @@ import { EntitlementsModule } from './entitlements/entitlements.module';
 import { EmailModule } from './email/email.module';
 import { FinanceModule } from './finance/finance.module';
 import { PlatformInitModule } from './platform-init/platform-init.module';
+import { NotificationPreferencesModule } from './notifications/notifications.module';
+import { BranchesModule } from './branches/branches.module';
 import { JwtAuthGuard } from './identity/guards/jwt-auth.guard';
 
 @Module({
@@ -57,6 +59,8 @@ import { JwtAuthGuard } from './identity/guards/jwt-auth.guard';
     EmailModule,
     FinanceModule,
     PlatformInitModule,
+    NotificationPreferencesModule,
+    BranchesModule,
   ],
   providers: [
     // Global JWT guard — protects every route unless decorated with @Public().

@@ -7,6 +7,7 @@ import { AppModule } from '../../src/app.module';
 import { AllExceptionsFilter } from '../../src/common/filters/all-exceptions.filter';
 import { PrismaService } from '../../src/database/prisma.service';
 import { ensurePlatformInitialized } from '../../src/platform-init/platform-init';
+import { registrationFields } from './registration-fields';
 
 /** P6 — LIVE purchasing integration tests against real PostgreSQL. */
 
@@ -77,7 +78,7 @@ describe('Purchasing live integration (real PostgreSQL)', () => {
   async function registerLogin(email: string, name: string) {
     await request(app.getHttpServer())
       .post('/api/v1/auth/register')
-      .send({ email, fullName: name, password: PASSWORD })
+      .send({ ...registrationFields(email, name), password: PASSWORD })
       .expect(201);
     const l = await request(app.getHttpServer())
       .post('/api/v1/auth/login')
@@ -263,11 +264,12 @@ describe('Purchasing live integration (real PostgreSQL)', () => {
     const selfApprove = await api(tokenOwner).post(poUrl(order.id, 'approve'), {});
     expect(selfApprove.status).toBe(403);
 
-    // Manager lacks purchasing.manage → cannot approve.
+    // Manager has broad operational access and can approve another user's PO.
     const mgrApprove = await api(tokenManager).post(poUrl(order.id, 'approve'), {});
-    expect(mgrApprove.status).toBe(403);
+    expect(mgrApprove.status).toBe(200);
+    expect(mgrApprove.body.status).toBe('approved');
 
-    // Admin has purchasing.records but not manage → cannot approve.
+    // Non-member cannot approve.
     const admApprove = await api(tokenAdmin).post(poUrl(order.id, 'approve'), {});
     expect(admApprove.status).toBe(403);
 

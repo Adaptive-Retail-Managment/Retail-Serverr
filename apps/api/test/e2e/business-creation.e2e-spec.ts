@@ -25,6 +25,9 @@ const prismaStub = {
   user: { findUnique: jest.fn() },
   membership: { findUnique: jest.fn(), findMany: jest.fn().mockResolvedValue([]) },
   industryProductType: { upsert: jest.fn() },
+  productTemplate: { upsert: jest.fn() },
+  industryBrandReference: { upsert: jest.fn() },
+  business: { findMany: jest.fn().mockResolvedValue([]) },
 } as unknown as PrismaService;
 
 async function buildApp(overrides: {

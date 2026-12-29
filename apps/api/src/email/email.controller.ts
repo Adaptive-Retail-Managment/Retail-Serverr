@@ -8,6 +8,7 @@ import {
   Get,
   UseGuards,
   Logger,
+  Req,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
@@ -20,6 +21,11 @@ import { VerifyEmailDto } from './dto/verify-email.dto';
 import { ResetPasswordDto } from './dto/reset-password.dto';
 import { ForgotPasswordDto } from './dto/forgot-password.dto';
 import { ResendVerificationDto } from './dto/resend-verification.dto';
+import { AcceptInvitationDto, ValidateInvitationDto } from './dto/accept-invitation.dto';
+
+interface AuthenticatedRequest {
+  user: { userId: string };
+}
 
 @ApiTags('email')
 @Controller('v1/email')
@@ -203,5 +209,37 @@ export class EmailController {
       senderEmail: process.env.BREVO_SENDER_EMAIL || null,
       senderName: process.env.BREVO_SENDER_NAME || null,
     };
+  }
+
+  /**
+   * Validate an invitation token (public)
+   */
+  @Post('invitations/validate')
+  @Public()
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Validate invitation token' })
+  @ApiResponse({ status: 200, description: 'Invitation is valid' })
+  @ApiResponse({ status: 404, description: 'Invitation not found' })
+  @ApiResponse({ status: 400, description: 'Invitation expired or already accepted' })
+  async validateInvitation(@Body() dto: ValidateInvitationDto) {
+    return this.emailService.validateInvitation(dto.token);
+  }
+
+  /**
+   * Accept an invitation (requires authentication)
+   */
+  @Post('invitations/accept')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Accept an invitation' })
+  @ApiResponse({ status: 200, description: 'Invitation accepted' })
+  @ApiResponse({ status: 404, description: 'Invitation not found' })
+  @ApiResponse({ status: 400, description: 'Invitation expired or email mismatch' })
+  @ApiResponse({ status: 409, description: 'Already a member of this business' })
+  async acceptInvitation(@Body() dto: AcceptInvitationDto, @Req() req: AuthenticatedRequest) {
+    return this.emailService.acceptInvitation(dto.token, req.user.userId);
   }
 }

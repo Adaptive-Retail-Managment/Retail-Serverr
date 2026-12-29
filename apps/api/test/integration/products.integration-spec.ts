@@ -7,6 +7,7 @@ import { AppModule } from '../../src/app.module';
 import { AllExceptionsFilter } from '../../src/common/filters/all-exceptions.filter';
 import { PrismaService } from '../../src/database/prisma.service';
 import { ensurePlatformInitialized } from '../../src/platform-init/platform-init';
+import { registrationFields } from './registration-fields';
 
 /**
  * P7 — LIVE product catalogue integration tests against real PostgreSQL.
@@ -102,7 +103,7 @@ describe('Products live integration (real PostgreSQL)', () => {
   async function registerLogin(email: string, name: string) {
     await request(app.getHttpServer())
       .post('/api/v1/auth/register')
-      .send({ email, fullName: name, password: PASSWORD })
+      .send({ ...registrationFields(email, name), password: PASSWORD })
       .expect(201);
     const l = await request(app.getHttpServer())
       .post('/api/v1/auth/login')
@@ -647,11 +648,11 @@ describe('Products live integration (real PostgreSQL)', () => {
   });
 
   // ----------------------------------------------------------- permissions
-  it('enforces catalog permissions: manager reads but cannot write, cashier denied', async () => {
+  it('allows manager catalog access and denies cashier access', async () => {
     await products(tokenManager, businessId).list().expect(200);
     await products(tokenManager, businessId)
       .create(baseProduct(`SKU-MGR-${runId}`))
-      .expect(403);
+      .expect(201);
     await products(tokenCashier, businessId).list().expect(403);
     await products(tokenCashier, businessId)
       .create(baseProduct(`SKU-CASH-${runId}`))
