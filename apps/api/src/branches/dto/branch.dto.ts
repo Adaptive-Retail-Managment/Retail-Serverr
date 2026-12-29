@@ -13,20 +13,20 @@ export class BranchDto {
   @ApiProperty()
   code!: string;
 
-  @ApiProperty({ required: false })
-  addressLine1?: string;
+  @ApiProperty({ required: false, nullable: true })
+  addressLine1?: string | null;
 
-  @ApiProperty({ required: false })
-  addressLine2?: string;
+  @ApiProperty({ required: false, nullable: true })
+  addressLine2?: string | null;
 
-  @ApiProperty({ required: false })
-  city?: string;
+  @ApiProperty({ required: false, nullable: true })
+  city?: string | null;
 
-  @ApiProperty({ required: false })
-  region?: string;
+  @ApiProperty({ required: false, nullable: true })
+  region?: string | null;
 
-  @ApiProperty({ required: false })
-  phone?: string;
+  @ApiProperty({ required: false, nullable: true })
+  phone?: string | null;
 
   @ApiProperty()
   isActive!: boolean;
@@ -37,8 +37,8 @@ export class BranchDto {
   @ApiProperty()
   updatedAt!: Date;
 
-  @ApiProperty({ required: false })
-  archivedAt?: Date;
+  @ApiProperty({ required: false, nullable: true })
+  archivedAt?: Date | null;
 }
 
 export class BranchDetailDto extends BranchDto {
