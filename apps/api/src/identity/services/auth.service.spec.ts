@@ -119,7 +119,7 @@ describe('AuthService.register', () => {
           create: jest.fn().mockResolvedValue({
             id: 'new-user-id',
             email: 'new@example.com',
-            phone: '+251911234567',
+            phone: null,
             firstName: 'New',
             lastName: 'User',
             status: 'ACTIVE',
@@ -140,7 +140,6 @@ describe('AuthService.register', () => {
     );
     const result = await service.register({
       email: 'new@example.com',
-      phone: '+251911234567',
       firstName: 'New',
       lastName: 'User',
       password: 'SecurePass123!',
@@ -149,7 +148,7 @@ describe('AuthService.register', () => {
     expect(result.user).toMatchObject({
       id: 'new-user-id',
       email: 'new@example.com',
-      phone: '+251911234567',
+      phone: null,
       fullName: 'New User',
       status: 'ACTIVE',
     });

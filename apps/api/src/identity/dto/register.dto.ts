@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsEmail, IsNotEmpty, IsString, MinLength, MaxLength } from 'class-validator';
+import { IsEmail, IsNotEmpty, IsOptional, IsString, MinLength, MaxLength } from 'class-validator';
 import { Transform } from 'class-transformer';
 
 export class RegisterDto {
@@ -14,11 +14,12 @@ export class RegisterDto {
   @ApiProperty({
     description: 'User phone number',
     example: '+251911234567',
+    required: false,
   })
   @IsString()
-  @IsNotEmpty()
+  @IsOptional()
   @MaxLength(32)
-  phone!: string;
+  phone?: string;
 
   @ApiProperty({
     description: 'User first name',
