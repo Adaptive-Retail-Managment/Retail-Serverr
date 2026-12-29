@@ -19,6 +19,8 @@ import { RefreshDto } from './dto/refresh.dto';
 import { LogoutDto } from './dto/logout.dto';
 import { RegisterDto } from './dto/register.dto';
 import { UpdateLocaleDto } from './dto/update-locale.dto';
+import { UpdateProfileDto } from './dto/update-profile.dto';
+import { ChangePasswordDto } from './dto/change-password.dto';
 import { VerifyEmailDto } from '../email/dto/verify-email.dto';
 import { ForgotPasswordDto } from '../email/dto/forgot-password.dto';
 import { ResetPasswordDto } from '../email/dto/reset-password.dto';
@@ -88,6 +90,31 @@ export class AuthController {
   @ApiResponse({ status: 401, description: 'Missing or invalid token' })
   async updatePreferences(@Req() req: AuthenticatedRequest, @Body() dto: UpdateLocaleDto) {
     return this.authService.updatePreferredLocale(req.user.userId, dto.locale);
+  }
+
+  @Patch('me/profile')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Update current user profile (name, phone)' })
+  @ApiResponse({ status: 200, description: 'Profile updated' })
+  @ApiResponse({ status: 400, description: 'Invalid input' })
+  @ApiResponse({ status: 409, description: 'Phone number already in use' })
+  @ApiResponse({ status: 401, description: 'Missing or invalid token' })
+  async updateProfile(@Req() req: AuthenticatedRequest, @Body() dto: UpdateProfileDto) {
+    return this.authService.updateProfile(req.user.userId, dto);
+  }
+
+  @Post('me/password')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Change current user password' })
+  @ApiResponse({ status: 200, description: 'Password changed successfully' })
+  @ApiResponse({ status: 400, description: 'Invalid current password or new password requirements' })
+  @ApiResponse({ status: 401, description: 'Missing or invalid token' })
+  async changePassword(@Req() req: AuthenticatedRequest, @Body() dto: ChangePasswordDto) {
+    await this.authService.changePassword(req.user.userId, dto);
+    return { message: 'Password changed successfully' };
   }
 
   @Post('refresh')
