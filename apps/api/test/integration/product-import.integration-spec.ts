@@ -9,6 +9,7 @@ import { AllExceptionsFilter } from '../../src/common/filters/all-exceptions.fil
 import { PrismaService } from '../../src/database/prisma.service';
 import { ensurePlatformInitialized } from '../../src/platform-init/platform-init';
 import type { ValidateRequest } from '../../src/products/import/product-import.service';
+import { registrationFields } from './registration-fields';
 
 /**
  * Product import — live integration against real PostgreSQL.
@@ -143,7 +144,7 @@ describe('Product import live integration (real PostgreSQL)', () => {
   async function registerLogin(email: string, name: string) {
     await request(app.getHttpServer())
       .post('/api/v1/auth/register')
-      .send({ email, fullName: name, password: PASSWORD })
+      .send({ ...registrationFields(email, name), password: PASSWORD })
       .expect(201);
     const l = await request(app.getHttpServer())
       .post('/api/v1/auth/login')
@@ -735,16 +736,12 @@ describe('Product import live integration (real PostgreSQL)', () => {
     expect(product.name).toBe(`Xlsx Rice ${runId}`);
   });
 
-  it('enforces catalog.manage for import but allows manager opening stock', async () => {
+  it('allows manager imports and opening stock while denying cashier access', async () => {
     const csv = 'Product Name,SKU,Selling Price\nMgr Test,S-MM,10\n';
-    // MANAGER has catalog.view only — parse/validate/execute all denied.
-    await imp(managerToken, groceryBiz).parse(csvBuffer(csv), 'm.csv').expect(403);
-    await imp(managerToken, groceryBiz)
-      .validate({ columns: [], rows: [['a']], mapping: [] })
-      .expect(403);
+    await parseAndValidate(managerToken, groceryBiz, csv, 'm.csv');
     // CASHIER has pos.access only — everything denied.
     await imp(cashierToken, groceryBiz).parse(csvBuffer(csv), 'c.csv').expect(403);
-    // MANAGER holds inventory.physical + branch access → opening stock OK.
+    // MANAGER holds inventory and branch access → opening stock OK.
     const res = await imp(managerToken, groceryBiz)
       .openingStock(groceryBranch, {
         key: `mgr-${runId}`,

@@ -5,6 +5,7 @@ import {
   REQUIRED_PERMISSIONS_KEY,
   REQUIRED_ANY_PERMISSIONS_KEY,
 } from '../decorators/require-permissions.decorator';
+import { hasPermission } from '../permission-policy';
 
 interface PermissionRequest {
   user: { userId: string };
@@ -67,11 +68,11 @@ export class PermissionGuard implements CanActivate {
       const hasAllPermissions =
         !requiredPermissions ||
         requiredPermissions.length === 0 ||
-        requiredPermissions.every((permission) => userPermissions.includes(permission));
+        requiredPermissions.every((permission) => hasPermission(userPermissions, permission));
       const hasAnyPermission =
         !requiredAnyPermissions ||
         requiredAnyPermissions.length === 0 ||
-        requiredAnyPermissions.some((permission) => userPermissions.includes(permission));
+        requiredAnyPermissions.some((permission) => hasPermission(userPermissions, permission));
 
       if (!hasAllPermissions || !hasAnyPermission) {
         throw new ForbiddenException('Insufficient permissions');

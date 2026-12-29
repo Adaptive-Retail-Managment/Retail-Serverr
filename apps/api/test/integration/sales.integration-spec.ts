@@ -7,6 +7,7 @@ import { AppModule } from '../../src/app.module';
 import { AllExceptionsFilter } from '../../src/common/filters/all-exceptions.filter';
 import { PrismaService } from '../../src/database/prisma.service';
 import { ensurePlatformInitialized } from '../../src/platform-init/platform-init';
+import { registrationFields } from './registration-fields';
 
 /** P5c — LIVE sales integration tests against real PostgreSQL. */
 
@@ -70,7 +71,7 @@ describe('Sales live integration (real PostgreSQL)', () => {
   async function registerLogin(email: string, name: string) {
     await request(app.getHttpServer())
       .post('/api/v1/auth/register')
-      .send({ email, fullName: name, password: PASSWORD })
+      .send({ ...registrationFields(email, name), password: PASSWORD })
       .expect(201);
     const l = await request(app.getHttpServer())
       .post('/api/v1/auth/login')

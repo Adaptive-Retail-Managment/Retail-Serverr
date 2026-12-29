@@ -1,5 +1,6 @@
 import { ForbiddenException, Injectable } from '@nestjs/common';
 import { MembershipService } from '../../business/services/membership.service';
+import { hasPermission } from '../../business/permission-policy';
 
 /**
  * Inventory permission sets — ANY-of semantics (a user needs one of the
@@ -9,9 +10,8 @@ import { MembershipService } from '../../business/services/membership.service';
  *  - PHYSICAL:  inventory.manage | inventory.physical   (stock-changing ops)
  *  - APPROVE:   inventory.manage                        (oversight/approval)
  *
- * OWNER holds inventory.manage → full authority.
- * MANAGER holds inventory.physical → branch stock operations.
- * CASHIER holds none → denied.
+ * OWNER's full_access and MANAGER's manage grants resolve to the inventory
+ * capabilities they cover. CASHIER's pos grant does not include inventory.
  */
 export const INVENTORY_VIEW_PERMISSIONS = [
   'inventory.manage',
@@ -54,7 +54,7 @@ export class InventoryAccessService {
     allowed: readonly string[],
   ): Promise<{ permissions: string[]; isOwner: boolean; membershipId: string }> {
     const access = await this.permissionsFor(userId, businessId);
-    const ok = allowed.some((code) => access.permissions.includes(code));
+    const ok = allowed.some((code) => hasPermission(access.permissions, code));
     if (!ok) {
       throw new ForbiddenException('Insufficient inventory permissions');
     }

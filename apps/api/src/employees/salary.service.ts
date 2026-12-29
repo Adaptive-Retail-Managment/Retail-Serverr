@@ -9,6 +9,7 @@ import {
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../database/prisma.service';
 import { MembershipService } from '../business/services/membership.service';
+import { hasPermission } from '../business/permission-policy';
 import type {
   RecordSalaryPaymentDto,
   SalaryRecordQueryDto,
@@ -99,7 +100,7 @@ export class SalaryService {
     const membership = await this.membershipService.validateBusinessAccess(userId, businessId);
     const permissions = await this.membershipService.getUserPermissions(userId, businessId);
     const effective = membership.isOwner ? [...permissions, '*'] : permissions;
-    if (!effective.includes('*') && !effective.includes('employees.manage')) {
+    if (!effective.includes('*') && !hasPermission(effective, 'employees.manage')) {
       throw new ForbiddenException('Salary tracking requires employees.manage');
     }
     return membership;

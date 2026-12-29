@@ -8,6 +8,7 @@ import {
 import { CashMovementType, Prisma, ShiftStatus } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import { MembershipService } from '../../business/services/membership.service';
+import { hasPermission } from '../../business/permission-policy';
 import type {
   CloseRegisterSessionDto,
   EnsureRegisterSessionDto,
@@ -107,7 +108,7 @@ export class RegisterSessionsService {
 
   private async requirePos(userId: string, businessId: string, branchId?: string) {
     const { membership, effective } = await this.effectivePermissions(userId, businessId);
-    if (!effective.includes('pos.access')) {
+    if (!hasPermission(effective, 'pos.access')) {
       throw new ForbiddenException('POS access required');
     }
     if (branchId) {
@@ -118,7 +119,7 @@ export class RegisterSessionsService {
 
   private async requireSessionRead(userId: string, businessId: string) {
     const { membership, effective } = await this.effectivePermissions(userId, businessId);
-    if (!effective.includes('sales.view') && !effective.includes('pos.access')) {
+    if (!hasPermission(effective, 'sales.view') && !hasPermission(effective, 'pos.access')) {
       throw new ForbiddenException('Sales view permission required');
     }
     return membership;
@@ -129,8 +130,7 @@ export class RegisterSessionsService {
     const { membership, effective } = await this.effectivePermissions(userId, businessId);
     const canManage =
       membership.isOwner ||
-      effective.includes('branch.manage') ||
-      effective.includes('branch.operations');
+      hasPermission(effective, 'branch.manage') || hasPermission(effective, 'branch.operations');
     if (!canManage) {
       throw new ForbiddenException('Register configuration permission required');
     }
@@ -562,8 +562,8 @@ export class RegisterSessionsService {
 
   /**
    * Members eligible to receive a register on this branch: ACTIVE
-   * memberships whose role grants pos.access (or owners) and who can access
-   * the branch under the same rules as validateBranchAccess.
+   * memberships whose role grants effective POS access (or owners) and who
+   * can access the branch under the same rules as validateBranchAccess.
    */
   async listRegisterCashiers(userId: string, businessId: string, branchId: string) {
     await this.requirePos(userId, businessId, branchId);
@@ -574,7 +574,17 @@ export class RegisterSessionsService {
         status: 'ACTIVE',
         OR: [
           { isOwner: true },
-          { role: { rolePermissions: { some: { permission: { code: 'pos.access' } } } } },
+          {
+            role: {
+              rolePermissions: {
+                some: {
+                  permission: {
+                    code: { in: ['pos.access', 'full_access', 'manage', 'pos'] },
+                  },
+                },
+              },
+            },
+          },
         ],
       },
       select: {
@@ -799,7 +809,7 @@ export class RegisterSessionsService {
     // sales.view (owner/manager oversight).
     if (existing.cashierMembershipId !== membership.membershipId) {
       const { effective } = await this.effectivePermissions(userId, businessId);
-      if (!effective.includes('sales.view')) {
+      if (!hasPermission(effective, 'sales.view')) {
         throw new ForbiddenException("Cannot close another cashier's register session");
       }
     }
@@ -852,7 +862,7 @@ export class RegisterSessionsService {
   /** Manager review: mark a closed session RECONCILED. */
   async reviewSession(userId: string, businessId: string, sessionId: string) {
     const { effective } = await this.effectivePermissions(userId, businessId);
-    if (!effective.includes('sales.view')) {
+    if (!hasPermission(effective, 'sales.view')) {
       throw new ForbiddenException('Sales view permission required');
     }
     const membership = await this.membership.validateBusinessAccess(userId, businessId);
@@ -920,7 +930,7 @@ export class RegisterSessionsService {
     const isOwnerCashier = shift.cashierMembershipId === membership.membershipId;
     if (!isOwnerCashier) {
       const { effective } = await this.effectivePermissions(userId, businessId);
-      if (!effective.includes('sales.view')) {
+      if (!hasPermission(effective, 'sales.view')) {
         throw new ForbiddenException('Only the session cashier or a manager can hand over');
       }
     }
@@ -937,7 +947,7 @@ export class RegisterSessionsService {
       throw new NotFoundException('Incoming cashier membership not found');
     }
     const targetPerms = await this.membership.getUserPermissions(target.userId, businessId);
-    if (!targetPerms.includes('pos.access')) {
+    if (!hasPermission(targetPerms, 'pos.access')) {
       throw new ForbiddenException('Incoming cashier does not have POS access');
     }
     await this.membership.validateBranchAccess(target.userId, businessId, shift.branchId);
