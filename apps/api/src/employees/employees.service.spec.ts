@@ -50,7 +50,7 @@ function buildMockPrisma() {
       findMany: jest.fn(),
       create: jest.fn(),
     },
-    branch: { count: jest.fn() },
+    branch: { count: jest.fn(), findMany: jest.fn() },
     role: { findFirst: jest.fn() },
     invitation: { findFirst: jest.fn(), create: jest.fn(), update: jest.fn(), delete: jest.fn() },
     business: { findUnique: jest.fn() },
@@ -83,6 +83,7 @@ function mockMembership(): jest.Mocked<MembershipService> {
       isOwner: true,
       status: 'ACTIVE',
     }),
+    validateInvitationBranchAccess: jest.fn().mockResolvedValue(undefined),
   } as unknown as jest.Mocked<MembershipService>;
 }
 
@@ -258,7 +259,7 @@ describe('EmployeesService', () => {
         email: data.email,
         status: 'PENDING',
         expiresAt: data.expiresAt,
-        role: { code: 'MANAGER' },
+        role: { code: 'MANAGER', name: 'MANAGER' },
       }),
     );
 
@@ -279,27 +280,48 @@ describe('EmployeesService', () => {
   it('rejects invitations for unknown roles and duplicate pendings', async () => {
     (prisma.role.findFirst as jest.Mock).mockResolvedValue(null);
     await expect(
-      service.invite('user-1', BIZ, { fullName: 'X', email: 'x@y.z', roleCode: 'NOPE', branchIds: [] }),
+      service.invite('user-1', BIZ, {
+        fullName: 'X',
+        email: 'x@y.z',
+        roleCode: 'NOPE',
+        branchIds: [],
+      }),
     ).rejects.toBeInstanceOf(BadRequestException);
 
     (prisma.role.findFirst as jest.Mock).mockResolvedValue({ id: 'r', code: 'CASHIER' });
     (prisma.invitation.findFirst as jest.Mock).mockResolvedValue({ id: 'inv-old' });
     await expect(
-      service.invite('user-1', BIZ, { fullName: 'X', email: 'x@y.z', roleCode: 'CASHIER', branchIds: [] }),
+      service.invite('user-1', BIZ, {
+        fullName: 'X',
+        email: 'x@y.z',
+        roleCode: 'CASHIER',
+        branchIds: [],
+      }),
     ).rejects.toBeInstanceOf(ConflictException);
   });
 
   it('never grants OWNER via invitation', async () => {
     await expect(
-      service.invite('user-1', BIZ, { fullName: 'X', email: 'x@y.z', roleCode: 'OWNER', branchIds: [] }),
+      service.invite('user-1', BIZ, {
+        fullName: 'X',
+        email: 'x@y.z',
+        roleCode: 'OWNER',
+        branchIds: [],
+      }),
     ).rejects.toBeInstanceOf(BadRequestException);
     await expect(
-      service.invite('user-1', BIZ, { fullName: 'X', email: 'x@y.z', roleCode: 'owner', branchIds: [] }),
+      service.invite('user-1', BIZ, {
+        fullName: 'X',
+        email: 'x@y.z',
+        roleCode: 'owner',
+        branchIds: [],
+      }),
     ).rejects.toBeInstanceOf(BadRequestException);
     expect(prisma.invitation.create).not.toHaveBeenCalled();
   });
 
   it('invites with branch assignments that are stored', async () => {
+    (prisma.branch.count as jest.Mock).mockResolvedValue(1);
     (prisma.role.findFirst as jest.Mock).mockResolvedValue({ id: 'role-1', code: 'MANAGER' });
     (prisma.invitation.findFirst as jest.Mock).mockResolvedValue(null);
     (prisma.invitation.create as jest.Mock).mockImplementation(({ data }) =>
@@ -308,7 +330,7 @@ describe('EmployeesService', () => {
         email: data.email,
         status: 'PENDING',
         expiresAt: data.expiresAt,
-        role: { code: 'MANAGER' },
+        role: { code: 'MANAGER', name: 'MANAGER' },
       }),
     );
     (prisma.branch.findMany as jest.Mock).mockResolvedValue([{ id: BR, name: 'Main' }]);
@@ -367,13 +389,16 @@ describe('EmployeesService', () => {
       email: 'test@test.com',
       tokenHash: 'abc123',
       expiresAt: new Date(Date.now() + 86400000),
+      status: 'PENDING',
+      business: { name: 'Test Business' },
+      role: { name: 'Manager' },
     });
     (prisma.invitation.update as jest.Mock).mockResolvedValue({});
     (prisma.business.findUnique as jest.Mock).mockResolvedValue({ name: 'Test Business' });
     (prisma.role.findFirst as jest.Mock).mockResolvedValue({ id: 'role-1', code: 'MANAGER' });
     (prisma.branch.findMany as jest.Mock).mockResolvedValue([]);
 
-    await service.resendInvitation('user-1', BIZ, EMP);
+    await service.resendInvitation('user-1', BIZ, 'inv-1');
 
     expect(email.sendInvitationEmail).toHaveBeenCalled();
     expect(prisma.invitation.update).toHaveBeenCalledWith({
@@ -393,7 +418,7 @@ describe('EmployeesService', () => {
     });
     (prisma.invitation.update as jest.Mock).mockResolvedValue({});
 
-    await service.revokeInvitation('user-1', BIZ, EMP);
+    await service.revokeInvitation('user-1', BIZ, 'inv-1');
 
     expect(prisma.invitation.update).toHaveBeenCalledWith({
       where: { id: 'inv-1' },
@@ -410,6 +435,7 @@ describe('EmployeesService', () => {
         employeeRow({
           employeeCode: data.employeeCode,
           fullName: data.fullName,
+          phone: data.phone,
           branchAssignments: [],
         }),
       ),

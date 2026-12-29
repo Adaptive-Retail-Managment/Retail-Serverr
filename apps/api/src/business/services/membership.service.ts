@@ -533,7 +533,7 @@ export class MembershipService {
 
   /**
    * Validate that a user can invite employees to specific branches
-   * 
+   *
    * Policy:
    * - OWNER: Can invite to any branch
    * - MANAGER: Can only invite to branches they have access to

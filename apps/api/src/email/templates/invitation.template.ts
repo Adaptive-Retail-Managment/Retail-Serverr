@@ -234,9 +234,11 @@ export function generateInvitationEmail(data: InvitationTemplateData): {
         <div class="inviter-label">Invited by</div>
         <div class="inviter-name">${data.inviterName}</div>
         <div class="role-badge">${data.roleName}</div>
-        ${data.branchNames && data.branchNames.length > 0
-          ? `<div style="margin-top: 12px; font-size: 14px; color: #666;">Branches: ${data.branchNames.join(', ')}</div>`
-          : ''}
+        ${
+          data.branchNames && data.branchNames.length > 0
+            ? `<div style="margin-top: 12px; font-size: 14px; color: #666;">Branches: ${data.branchNames.join(', ')}</div>`
+            : ''
+        }
       </div>
       <div class="button-container">
         <a href="${data.invitationUrl}" class="button">Accept Invitation</a>

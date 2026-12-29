@@ -176,6 +176,7 @@ export class EmployeesService {
       const created = (await this.prisma.employee.create({
         data: {
           businessId,
+          userId: null,
           employeeCode,
           fullName: dto.fullName.trim(),
           phone: dto.phone,
@@ -329,7 +330,11 @@ export class EmployeesService {
     if (dto.branchIds?.length) {
       await this.validateBranches(businessId, dto.branchIds);
       // Also validate that the inviter has access to these branches
-      await this.membershipService.validateInvitationBranchAccess(userId, businessId, dto.branchIds);
+      await this.membershipService.validateInvitationBranchAccess(
+        userId,
+        businessId,
+        dto.branchIds,
+      );
     }
 
     const token = randomBytes(32).toString('base64url');
@@ -482,7 +487,9 @@ export class EmployeesService {
       invitationUrl,
     );
 
-    this.logger.log(`Invitation ${invitationId} resent to ${invitation.email} by user ${actorUserId}`);
+    this.logger.log(
+      `Invitation ${invitationId} resent to ${invitation.email} by user ${actorUserId}`,
+    );
     return { message: 'Invitation email resent successfully' };
   }
 }

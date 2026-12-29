@@ -1,5 +1,12 @@
 import { userName } from '../common/user-name';
-import { Injectable, Logger, InternalServerErrorException, BadRequestException, NotFoundException, ConflictException } from '@nestjs/common';
+import {
+  Injectable,
+  Logger,
+  InternalServerErrorException,
+  BadRequestException,
+  NotFoundException,
+  ConflictException,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { BrevoClient } from '@getbrevo/brevo';
 import {
@@ -224,7 +231,10 @@ export class EmailService {
   /**
    * Accept an invitation and create the membership
    */
-  async acceptInvitation(token: string, userId: string): Promise<{
+  async acceptInvitation(
+    token: string,
+    userId: string,
+  ): Promise<{
     businessId: string;
     membershipId: string;
     roleCode: string;
@@ -371,7 +381,9 @@ export class EmailService {
       };
     });
 
-    this.logger.log(`Invitation accepted: user ${userId} joined business ${invitation.businessId} as ${result.roleCode}`);
+    this.logger.log(
+      `Invitation accepted: user ${userId} joined business ${invitation.businessId} as ${result.roleCode}`,
+    );
 
     return result;
   }
