@@ -119,11 +119,10 @@ export class CreateInvitationDto {
   @MaxLength(40)
   roleCode!: string;
 
-  @ApiPropertyOptional({ type: [String] })
-  @IsOptional()
+  @ApiProperty({ type: [String], description: 'Branch IDs to assign on acceptance' })
   @IsArray()
   @IsUUID('all', { each: true })
-  branchIds?: string[];
+  branchIds!: string[];
 }
 
 export class EmployeeResponseDto {

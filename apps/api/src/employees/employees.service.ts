@@ -315,7 +315,7 @@ export class EmployeesService {
         OR: [{ businessId }, { businessId: null, isSystem: true }],
       },
       orderBy: { businessId: 'desc' },
-      select: { id: true, code: true },
+      select: { id: true, code: true, businessId: true },
     });
     if (!role) throw new BadRequestException(`Unknown role code: ${dto.roleCode}`);
 
@@ -326,7 +326,11 @@ export class EmployeesService {
     });
     if (pending) throw new ConflictException('A pending invitation already exists for this email');
 
-    if (dto.branchIds?.length) await this.validateBranches(businessId, dto.branchIds);
+    if (dto.branchIds?.length) {
+      await this.validateBranches(businessId, dto.branchIds);
+      // Also validate that the inviter has access to these branches
+      await this.membershipService.validateInvitationBranchAccess(userId, businessId, dto.branchIds);
+    }
 
     const token = randomBytes(32).toString('base64url');
     const tokenHash = createHash('sha256').update(token).digest('hex');
@@ -337,9 +341,11 @@ export class EmployeesService {
         businessId,
         email,
         roleId: role.id,
+        roleBusinessId: role.businessId,
         invitedByMembershipId: membership.membershipId,
         tokenHash,
         expiresAt,
+        branchAssignments: dto.branchIds ?? [],
       },
       select: {
         id: true,
@@ -355,37 +361,40 @@ export class EmployeesService {
       },
     });
 
-    // Get business name for the email
+    // Store branch assignments in a separate relationship or metadata
+    // Get business name and branch names for the email
     const business = await this.prisma.business.findUnique({
       where: { id: businessId },
       select: { name: true },
     });
 
-    // Send invitation email
-    try {
-      const appBaseUrl = this.config.get<string>('APP_BASE_URL');
-      const invitationUrl = `${appBaseUrl}/accept-invitation?token=${token}`;
-      const inviterName = invitation.invitedBy?.user
-        ? userName(invitation.invitedBy.user)
-        : 'A team member';
+    const branches = dto.branchIds?.length
+      ? await this.prisma.branch.findMany({
+          where: { businessId, id: { in: dto.branchIds }, isActive: true },
+          select: { name: true },
+        })
+      : [];
 
-      await this.email.sendInvitationEmail(
-        invitation.email,
-        inviterName,
-        business?.name || 'Adaptive Retail',
-        invitation.role.name,
-        invitationUrl,
-      );
+    const branchNames = branches.map((b) => b.name);
 
-      this.logger.log(`Invitation email sent to ${invitation.email}`);
-    } catch (error) {
-      this.logger.error(`Failed to send invitation email to ${invitation.email}`, error);
-      // Don't fail invitation creation if email fails
-    }
+    // Send invitation email - this must succeed for invitation to be created
+    const appBaseUrl = this.config.get<string>('APP_BASE_URL');
+    const invitationUrl = `${appBaseUrl}/accept-invitation?token=${token}`;
+    const inviterName = invitation.invitedBy?.user
+      ? userName(invitation.invitedBy.user)
+      : 'A team member';
 
-    // NOTE: Branch assignments for the invitee are applied when
-    // the invitation is accepted (acceptance endpoint lands with identity).
-    void dto.branchIds;
+    await this.email.sendInvitationEmail(
+      invitation.email,
+      inviterName,
+      business?.name || 'Adaptive Retail',
+      invitation.role.name,
+      invitationUrl,
+      branchNames,
+    );
+
+    this.logger.log(`Invitation email sent to ${invitation.email}`);
+
     this.logger.log(`Invitation ${invitation.id} created for ${email} in business ${businessId}`);
     return {
       id: invitation.id,
@@ -394,5 +403,86 @@ export class EmployeesService {
       status: invitation.status,
       expiresAt: invitation.expiresAt.toISOString(),
     };
+  }
+
+  async revokeInvitation(
+    actorUserId: string,
+    businessId: string,
+    invitationId: string,
+  ): Promise<{ message: string }> {
+    const invitation = await this.prisma.invitation.findFirst({
+      where: { businessId, id: invitationId },
+    });
+
+    if (!invitation) {
+      throw new NotFoundException('Invitation not found');
+    }
+
+    if (invitation.status !== 'PENDING') {
+      throw new BadRequestException('Can only revoke pending invitations');
+    }
+
+    await this.prisma.invitation.update({
+      where: { id: invitationId },
+      data: { status: 'REVOKED', revokedAt: new Date() },
+    });
+
+    this.logger.log(`Invitation ${invitationId} revoked by user ${actorUserId}`);
+    return { message: 'Invitation revoked successfully' };
+  }
+
+  async resendInvitation(
+    actorUserId: string,
+    businessId: string,
+    invitationId: string,
+  ): Promise<{ message: string }> {
+    const invitation = await this.prisma.invitation.findFirst({
+      where: { businessId, id: invitationId },
+      include: {
+        business: { select: { name: true } },
+        role: { select: { name: true } },
+        invitedBy: {
+          include: {
+            user: { select: { firstName: true, lastName: true } },
+          },
+        },
+      },
+    });
+
+    if (!invitation) {
+      throw new NotFoundException('Invitation not found');
+    }
+
+    if (invitation.status !== 'PENDING') {
+      throw new BadRequestException('Can only resend pending invitations');
+    }
+
+    // Generate new token and extend expiry
+    const token = randomBytes(32).toString('base64url');
+    const tokenHash = createHash('sha256').update(token).digest('hex');
+    const expiresAt = new Date(Date.now() + INVITATION_TTL_DAYS * 86_400_000);
+
+    await this.prisma.invitation.update({
+      where: { id: invitationId },
+      data: { tokenHash, expiresAt },
+    });
+
+    // Send new email
+    const appBaseUrl = this.config.get<string>('APP_BASE_URL');
+    const invitationUrl = `${appBaseUrl}/accept-invitation?token=${token}`;
+    const inviterName = invitation.invitedBy?.user
+      ? userName(invitation.invitedBy.user)
+      : 'A team member';
+
+    await this.email.sendInvitationEmail(
+      invitation.email,
+      inviterName,
+      invitation.business.name,
+      invitation.role.name,
+      invitationUrl,
+    );
+
+    this.logger.log(`Invitation ${invitationId} resent to ${invitation.email} by user ${actorUserId}`);
+    return { message: 'Invitation email resent successfully' };
   }
 }

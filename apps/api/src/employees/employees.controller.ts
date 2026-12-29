@@ -119,4 +119,32 @@ export class EmployeesController {
   ): Promise<EmployeeResponseDto> {
     return this.employeesService.setStatus(businessId, employeeId, dto.status, req.user.userId);
   }
+
+  @Post('invitations/:invitationId/revoke')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Revoke a pending invitation' })
+  @ApiResponse({ status: 200, description: 'Invitation revoked' })
+  @ApiResponse({ status: 404, description: 'Invitation not found' })
+  @ApiResponse({ status: 400, description: 'Invitation already accepted or expired' })
+  async revokeInvitation(
+    @Param('businessId', ParseUUIDPipe) businessId: string,
+    @Param('invitationId', ParseUUIDPipe) invitationId: string,
+    @Req() req: AuthenticatedRequest,
+  ): Promise<{ message: string }> {
+    return this.employeesService.revokeInvitation(req.user.userId, businessId, invitationId);
+  }
+
+  @Post('invitations/:invitationId/resend')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Resend a pending invitation email' })
+  @ApiResponse({ status: 200, description: 'Invitation email resent' })
+  @ApiResponse({ status: 404, description: 'Invitation not found' })
+  @ApiResponse({ status: 400, description: 'Invitation already accepted or expired' })
+  async resendInvitation(
+    @Param('businessId', ParseUUIDPipe) businessId: string,
+    @Param('invitationId', ParseUUIDPipe) invitationId: string,
+    @Req() req: AuthenticatedRequest,
+  ): Promise<{ message: string }> {
+    return this.employeesService.resendInvitation(req.user.userId, businessId, invitationId);
+  }
 }
