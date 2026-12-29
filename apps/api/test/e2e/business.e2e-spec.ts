@@ -26,6 +26,7 @@ function mockPrisma(overrides: Partial<PrismaService> = {}): jest.Mocked<PrismaS
     },
     business: {
       findUnique: jest.fn(),
+      findMany: jest.fn().mockResolvedValue([]),
     },
     subscription: {
       findMany: jest.fn().mockResolvedValue([]),
@@ -33,6 +34,8 @@ function mockPrisma(overrides: Partial<PrismaService> = {}): jest.Mocked<PrismaS
     industryProductType: {
       upsert: jest.fn(),
     },
+    productTemplate: { upsert: jest.fn() },
+    industryBrandReference: { upsert: jest.fn() },
     ...overrides,
   } as unknown as jest.Mocked<PrismaService>;
 }
@@ -45,6 +48,12 @@ async function buildApp(prismaOverride: object): Promise<INestApplication> {
     .useValue({
       ...prismaOverride,
       industryProductType: { upsert: jest.fn() },
+      productTemplate: { upsert: jest.fn() },
+      industryBrandReference: { upsert: jest.fn() },
+      business: {
+        ...((prismaOverride as { business?: object }).business ?? {}),
+        findMany: jest.fn().mockResolvedValue([]),
+      },
     })
     .compile();
 
