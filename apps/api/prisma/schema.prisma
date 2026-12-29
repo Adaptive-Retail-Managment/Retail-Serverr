@@ -1622,6 +1622,8 @@ model Brand {
   businessId String    @db.Uuid
   code       String    @db.VarChar(40)
   name       String    @db.VarChar(160)
+  /** Industry brand reference key from IndustryBrandReference (enforces industry-specific brands) */
+  brandKey   String?   @db.VarChar(80)
   archivedAt DateTime? @db.Timestamptz(6)
   createdAt  DateTime  @default(now()) @db.Timestamptz(6)
   business   Business  @relation(fields: [businessId], references: [id], onDelete: Restrict)
@@ -1630,6 +1632,7 @@ model Brand {
   @@unique([businessId, code])
   @@unique([businessId, id])
   @@index([businessId, name])
+  @@index([businessId, brandKey])
 }
 
 model Category {
@@ -1638,6 +1641,8 @@ model Category {
   parentId   String?    @db.Uuid
   slug       String     @db.VarChar(120)
   name       String     @db.VarChar(160)
+  /** Industry category key from IndustryCategory (enforces industry-specific categories) */
+  categoryKey String?   @db.VarChar(120)
   path       String?    @db.VarChar(500)
   sortOrder  Int        @default(0)
   archivedAt DateTime?  @db.Timestamptz(6)
@@ -1651,6 +1656,7 @@ model Category {
   @@unique([businessId, slug])
   @@unique([businessId, id])
   @@index([businessId, parentId, sortOrder])
+  @@index([businessId, categoryKey])
 }
 
 /**
@@ -1698,6 +1704,27 @@ model IndustryProductType {
 
   @@unique([industry, key])
   @@index([industry, isActive, sortOrder])
+}
+
+/**
+ * Shared, industry-scoped category reference data (e.g. Grocery
+ * "Fresh Produce", Pharmacy "OTC Medicines"). Categories reference rows
+ * by their stable per-industry `key` to enforce industry-specific categorization.
+ */
+model IndustryCategory {
+  id        String       @id @default(uuid(7)) @db.Uuid
+  industry  BusinessType
+  key       String       @db.VarChar(120)
+  name      String       @db.VarChar(160)
+  parentKey String?      @db.VarChar(120)
+  sortOrder Int          @default(0)
+  isActive  Boolean      @default(true)
+  createdAt DateTime     @default(now()) @db.Timestamptz(6)
+  updatedAt DateTime     @updatedAt @db.Timestamptz(6)
+
+  @@unique([industry, key])
+  @@index([industry, parentKey, sortOrder])
+  @@index([industry, isActive])
 }
 
 /**

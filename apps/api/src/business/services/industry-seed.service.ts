@@ -82,6 +82,28 @@ export class IndustrySeedService implements OnApplicationBootstrap {
     }
   }
 
+  /** Seed shared industry categories for every industry (safe to repeat). */
+  async seedSharedCategories(db: Db = this.prisma): Promise<void> {
+    for (const [industry, ref] of Object.entries(INDUSTRY_REFERENCE) as [
+      BusinessType,
+      (typeof INDUSTRY_REFERENCE)[BusinessType],
+    ][]) {
+      for (const cat of ref.categories) {
+        await db.industryCategory.upsert({
+          where: { industry_key: { industry, key: cat.key } },
+          update: {},
+          create: {
+            industry,
+            key: cat.key,
+            name: cat.name,
+            parentKey: cat.parentKey ?? null,
+            sortOrder: cat.sortOrder,
+          },
+        });
+      }
+    }
+  }
+
   /** Seed shared templates for every industry (safe to repeat). */
   async seedSharedTemplates(db: Db = this.prisma): Promise<void> {
     for (const [industry, ref] of Object.entries(INDUSTRY_REFERENCE) as [
@@ -129,11 +151,12 @@ export class IndustrySeedService implements OnApplicationBootstrap {
     for (const cat of ref.categories.filter((c) => !c.parentKey)) {
       const row = await db.category.upsert({
         where: { businessId_slug: { businessId, slug: cat.key } },
-        update: {},
+        update: { categoryKey: cat.key },
         create: {
           businessId,
           slug: cat.key,
           name: cat.name,
+          categoryKey: cat.key,
           path: cat.key,
           sortOrder: cat.sortOrder,
         },
@@ -146,11 +169,12 @@ export class IndustrySeedService implements OnApplicationBootstrap {
       const parentId = parentIdByKey.get(cat.parentKey!);
       await db.category.upsert({
         where: { businessId_slug: { businessId, slug: cat.key } },
-        update: {},
+        update: { categoryKey: cat.key },
         create: {
           businessId,
           slug: cat.key,
           name: cat.name,
+          categoryKey: cat.key,
           parentId: parentId ?? null,
           path: parentId ? `${cat.parentKey}/${cat.key}` : cat.key,
           sortOrder: cat.sortOrder,
@@ -210,12 +234,15 @@ export class IndustrySeedService implements OnApplicationBootstrap {
   /** Backfill every existing business with its industry's starter catalog. */
   async backfillAll(db: Db = this.prisma): Promise<{ businesses: number }> {
     await this.seedSharedProductTypes(db);
+    await this.seedSharedCategories(db);
     await this.seedSharedTemplates(db);
     await this.seedSharedBrandReferences(db);
     const businesses = await db.business.findMany({ select: { id: true, type: true } });
     for (const b of businesses) {
       try {
         await this.seedBusinessCatalog(b.id, b.type, db);
+        await this.backfillCategoryKeys(b.id, b.type, db);
+        await this.backfillBrandKeys(b.id, b.type, db);
       } catch (error) {
         // A business deleted mid-backfill (or any per-business failure) must
         // not abort seeding for the rest.
@@ -225,6 +252,55 @@ export class IndustrySeedService implements OnApplicationBootstrap {
       }
     }
     return { businesses: businesses.length };
+  }
+
+  /**
+   * Backfill brandKey for existing brands that match industry references.
+   * This is safe to run multiple times — it only sets brandKey when a match
+   * is found and the field is currently null.
+   */
+  private async backfillBrandKeys(businessId: string, type: BusinessType, db: Db = this.prisma): Promise<void> {
+    const brands = await db.brand.findMany({
+      where: { businessId, brandKey: null },
+      select: { id: true, name: true },
+    });
+    for (const brand of brands) {
+      const normalizedName = brand.name.toLowerCase().trim();
+      const ref = await db.industryBrandReference.findFirst({
+        where: { industry: type, normalizedName, isActive: true },
+        select: { key: true },
+      });
+      if (ref) {
+        await db.brand.update({
+          where: { id: brand.id },
+          data: { brandKey: ref.key },
+        });
+      }
+    }
+  }
+
+  /**
+   * Backfill categoryKey for existing categories that match industry references.
+   * This is safe to run multiple times — it only sets categoryKey when a match
+   * is found and the field is currently null.
+   */
+  private async backfillCategoryKeys(businessId: string, type: BusinessType, db: Db = this.prisma): Promise<void> {
+    const categories = await db.category.findMany({
+      where: { businessId, categoryKey: null },
+      select: { id: true, slug: true },
+    });
+    for (const category of categories) {
+      const ref = await db.industryCategory.findFirst({
+        where: { industry: type, key: category.slug, isActive: true },
+        select: { key: true },
+      });
+      if (ref) {
+        await db.category.update({
+          where: { id: category.id },
+          data: { categoryKey: ref.key },
+        });
+      }
+    }
   }
 
   /**
