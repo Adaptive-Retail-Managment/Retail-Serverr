@@ -130,7 +130,8 @@ export class RegisterSessionsService {
     const { membership, effective } = await this.effectivePermissions(userId, businessId);
     const canManage =
       membership.isOwner ||
-      hasPermission(effective, 'branch.manage') || hasPermission(effective, 'branch.operations');
+      hasPermission(effective, 'branch.manage') ||
+      hasPermission(effective, 'branch.operations');
     if (!canManage) {
       throw new ForbiddenException('Register configuration permission required');
     }
