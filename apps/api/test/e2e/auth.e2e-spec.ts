@@ -199,7 +199,10 @@ describe('POST /api/v1/auth/register', () => {
   });
 
   it('returns 400 when email field is missing', async () => {
-    app = await buildApp({ user: { findUnique: jest.fn() }, industryProductType: { upsert: jest.fn() } });
+    app = await buildApp({
+      user: { findUnique: jest.fn() },
+      industryProductType: { upsert: jest.fn() },
+    });
 
     const res = await request(app.getHttpServer())
       .post('/api/v1/auth/register')
@@ -215,7 +218,10 @@ describe('POST /api/v1/auth/register', () => {
   });
 
   it('returns 400 when password is shorter than 8 characters', async () => {
-    app = await buildApp({ user: { findUnique: jest.fn() }, industryProductType: { upsert: jest.fn() } });
+    app = await buildApp({
+      user: { findUnique: jest.fn() },
+      industryProductType: { upsert: jest.fn() },
+    });
 
     const res = await request(app.getHttpServer())
       .post('/api/v1/auth/register')
