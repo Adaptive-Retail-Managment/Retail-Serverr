@@ -303,15 +303,15 @@ export class BranchesService {
       businessId: branch.businessId,
       name: branch.name,
       code: branch.code,
-      addressLine1: branch.addressLine1,
-      addressLine2: branch.addressLine2,
-      city: branch.city,
-      region: branch.region,
-      phone: branch.phone,
+      addressLine1: branch.addressLine1 ?? undefined,
+      addressLine2: branch.addressLine2 ?? undefined,
+      city: branch.city ?? undefined,
+      region: branch.region ?? undefined,
+      phone: branch.phone ?? undefined,
       isActive: branch.isActive,
       createdAt: branch.createdAt,
       updatedAt: branch.updatedAt,
-      archivedAt: branch.archivedAt,
+      archivedAt: branch.archivedAt ?? undefined,
     };
   }
 }
