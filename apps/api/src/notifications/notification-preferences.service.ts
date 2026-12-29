@@ -22,12 +22,7 @@ export class NotificationPreferencesService {
    * Update a single notification preference
    * Creates the preference if it doesn't exist
    */
-  async updatePreference(
-    userId: string,
-    channel: string,
-    category: string,
-    isEnabled: boolean,
-  ) {
+  async updatePreference(userId: string, channel: string, category: string, isEnabled: boolean) {
     // Validate channel
     const validChannels = ['IN_APP', 'EMAIL', 'SMS'];
     if (!validChannels.includes(channel)) {

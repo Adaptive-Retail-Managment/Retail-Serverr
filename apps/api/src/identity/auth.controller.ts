@@ -110,7 +110,10 @@ export class AuthController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Change current user password' })
   @ApiResponse({ status: 200, description: 'Password changed successfully' })
-  @ApiResponse({ status: 400, description: 'Invalid current password or new password requirements' })
+  @ApiResponse({
+    status: 400,
+    description: 'Invalid current password or new password requirements',
+  })
   @ApiResponse({ status: 401, description: 'Missing or invalid token' })
   async changePassword(@Req() req: AuthenticatedRequest, @Body() dto: ChangePasswordDto) {
     await this.authService.changePassword(req.user.userId, dto);

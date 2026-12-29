@@ -1,4 +1,10 @@
-import { Injectable, Logger, NotFoundException, ForbiddenException, BadRequestException } from '@nestjs/common';
+import {
+  Injectable,
+  Logger,
+  NotFoundException,
+  ForbiddenException,
+  BadRequestException,
+} from '@nestjs/common';
 import { PrismaService } from '../database/prisma.service';
 import { MembershipService } from '../business/services/membership.service';
 import { EntitlementsService } from '../entitlements/entitlements.service';
@@ -262,21 +268,22 @@ export class BranchesService {
     }
 
     // Check for any historical records that would prevent deletion
-    const [
-      hasSales,
-      hasStockMovements,
-      hasPurchaseOrders,
-      hasEmployeeAssignments,
-      hasExpenses,
-    ] = await Promise.all([
-      this.prisma.sale.count({ where: { branchId } }).then((c) => c > 0),
-      this.prisma.stockMovement.count({ where: { branchId } }).then((c) => c > 0),
-      this.prisma.purchaseOrder.count({ where: { branchId } }).then((c) => c > 0),
-      this.prisma.employeeBranchAssignment.count({ where: { branchId } }).then((c) => c > 0),
-      this.prisma.expense.count({ where: { branchId } }).then((c) => c > 0),
-    ]);
+    const [hasSales, hasStockMovements, hasPurchaseOrders, hasEmployeeAssignments, hasExpenses] =
+      await Promise.all([
+        this.prisma.sale.count({ where: { branchId } }).then((c) => c > 0),
+        this.prisma.stockMovement.count({ where: { branchId } }).then((c) => c > 0),
+        this.prisma.purchaseOrder.count({ where: { branchId } }).then((c) => c > 0),
+        this.prisma.employeeBranchAssignment.count({ where: { branchId } }).then((c) => c > 0),
+        this.prisma.expense.count({ where: { branchId } }).then((c) => c > 0),
+      ]);
 
-    if (hasSales || hasStockMovements || hasPurchaseOrders || hasEmployeeAssignments || hasExpenses) {
+    if (
+      hasSales ||
+      hasStockMovements ||
+      hasPurchaseOrders ||
+      hasEmployeeAssignments ||
+      hasExpenses
+    ) {
       throw new BadRequestException(
         'Cannot delete branch with historical records. Use deactivation instead to preserve history.',
       );
