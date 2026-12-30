@@ -8,6 +8,7 @@ import { DatabaseHealthService } from '../../src/database/database-health.servic
 import { PrismaService } from '../../src/database/prisma.service';
 import { OnboardingService } from '../../src/business/services/onboarding.service';
 import { BusinessOnboardingService } from '../../src/business/services/business-onboarding.service';
+import { IndustrySeedService } from '../../src/business/services/industry-seed.service';
 
 // Mock IndustrySeedService to prevent seeding during e2e tests
 class MockIndustrySeedService {

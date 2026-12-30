@@ -7,6 +7,7 @@ import { AppModule } from '../../src/app.module';
 import { DatabaseHealthService } from '../../src/database/database-health.service';
 import { PrismaService } from '../../src/database/prisma.service';
 import { JwtService } from '../../src/identity/services/jwt.service';
+import { IndustrySeedService } from '../../src/business/services/industry-seed.service';
 
 // Mock IndustrySeedService to prevent seeding during e2e tests
 class MockIndustrySeedService {
