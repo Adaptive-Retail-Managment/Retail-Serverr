@@ -442,6 +442,64 @@ describe('Sales live integration (real PostgreSQL)', () => {
     expect(refunds).toBe(2);
   });
 
+  it('listSales filters by payment method and cashierMembershipId', async () => {
+    const cashSale = (
+      await sell(
+        tokenOwner,
+        branchA,
+        checkout([{ variantId, quantity: 1 }], { idempotencyKey: `sale-${runId}-flt-cash` }),
+      )
+    ).body;
+    const cardSale = (
+      await sell(tokenOwner, branchA, {
+        lines: [{ variantId, quantity: 1 }],
+        payments: [{ method: 'CARD', amount: 50 }],
+        idempotencyKey: `sale-${runId}-flt-card`,
+      })
+    ).body;
+    expect(cardSale.id).toBeTruthy();
+
+    const cashierSale = (
+      await sell(
+        tokenCashier,
+        branchA,
+        checkout([{ variantId, quantity: 1 }], { idempotencyKey: `sale-${runId}-flt-cashier` }),
+      )
+    ).body;
+
+    const list = (qs: string) =>
+      api(tokenOwner).get(`/api/v1/businesses/${businessId}/sales${qs}`);
+
+    const byMethod = await list('?method=CARD&pageSize=100');
+    expect(byMethod.status).toBe(200);
+    const cardIds = byMethod.body.items.map((s: { id: string }) => s.id);
+    expect(cardIds).toContain(cardSale.id);
+    expect(cardIds).not.toContain(cashSale.id);
+    expect(cardIds).not.toContain(cashierSale.id);
+
+    const cashierUser = await prisma.user.findUniqueOrThrow({ where: { email: emailCashier } });
+    const cashierMembership = await prisma.membership.findFirstOrThrow({
+      where: { businessId, userId: cashierUser.id },
+    });
+    const byCashier = await list(`?cashierMembershipId=${cashierMembership.id}&pageSize=100`);
+    expect(byCashier.status).toBe(200);
+    const cashierIds = byCashier.body.items.map((s: { id: string }) => s.id);
+    expect(cashierIds).toEqual([cashierSale.id]);
+
+    // A till-only user (pos.access, no sales.view) sees only their own sales,
+    // and an explicit cashierMembershipId cannot widen that scope.
+    const cashierList = await api(tokenCashier).get(
+      `/api/v1/businesses/${businessId}/sales?pageSize=100`,
+    );
+    expect(cashierList.status).toBe(200);
+    const cashierSees = cashierList.body.items.map((s: { id: string }) => s.id);
+    expect(cashierSees).toEqual([cashierSale.id]);
+    const widened = await api(tokenCashier).get(
+      `/api/v1/businesses/${businessId}/sales?cashierMembershipId=${cashierMembership.id}&pageSize=100`,
+    );
+    expect(widened.body.items.map((s: { id: string }) => s.id)).toEqual([cashierSale.id]);
+  });
+
   it('permissions: cashier can sell at assigned branch, admin cannot sell, isolation holds', async () => {
     // Cashier checkout works at branchA.
     const c = await sell(
