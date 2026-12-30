@@ -280,6 +280,19 @@ describe('PaymentsService.initialize', () => {
     const attempt = [...store.attempts.values()][0]!;
     expect(attempt.status).toBe('FAILED');
   });
+
+  it('throws ConflictException when idempotency key exists with non-PENDING status', async () => {
+    const { service, store } = makeService();
+    // Create an initial attempt
+    await service.initialize('user-1', DTO, 'key-1');
+    // Manually mark it as FAILED to simulate a failed payment
+    const attempt = [...store.attempts.values()][0]!;
+    attempt.status = 'FAILED';
+    // Retry with the same idempotency key should throw ConflictException
+    await expect(service.initialize('user-1', DTO, 'key-1')).rejects.toThrow(
+      ConflictException,
+    );
+  });
 });
 
 describe('PaymentsService.verify', () => {
