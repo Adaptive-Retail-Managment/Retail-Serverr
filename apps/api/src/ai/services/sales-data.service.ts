@@ -27,6 +27,7 @@ export interface SalesSummary {
   endDate: string;
   totalSales: number;
   totalRevenue: number;
+  currency: string;
   averageDailySales: number;
   uniqueProducts: number;
 }
@@ -288,6 +289,10 @@ export class SalesDataService {
       },
     });
 
+    const business = await this.prisma.business.findUniqueOrThrow({
+      where: { id: businessId },
+      select: { defaultCurrency: true },
+    });
     const totalRevenue = sales.reduce((sum, sale) => sum + Number(sale.total), 0);
     const totalSalesCount = sales.length;
     const uniqueProducts = new Set(
@@ -301,6 +306,7 @@ export class SalesDataService {
       endDate: endDate.toISOString().slice(0, 10),
       totalSales: totalSalesCount,
       totalRevenue,
+      currency: business.defaultCurrency,
       averageDailySales: totalSalesCount / days,
       uniqueProducts,
     };

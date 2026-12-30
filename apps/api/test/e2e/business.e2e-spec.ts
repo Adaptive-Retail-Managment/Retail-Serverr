@@ -6,6 +6,20 @@ import { AllExceptionsFilter } from '../../src/common/filters/all-exceptions.fil
 import { AppModule } from '../../src/app.module';
 import { DatabaseHealthService } from '../../src/database/database-health.service';
 import { PrismaService } from '../../src/database/prisma.service';
+import { IndustrySeedService } from '../../src/business/services/industry-seed.service';
+
+// Mock IndustrySeedService to prevent seeding during e2e tests
+class MockIndustrySeedService {
+  async onApplicationBootstrap(): Promise<void> {
+    // No-op for tests
+  }
+  async seedSharedCategories(): Promise<void> {
+    // No-op for tests
+  }
+  async backfillAll(): Promise<{ businesses: number }> {
+    return { businesses: 0 };
+  }
+}
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -47,6 +61,7 @@ async function buildApp(prismaOverride: object): Promise<INestApplication> {
     .overrideProvider(PrismaService)
     .useValue({
       ...prismaOverride,
+      industryCategory: { upsert: jest.fn() },
       industryProductType: { upsert: jest.fn() },
       productTemplate: { upsert: jest.fn() },
       industryBrandReference: { upsert: jest.fn() },
@@ -55,6 +70,8 @@ async function buildApp(prismaOverride: object): Promise<INestApplication> {
         findMany: jest.fn().mockResolvedValue([]),
       },
     })
+    .overrideProvider(IndustrySeedService)
+    .useClass(MockIndustrySeedService)
     .compile();
 
   const app = moduleRef.createNestApplication();

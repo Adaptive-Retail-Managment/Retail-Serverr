@@ -39,7 +39,7 @@ interface AuthenticatedRequest {
 
 /**
  * Owner-facing subscription surface. Read + lifecycle actions only —
- * payment initialization/verification stays under /v1/payments.
+ * payment initialization/verification stays under /api/v1/payments.
  * Every route requires subscription.manage on top of tenant access.
  */
 @ApiTags('subscription')

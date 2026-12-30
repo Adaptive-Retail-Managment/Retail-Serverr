@@ -7,6 +7,20 @@ import { AppModule } from '../../src/app.module';
 import { DatabaseHealthService } from '../../src/database/database-health.service';
 import { PrismaService } from '../../src/database/prisma.service';
 import { JwtService } from '../../src/identity/services/jwt.service';
+import { IndustrySeedService } from '../../src/business/services/industry-seed.service';
+
+// Mock IndustrySeedService to prevent seeding during e2e tests
+class MockIndustrySeedService {
+  async onApplicationBootstrap(): Promise<void> {
+    // No-op for tests
+  }
+  async seedSharedCategories(): Promise<void> {
+    // No-op for tests
+  }
+  async backfillAll(): Promise<{ businesses: number }> {
+    return { businesses: 0 };
+  }
+}
 
 // ---------------------------------------------------------------------------
 // Platform administration e2e — authorization through the real HTTP stack
@@ -21,11 +35,14 @@ async function buildApp(prismaOverride: object): Promise<INestApplication> {
     .overrideProvider(PrismaService)
     .useValue({
       ...prismaOverride,
+      industryCategory: { upsert: jest.fn() },
       industryProductType: { upsert: jest.fn() },
       productTemplate: { upsert: jest.fn() },
       industryBrandReference: { upsert: jest.fn() },
       business: { findMany: jest.fn().mockResolvedValue([]) },
     })
+    .overrideProvider(IndustrySeedService)
+    .useClass(MockIndustrySeedService)
     .compile();
 
   const app = moduleRef.createNestApplication();
@@ -44,8 +61,14 @@ async function makeToken(userId: string): Promise<string> {
     .useValue({ check: jest.fn() })
     .overrideProvider(PrismaService)
     .useValue({
+      industryCategory: { upsert: jest.fn() },
       industryProductType: { upsert: jest.fn() },
+      productTemplate: { upsert: jest.fn() },
+      industryBrandReference: { upsert: jest.fn() },
+      business: { findMany: jest.fn().mockResolvedValue([]) },
     })
+    .overrideProvider(IndustrySeedService)
+    .useClass(MockIndustrySeedService)
     .compile();
 
   const jwtSvc = tmpModule.get(JwtService);

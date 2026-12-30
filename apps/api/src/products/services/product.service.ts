@@ -95,10 +95,46 @@ export class ProductService {
   private async ensureBrand(businessId: string, name: string) {
     const trimmed = name.trim();
     const code = slugify(trimmed).toUpperCase().slice(0, 40);
+    const business = await this.prisma.business.findUnique({
+      where: { id: businessId },
+      select: { type: true },
+    });
+    const normalizedName = trimmed.toLowerCase();
+    const brandRef = business
+      ? await this.prisma.industryBrandReference.findFirst({
+          where: { industry: business.type, normalizedName, isActive: true },
+          select: { key: true },
+        })
+      : null;
+
+    // Resolve an existing business brand by name before falling back to the
+    // derived code. This ensures a manually-created or legacy brand is
+    // validated instead of silently creating a separate custom brand.
+    const existing = await this.prisma.brand.findFirst({
+      where: {
+        businessId,
+        name: { equals: trimmed, mode: 'insensitive' },
+      },
+      select: { id: true, brandKey: true, archivedAt: true },
+    });
+    if (existing) {
+      if (brandRef?.key && existing.brandKey !== brandRef.key) {
+        return this.prisma.brand.update({
+          where: { businessId_id: { businessId, id: existing.id } },
+          data: { name: trimmed, brandKey: brandRef.key },
+          select: { id: true, brandKey: true, archivedAt: true },
+        });
+      }
+      if (existing.archivedAt) {
+        return existing;
+      }
+      return existing;
+    }
+
     return this.prisma.brand.upsert({
       where: { businessId_code: { businessId, code } },
-      update: { name: trimmed },
-      create: { businessId, code, name: trimmed },
+      update: { name: trimmed, brandKey: brandRef?.key ?? undefined },
+      create: { businessId, code, name: trimmed, brandKey: brandRef?.key ?? null },
     });
   }
 
@@ -123,6 +159,77 @@ export class ProductService {
       throw new BadRequestException(`Unknown product type '${trimmed}' for this business`);
     }
     return type.key;
+  }
+
+  /**
+   * Validate that a category belongs to the business's industry by checking
+   * its categoryKey against IndustryCategory. Returns null when categoryId is
+   * unset; rejects categories that don't have a valid industry-specific key.
+   */
+  private async validateCategoryIndustry(businessId: string, categoryId?: string): Promise<void> {
+    if (!categoryId) return;
+    const category = await this.prisma.category.findUnique({
+      where: { businessId_id: { businessId, id: categoryId } },
+      select: { categoryKey: true, archivedAt: true },
+    });
+    if (!category) {
+      throw new BadRequestException('Category does not belong to this business');
+    }
+    if (category.archivedAt) {
+      throw new BadRequestException('Cannot assign an archived category');
+    }
+    if (!category.categoryKey) {
+      throw new BadRequestException('Category must have an industry-specific key');
+    }
+    const business = await this.prisma.business.findUnique({
+      where: { id: businessId },
+      select: { type: true },
+    });
+    if (!business) return;
+    const industryCategory = await this.prisma.industryCategory.findFirst({
+      where: { industry: business.type, key: category.categoryKey, isActive: true },
+      select: { key: true },
+    });
+    if (!industryCategory) {
+      throw new BadRequestException(
+        `Category key '${category.categoryKey}' is not valid for this business's industry`,
+      );
+    }
+  }
+
+  /**
+   * Validate that a brand belongs to the business's industry by checking
+   * its brandKey against IndustryBrandReference. Returns null when brand is
+   * unset; allows custom brands (no brandKey) but validates brandKey when present.
+   */
+  private async validateBrandIndustry(businessId: string, brandId?: string): Promise<void> {
+    if (!brandId) return;
+    const brand = await this.prisma.brand.findUnique({
+      where: { businessId_id: { businessId, id: brandId } },
+      select: { brandKey: true, archivedAt: true },
+    });
+    if (!brand) {
+      throw new BadRequestException('Brand does not belong to this business');
+    }
+    if (brand.archivedAt) {
+      throw new BadRequestException('Cannot assign an archived brand');
+    }
+    // Custom brands without a brandKey are allowed
+    if (!brand.brandKey) return;
+    const business = await this.prisma.business.findUnique({
+      where: { id: businessId },
+      select: { type: true },
+    });
+    if (!business) return;
+    const industryBrand = await this.prisma.industryBrandReference.findFirst({
+      where: { industry: business.type, key: brand.brandKey, isActive: true },
+      select: { key: true },
+    });
+    if (!industryBrand) {
+      throw new BadRequestException(
+        `Brand key '${brand.brandKey}' is not valid for this business's industry`,
+      );
+    }
   }
 
   /**
@@ -558,17 +665,13 @@ export class ProductService {
     });
     if (clash) throw new ConflictException(`SKU '${sku}' already exists in this business`);
 
-    if (dto.categoryId) {
-      const cat = await this.prisma.category.findUnique({
-        where: { businessId_id: { businessId, id: dto.categoryId } },
-        select: { id: true, archivedAt: true },
-      });
-      if (!cat) throw new BadRequestException('Category does not belong to this business');
-      if (cat.archivedAt) throw new BadRequestException('Cannot assign an archived category');
-    }
+    await this.validateCategoryIndustry(businessId, dto.categoryId);
 
     const unit = await this.ensureUnit(businessId, dto.unit);
     const brand = dto.brand?.trim() ? await this.ensureBrand(businessId, dto.brand) : null;
+    if (brand?.id) {
+      await this.validateBrandIndustry(businessId, brand.id);
+    }
     const typeKey = await this.resolveTypeKey(businessId, dto.productTypeKey);
     await this.resolveVariantSkus(businessId, sku, dto.variants ?? []);
     await this.assertSkusAvailable(businessId, sku, dto.variants ?? []);
@@ -691,8 +794,13 @@ export class ProductService {
       // The default variant's SKU is synced inside the transaction below.
     }
 
+    await this.validateCategoryIndustry(businessId, dto.categoryId);
+
     const unit = await this.ensureUnit(businessId, dto.unit);
     const brand = dto.brand?.trim() ? await this.ensureBrand(businessId, dto.brand) : null;
+    if (brand?.id) {
+      await this.validateBrandIndustry(businessId, brand.id);
+    }
     const typeKey = await this.resolveTypeKey(businessId, dto.productTypeKey);
     // The default variant mirrors the product (its SKU IS the product SKU)
     // and is managed through the product fields — exclude it from variant

@@ -299,6 +299,125 @@ describe('Products live integration (real PostgreSQL)', () => {
       .expect(400);
   });
 
+  // -------------------------------------------------- category enforcement
+  it('requires categories to have industry-specific categoryKey', async () => {
+    // Create a category without categoryKey (should fail validation when used)
+    const category = await prisma.category.create({
+      data: {
+        businessId,
+        slug: `custom-cat-${runId}`,
+        name: 'Custom Category',
+        categoryKey: null, // No industry key
+      },
+    });
+
+    // Attempting to use this category should fail
+    await products(tokenOwner, businessId)
+      .create(baseProduct(`SKU-CAT-${runId}`, { categoryId: category.id }))
+      .expect(400);
+  });
+
+  it('accepts categories with valid industry-specific categoryKey', async () => {
+    // Get a seeded category (should have categoryKey)
+    const categories = await prisma.category.findMany({
+      where: { businessId, categoryKey: { not: null } },
+      take: 1,
+    });
+    expect(categories.length).toBeGreaterThan(0);
+
+    const category = categories[0];
+    if (!category) {
+      throw new Error('No category found');
+    }
+
+    const res = await products(tokenOwner, businessId)
+      .create(baseProduct(`SKU-CAT-VALID-${runId}`, { categoryId: category.id }))
+      .expect(201);
+    expect(res.body.categoryId).toBe(category.id);
+  });
+
+  it('rejects cross-industry category usage', async () => {
+    // Get a category from pharmacy business
+    const pharmacyCategories = await prisma.category.findMany({
+      where: { businessId: pharmacyBiz, categoryKey: { not: null } },
+      take: 1,
+    });
+    if (pharmacyCategories.length === 0) {
+      // Seed categories for pharmacy first
+      await prisma.category.create({
+        data: {
+          businessId: pharmacyBiz,
+          slug: 'otc-medicines',
+          name: 'OTC Medicines',
+          categoryKey: 'otc-medicines',
+        },
+      });
+    }
+    const cat = await prisma.category.findFirst({
+      where: { businessId: pharmacyBiz, categoryKey: { not: null } },
+    });
+
+    // Try to use pharmacy category in grocery business (should fail)
+    await products(tokenOwner, businessId)
+      .create(baseProduct(`SKU-CAT-X-${runId}`, { categoryId: cat!.id }))
+      .expect(400);
+  });
+
+  // -------------------------------------------------- brand enforcement
+  it('allows custom brands without brandKey', async () => {
+    const res = await products(tokenOwner, businessId)
+      .create(baseProduct(`SKU-BRAND-CUSTOM-${runId}`, { brand: 'MyCustomBrand' }))
+      .expect(201);
+    expect(res.body.brand).toBe('MyCustomBrand');
+  });
+
+  it('auto-assigns brandKey when brand matches industry reference', async () => {
+    // Get a brand reference from the industry
+    const brandRefs = await prisma.industryBrandReference.findMany({
+      where: { industry: 'GROCERY', isActive: true },
+      take: 1,
+    });
+    if (brandRefs.length > 0) {
+      const brandRef = brandRefs[0];
+      if (!brandRef) {
+        throw new Error('No brand reference found');
+      }
+
+      const res = await products(tokenOwner, businessId)
+        .create(baseProduct(`SKU-BRAND-REF-${runId}`, { brand: brandRef.name }))
+        .expect(201);
+      expect(res.body.brand).toBe(brandRef.name);
+
+      // Verify the brand has brandKey set
+      const brand = await prisma.brand.findFirst({
+        where: { businessId, name: brandRef.name },
+      });
+      expect(brand?.brandKey).toBe(brandRef.key);
+    }
+  });
+
+  it('rejects brandKey from another industry', async () => {
+    // Create a brand with a pharmacy industry brandKey in grocery business
+    const pharmacyBrandRef = await prisma.industryBrandReference.findFirst({
+      where: { industry: 'PHARMACY', isActive: true },
+    });
+    if (pharmacyBrandRef) {
+      const brand = await prisma.brand.create({
+        data: {
+          businessId,
+          code: `PHARMA-${runId}`,
+          name: 'CrossIndustryBrand',
+          brandKey: pharmacyBrandRef.key, // Wrong industry
+        },
+      });
+
+      // Using this brand should fail validation
+      await products(tokenOwner, businessId)
+        .create(baseProduct(`SKU-BRAND-X-${runId}`, { brand: brand.name }))
+        .expect(400);
+    }
+  });
+
   // ------------------------------------------------------------ SKU rules
   it('rejects duplicate product SKU within the business (409)', async () => {
     await products(tokenOwner, businessId)

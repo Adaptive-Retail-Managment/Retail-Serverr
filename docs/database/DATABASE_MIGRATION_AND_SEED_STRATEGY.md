@@ -1,12 +1,13 @@
 # Database migration and seed strategy
 
-**Status:** strategy defined; **no migration has been generated or applied, and no seed script
-exists yet**. Step 3 produced the schema only. This document defines how the baseline is created,
-how later changes are delivered, and what may and may not be seeded.
+**Status:** strategy defined; baseline migration applied; subsequent migrations added. Step 3
+produced the schema only. This document defines how the baseline is created, how later changes are
+delivered, and what may and may not be seeded.
 
 Related: [Prisma schema guide](PRISMA_SCHEMA_GUIDE.md),
 [Inventory and financial integrity](INVENTORY_AND_FINANCIAL_DATA_INTEGRITY.md),
-[Validation and testing](DATABASE_VALIDATION_AND_TESTING.md).
+[Validation and testing](DATABASE_VALIDATION_AND_TESTING.md),
+[Industry enforcement deployment guide](PRODUCTION_DEPLOYMENT_GUIDE_INDUSTRY_ENFORCEMENT.md).
 
 ## 1. Current state
 
