@@ -34,7 +34,7 @@ interface AuthenticatedRequest {
 
 @ApiTags('purchasing')
 @ApiBearerAuth()
-@Controller('api/v1/businesses/:businessId')
+@Controller('v1/businesses/:businessId')
 @UseGuards(JwtAuthGuard, BusinessAccessGuard, PlanFeatureGuard)
 @RequirePlanFeature('purchasing')
 export class PurchasingController {

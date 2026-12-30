@@ -47,7 +47,7 @@ interface AuthenticatedRequest {
  * - OpenAI-backed assistant and retail-intelligence endpoints are NOT yet
  *   implemented. When added they must follow the same guard chain.
  */
-@Controller('api/v1/businesses/:businessId/ai')
+@Controller('v1/businesses/:businessId/ai')
 @UseGuards(JwtAuthGuard, BusinessAccessGuard, PermissionGuard, PlanFeatureGuard)
 @RequirePlanFeature('ai_insights')
 export class AiController {

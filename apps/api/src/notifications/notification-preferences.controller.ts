@@ -9,7 +9,7 @@ interface AuthenticatedRequest {
 }
 
 @ApiTags('notifications')
-@Controller('api/v1/notifications/preferences')
+@Controller('v1/notifications/preferences')
 @UseGuards(JwtAuthGuard)
 @ApiBearerAuth()
 export class NotificationPreferencesController {

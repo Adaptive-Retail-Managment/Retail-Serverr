@@ -43,7 +43,7 @@ interface AuthenticatedRequest {
  */
 @ApiTags('Reports')
 @ApiBearerAuth()
-@Controller('api/v1/businesses/:businessId/reports')
+@Controller('v1/businesses/:businessId/reports')
 @UseGuards(BusinessAccessGuard, PermissionGuard)
 export class ReportsController {
   constructor(private readonly reportsService: ReportsService) {}

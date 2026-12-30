@@ -34,7 +34,7 @@ interface HeaderResponse {
 }
 
 @ApiTags('business')
-@Controller('api/v1/businesses')
+@Controller('v1/businesses')
 export class BusinessController {
   constructor(
     private readonly membershipService: MembershipService,

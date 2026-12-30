@@ -29,11 +29,11 @@ interface MyBusinessEntry {
 }
 
 /**
- * Authenticated-user surface (`/v1/me/*`) — distinct from `/v1/businesses`
+ * Authenticated-user surface (`/api/v1/me/*`) — distinct from `/api/v1/businesses`
  * which is the tenant-scoped resource collection.
  */
 @ApiTags('me')
-@Controller('api/v1/me')
+@Controller('v1/me')
 @UseGuards(JwtAuthGuard)
 @ApiBearerAuth()
 export class MeController {
@@ -74,7 +74,7 @@ export class MeController {
    * Owner portfolio: every business the user belongs to with its plan
    * summary, plus the caller's current multi-business discount resolution.
    * Per-business data stays tenant-scoped — this only aggregates what the
-   * caller already sees via /v1/me/businesses.
+   * caller already sees via /api/v1/me/businesses.
    */
   @Get('portfolio')
   @HttpCode(HttpStatus.OK)

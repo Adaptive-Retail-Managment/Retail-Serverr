@@ -24,7 +24,7 @@ interface AuthenticatedRequest {
 
 @ApiTags('sales')
 @ApiBearerAuth()
-@Controller('api/v1/businesses/:businessId')
+@Controller('v1/businesses/:businessId')
 @UseGuards(JwtAuthGuard, BusinessAccessGuard)
 export class SalesController {
   constructor(private readonly sales: SalesService) {}

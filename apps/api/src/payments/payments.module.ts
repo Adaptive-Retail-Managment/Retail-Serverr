@@ -10,7 +10,7 @@ import { ChapaProvider } from './chapa.provider';
   imports: [BusinessModule],
   controllers: [PaymentsController, SubscriptionController],
   // MultiBusinessDiscountService is provided+exported by BusinessModule so
-  // both the payments flow and /v1/me/* share one instance.
+  // both the payments flow and /api/v1/me/* share one instance.
   providers: [PaymentsService, SubscriptionLifecycleService, ChapaProvider],
 })
 export class PaymentsModule {}

@@ -20,7 +20,7 @@ interface AuthenticatedRequest {
  */
 @ApiTags('finance')
 @ApiBearerAuth()
-@Controller('api/v1/businesses/:businessId/finance')
+@Controller('v1/businesses/:businessId/finance')
 @UseGuards(BusinessAccessGuard, PermissionGuard)
 export class FinanceController {
   constructor(private readonly finance: FinanceService) {}
@@ -48,7 +48,7 @@ export class FinanceController {
  */
 @ApiTags('reports')
 @ApiBearerAuth()
-@Controller('api/v1/businesses/:businessId/reports/finance')
+@Controller('v1/businesses/:businessId/reports/finance')
 @UseGuards(BusinessAccessGuard, PermissionGuard)
 export class FinanceReportsController {
   constructor(private readonly finance: FinanceService) {}

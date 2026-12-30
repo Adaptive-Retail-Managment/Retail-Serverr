@@ -15,7 +15,7 @@ interface WebhookRequest {
 }
 
 @ApiTags('payments')
-@Controller('api/v1/payments')
+@Controller('v1/payments')
 export class PaymentsController {
   constructor(private readonly payments: PaymentsService) {}
 

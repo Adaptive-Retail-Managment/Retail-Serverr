@@ -54,7 +54,7 @@ class BrandReferenceQueryDto {
 }
 
 @ApiTags('products')
-@Controller('api/v1/businesses/:businessId/products')
+@Controller('v1/businesses/:businessId/products')
 @UseGuards(BusinessAccessGuard, PermissionGuard)
 @ApiBearerAuth()
 export class ProductController {
@@ -82,7 +82,7 @@ export class ProductController {
     return this.productService.getSummary(businessId);
   }
 
-  // Category passthrough — the standalone /v1/products/categories routes
+  // Category passthrough — the standalone /api/v1/products/categories routes
   // carry no :businessId param, which BusinessAccessGuard requires. These
   // business-scoped aliases delegate to the same CategoryService.
   @Get('categories')
