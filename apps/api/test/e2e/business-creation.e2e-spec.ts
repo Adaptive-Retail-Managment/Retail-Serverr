@@ -8,7 +8,19 @@ import { DatabaseHealthService } from '../../src/database/database-health.servic
 import { PrismaService } from '../../src/database/prisma.service';
 import { OnboardingService } from '../../src/business/services/onboarding.service';
 import { BusinessOnboardingService } from '../../src/business/services/business-onboarding.service';
-import { IndustrySeedService } from '../../src/business/services/industry-seed.service';
+
+// Mock IndustrySeedService to prevent seeding during e2e tests
+class MockIndustrySeedService {
+  async onApplicationBootstrap(): Promise<void> {
+    // No-op for tests
+  }
+  async seedSharedCategories(): Promise<void> {
+    // No-op for tests
+  }
+  async backfillAll(): Promise<{ businesses: number }> {
+    return { businesses: 0 };
+  }
+}
 
 /**
  * Route-level contract tests for the two business-creation flows:
@@ -42,11 +54,7 @@ async function buildApp(overrides: {
     .overrideProvider(PrismaService)
     .useValue(prismaStub)
     .overrideProvider(IndustrySeedService)
-    .useValue({
-      onApplicationBootstrap: jest.fn().mockResolvedValue(undefined),
-      seedSharedCategories: jest.fn().mockResolvedValue(undefined),
-      backfillAll: jest.fn().mockResolvedValue({ businesses: 0 }),
-    });
+    .useClass(MockIndustrySeedService);
 
   if (overrides.onboarding) {
     builder.overrideProvider(OnboardingService).useValue(overrides.onboarding);
@@ -76,11 +84,7 @@ async function accessToken(): Promise<string> {
       industryProductType: { upsert: jest.fn() },
     })
     .overrideProvider(IndustrySeedService)
-    .useValue({
-      onApplicationBootstrap: jest.fn().mockResolvedValue(undefined),
-      seedSharedCategories: jest.fn().mockResolvedValue(undefined),
-      backfillAll: jest.fn().mockResolvedValue({ businesses: 0 }),
-    })
+    .useClass(MockIndustrySeedService)
     .compile();
   const { JwtService } = await import('../../src/identity/services/jwt.service');
   const token = await tmp.get(JwtService).generateAccessToken('user-1');

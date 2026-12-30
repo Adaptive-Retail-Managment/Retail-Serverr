@@ -7,7 +7,19 @@ import { AppModule } from '../../src/app.module';
 import { DatabaseHealthService } from '../../src/database/database-health.service';
 import { PrismaService } from '../../src/database/prisma.service';
 import { JwtService } from '../../src/identity/services/jwt.service';
-import { IndustrySeedService } from '../../src/business/services/industry-seed.service';
+
+// Mock IndustrySeedService to prevent seeding during e2e tests
+class MockIndustrySeedService {
+  async onApplicationBootstrap(): Promise<void> {
+    // No-op for tests
+  }
+  async seedSharedCategories(): Promise<void> {
+    // No-op for tests
+  }
+  async backfillAll(): Promise<{ businesses: number }> {
+    return { businesses: 0 };
+  }
+}
 
 // ---------------------------------------------------------------------------
 // Platform administration e2e — authorization through the real HTTP stack
@@ -29,11 +41,7 @@ async function buildApp(prismaOverride: object): Promise<INestApplication> {
       business: { findMany: jest.fn().mockResolvedValue([]) },
     })
     .overrideProvider(IndustrySeedService)
-    .useValue({
-      onApplicationBootstrap: jest.fn().mockResolvedValue(undefined),
-      seedSharedCategories: jest.fn().mockResolvedValue(undefined),
-      backfillAll: jest.fn().mockResolvedValue({ businesses: 0 }),
-    })
+    .useClass(MockIndustrySeedService)
     .compile();
 
   const app = moduleRef.createNestApplication();
@@ -59,11 +67,7 @@ async function makeToken(userId: string): Promise<string> {
       business: { findMany: jest.fn().mockResolvedValue([]) },
     })
     .overrideProvider(IndustrySeedService)
-    .useValue({
-      onApplicationBootstrap: jest.fn().mockResolvedValue(undefined),
-      seedSharedCategories: jest.fn().mockResolvedValue(undefined),
-      backfillAll: jest.fn().mockResolvedValue({ businesses: 0 }),
-    })
+    .useClass(MockIndustrySeedService)
     .compile();
 
   const jwtSvc = tmpModule.get(JwtService);
