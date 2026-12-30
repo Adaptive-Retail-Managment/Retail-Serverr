@@ -43,7 +43,9 @@ async function buildApp(overrides: {
     .useValue(prismaStub)
     .overrideProvider(IndustrySeedService)
     .useValue({
-      onApplicationBootstrap: jest.fn(),
+      onApplicationBootstrap: jest.fn().mockResolvedValue(undefined),
+      seedSharedCategories: jest.fn().mockResolvedValue(undefined),
+      backfillAll: jest.fn().mockResolvedValue({ businesses: 0 }),
     });
 
   if (overrides.onboarding) {
@@ -75,7 +77,9 @@ async function accessToken(): Promise<string> {
     })
     .overrideProvider(IndustrySeedService)
     .useValue({
-      onApplicationBootstrap: jest.fn(),
+      onApplicationBootstrap: jest.fn().mockResolvedValue(undefined),
+      seedSharedCategories: jest.fn().mockResolvedValue(undefined),
+      backfillAll: jest.fn().mockResolvedValue({ businesses: 0 }),
     })
     .compile();
   const { JwtService } = await import('../../src/identity/services/jwt.service');

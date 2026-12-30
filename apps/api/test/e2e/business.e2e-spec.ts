@@ -59,7 +59,9 @@ async function buildApp(prismaOverride: object): Promise<INestApplication> {
     })
     .overrideProvider(IndustrySeedService)
     .useValue({
-      onApplicationBootstrap: jest.fn(),
+      onApplicationBootstrap: jest.fn().mockResolvedValue(undefined),
+      seedSharedCategories: jest.fn().mockResolvedValue(undefined),
+      backfillAll: jest.fn().mockResolvedValue({ businesses: 0 }),
     })
     .compile();
 
