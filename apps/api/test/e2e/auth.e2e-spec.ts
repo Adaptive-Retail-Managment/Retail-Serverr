@@ -22,6 +22,7 @@ async function buildApp(prismaOverride: object): Promise<INestApplication> {
     .overrideProvider(PrismaService)
     .useValue({
       ...prismaOverride,
+      industryCategory: { upsert: jest.fn() },
       industryProductType: { upsert: jest.fn() },
       productTemplate: { upsert: jest.fn() },
       industryBrandReference: { upsert: jest.fn() },

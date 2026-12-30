@@ -24,6 +24,7 @@ import { BusinessOnboardingService } from '../../src/business/services/business-
 const prismaStub = {
   user: { findUnique: jest.fn() },
   membership: { findUnique: jest.fn(), findMany: jest.fn().mockResolvedValue([]) },
+  industryCategory: { upsert: jest.fn() },
   industryProductType: { upsert: jest.fn() },
   productTemplate: { upsert: jest.fn() },
   industryBrandReference: { upsert: jest.fn() },

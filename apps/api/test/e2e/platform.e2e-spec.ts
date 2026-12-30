@@ -21,6 +21,7 @@ async function buildApp(prismaOverride: object): Promise<INestApplication> {
     .overrideProvider(PrismaService)
     .useValue({
       ...prismaOverride,
+      industryCategory: { upsert: jest.fn() },
       industryProductType: { upsert: jest.fn() },
       productTemplate: { upsert: jest.fn() },
       industryBrandReference: { upsert: jest.fn() },
@@ -44,6 +45,7 @@ async function makeToken(userId: string): Promise<string> {
     .useValue({ check: jest.fn() })
     .overrideProvider(PrismaService)
     .useValue({
+      industryCategory: { upsert: jest.fn() },
       industryProductType: { upsert: jest.fn() },
       productTemplate: { upsert: jest.fn() },
       industryBrandReference: { upsert: jest.fn() },
