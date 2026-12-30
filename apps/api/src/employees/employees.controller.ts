@@ -38,7 +38,7 @@ interface AuthenticatedRequest {
  * requires the `employees.manage` permission on top of business access.
  */
 @ApiTags('employees')
-@Controller('v1/businesses/:businessId/employees')
+@Controller('api/v1/businesses/:businessId/employees')
 @UseGuards(JwtAuthGuard, BusinessAccessGuard, PermissionGuard, PlanFeatureGuard)
 @RequirePermissions('employees.manage')
 @RequirePlanFeature('employees')

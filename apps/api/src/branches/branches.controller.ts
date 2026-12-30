@@ -21,7 +21,7 @@ interface AuthenticatedRequest {
 }
 
 @ApiTags('branches')
-@Controller('v1/businesses/:businessId/branches')
+@Controller('api/v1/businesses/:businessId/branches')
 @UseGuards(JwtAuthGuard)
 @ApiBearerAuth()
 export class BranchesController {

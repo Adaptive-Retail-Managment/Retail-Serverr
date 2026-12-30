@@ -32,7 +32,7 @@ interface AuthenticatedRequest {
  */
 @ApiTags('expenses')
 @ApiBearerAuth()
-@Controller('v1/businesses/:businessId/expenses')
+@Controller('api/v1/businesses/:businessId/expenses')
 @UseGuards(JwtAuthGuard, BusinessAccessGuard, PermissionGuard, PlanFeatureGuard)
 @RequirePermissions('expenses.manage')
 @RequirePlanFeature('expenses')

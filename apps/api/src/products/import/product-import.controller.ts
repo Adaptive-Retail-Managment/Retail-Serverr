@@ -43,7 +43,7 @@ interface AuthenticatedRequest {
  */
 @ApiTags('products-import')
 @ApiBearerAuth()
-@Controller('v1/businesses/:businessId/import')
+@Controller('api/v1/businesses/:businessId/import')
 @UseGuards(BusinessAccessGuard, PermissionGuard)
 export class ProductImportController {
   constructor(private readonly imports: ProductImportService) {}

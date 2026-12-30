@@ -54,7 +54,7 @@ class BrandReferenceQueryDto {
 }
 
 @ApiTags('products')
-@Controller('v1/businesses/:businessId/products')
+@Controller('api/v1/businesses/:businessId/products')
 @UseGuards(BusinessAccessGuard, PermissionGuard)
 @ApiBearerAuth()
 export class ProductController {

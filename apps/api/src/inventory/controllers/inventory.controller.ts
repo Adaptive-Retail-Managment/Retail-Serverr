@@ -46,7 +46,7 @@ interface AuthenticatedRequest {
  */
 @ApiTags('inventory')
 @ApiBearerAuth()
-@Controller('v1/businesses/:businessId/inventory')
+@Controller('api/v1/businesses/:businessId/inventory')
 @UseGuards(JwtAuthGuard, BusinessAccessGuard)
 export class InventoryController {
   constructor(

@@ -44,7 +44,7 @@ interface AuthenticatedRequest {
  */
 @ApiTags('subscription')
 @ApiBearerAuth()
-@Controller('v1/businesses/:businessId/subscription')
+@Controller('api/v1/businesses/:businessId/subscription')
 @UseGuards(JwtAuthGuard, BusinessAccessGuard, PermissionGuard)
 @RequirePermissions('subscription.manage')
 export class SubscriptionController {

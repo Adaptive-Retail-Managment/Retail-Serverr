@@ -26,7 +26,7 @@ interface AuthenticatedRequest {
  * User.platformRole relation, never business memberships.
  */
 @ApiTags('platform')
-@Controller('v1/platform')
+@Controller('api/v1/platform')
 @UseGuards(PlatformOwnerGuard)
 @ApiBearerAuth()
 export class PlatformController {

@@ -32,7 +32,7 @@ interface AuthenticatedRequest {
 }
 
 @ApiTags('products')
-@Controller('v1/products/brands')
+@Controller('api/v1/products/brands')
 @UseGuards(BusinessAccessGuard, PermissionGuard)
 @ApiBearerAuth()
 export class BrandController {

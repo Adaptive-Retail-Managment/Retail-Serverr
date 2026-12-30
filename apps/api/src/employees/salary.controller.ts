@@ -38,7 +38,7 @@ interface AuthenticatedRequest {
  */
 @ApiTags('employees')
 @ApiBearerAuth()
-@Controller('v1/businesses/:businessId/employees')
+@Controller('api/v1/businesses/:businessId/employees')
 @UseGuards(JwtAuthGuard, BusinessAccessGuard, PermissionGuard, PlanFeatureGuard)
 @RequirePermissions('employees.manage')
 @RequirePlanFeature('employees')

@@ -33,7 +33,7 @@ interface MyBusinessEntry {
  * which is the tenant-scoped resource collection.
  */
 @ApiTags('me')
-@Controller('v1/me')
+@Controller('api/v1/me')
 @UseGuards(JwtAuthGuard)
 @ApiBearerAuth()
 export class MeController {
