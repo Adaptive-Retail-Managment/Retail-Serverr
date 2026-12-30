@@ -325,10 +325,15 @@ describe('Products live integration (real PostgreSQL)', () => {
     });
     expect(categories.length).toBeGreaterThan(0);
 
+    const category = categories[0];
+    if (!category) {
+      throw new Error('No category found');
+    }
+
     const res = await products(tokenOwner, businessId)
-      .create(baseProduct(`SKU-CAT-VALID-${runId}`, { categoryId: categories[0].id }))
+      .create(baseProduct(`SKU-CAT-VALID-${runId}`, { categoryId: category.id }))
       .expect(201);
-    expect(res.body.categoryId).toBe(categories[0].id);
+    expect(res.body.categoryId).toBe(category.id);
   });
 
   it('rejects cross-industry category usage', async () => {
@@ -373,16 +378,21 @@ describe('Products live integration (real PostgreSQL)', () => {
       take: 1,
     });
     if (brandRefs.length > 0) {
+      const brandRef = brandRefs[0];
+      if (!brandRef) {
+        throw new Error('No brand reference found');
+      }
+
       const res = await products(tokenOwner, businessId)
-        .create(baseProduct(`SKU-BRAND-REF-${runId}`, { brand: brandRefs[0].name }))
+        .create(baseProduct(`SKU-BRAND-REF-${runId}`, { brand: brandRef.name }))
         .expect(201);
-      expect(res.body.brand).toBe(brandRefs[0].name);
+      expect(res.body.brand).toBe(brandRef.name);
 
       // Verify the brand has brandKey set
       const brand = await prisma.brand.findFirst({
-        where: { businessId, name: brandRefs[0].name },
+        where: { businessId, name: brandRef.name },
       });
-      expect(brand?.brandKey).toBe(brandRefs[0].key);
+      expect(brand?.brandKey).toBe(brandRef.key);
     }
   });
 
