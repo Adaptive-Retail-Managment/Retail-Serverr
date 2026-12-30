@@ -8,6 +8,7 @@ import { DatabaseHealthService } from '../../src/database/database-health.servic
 import { PrismaService } from '../../src/database/prisma.service';
 import { OnboardingService } from '../../src/business/services/onboarding.service';
 import { BusinessOnboardingService } from '../../src/business/services/business-onboarding.service';
+import { IndustrySeedService } from '../../src/business/services/industry-seed.service';
 
 /**
  * Route-level contract tests for the two business-creation flows:
@@ -39,7 +40,11 @@ async function buildApp(overrides: {
     .overrideProvider(DatabaseHealthService)
     .useValue({ check: jest.fn().mockResolvedValue({ status: 'up', latencyMs: 1 }) })
     .overrideProvider(PrismaService)
-    .useValue(prismaStub);
+    .useValue(prismaStub)
+    .overrideProvider(IndustrySeedService)
+    .useValue({
+      onApplicationBootstrap: jest.fn(),
+    });
 
   if (overrides.onboarding) {
     builder.overrideProvider(OnboardingService).useValue(overrides.onboarding);
@@ -67,6 +72,10 @@ async function accessToken(): Promise<string> {
     .useValue({
       ...prismaStub,
       industryProductType: { upsert: jest.fn() },
+    })
+    .overrideProvider(IndustrySeedService)
+    .useValue({
+      onApplicationBootstrap: jest.fn(),
     })
     .compile();
   const { JwtService } = await import('../../src/identity/services/jwt.service');

@@ -7,6 +7,7 @@ import { CORRELATION_HEADER } from '../../src/common/middleware/request-correlat
 import { AppModule } from '../../src/app.module';
 import { DatabaseHealthService } from '../../src/database/database-health.service';
 import { PrismaService } from '../../src/database/prisma.service';
+import { IndustrySeedService } from '../../src/business/services/industry-seed.service';
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -27,6 +28,10 @@ async function buildApp(prismaOverride: object): Promise<INestApplication> {
       productTemplate: { upsert: jest.fn() },
       industryBrandReference: { upsert: jest.fn() },
       business: { findMany: jest.fn().mockResolvedValue([]) },
+    })
+    .overrideProvider(IndustrySeedService)
+    .useValue({
+      onApplicationBootstrap: jest.fn(),
     })
     .compile();
 

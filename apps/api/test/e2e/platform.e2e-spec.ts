@@ -7,6 +7,7 @@ import { AppModule } from '../../src/app.module';
 import { DatabaseHealthService } from '../../src/database/database-health.service';
 import { PrismaService } from '../../src/database/prisma.service';
 import { JwtService } from '../../src/identity/services/jwt.service';
+import { IndustrySeedService } from '../../src/business/services/industry-seed.service';
 
 // ---------------------------------------------------------------------------
 // Platform administration e2e — authorization through the real HTTP stack
@@ -26,6 +27,10 @@ async function buildApp(prismaOverride: object): Promise<INestApplication> {
       productTemplate: { upsert: jest.fn() },
       industryBrandReference: { upsert: jest.fn() },
       business: { findMany: jest.fn().mockResolvedValue([]) },
+    })
+    .overrideProvider(IndustrySeedService)
+    .useValue({
+      onApplicationBootstrap: jest.fn(),
     })
     .compile();
 
@@ -50,6 +55,10 @@ async function makeToken(userId: string): Promise<string> {
       productTemplate: { upsert: jest.fn() },
       industryBrandReference: { upsert: jest.fn() },
       business: { findMany: jest.fn().mockResolvedValue([]) },
+    })
+    .overrideProvider(IndustrySeedService)
+    .useValue({
+      onApplicationBootstrap: jest.fn(),
     })
     .compile();
 

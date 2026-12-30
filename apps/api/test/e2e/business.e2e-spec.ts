@@ -6,6 +6,7 @@ import { AllExceptionsFilter } from '../../src/common/filters/all-exceptions.fil
 import { AppModule } from '../../src/app.module';
 import { DatabaseHealthService } from '../../src/database/database-health.service';
 import { PrismaService } from '../../src/database/prisma.service';
+import { IndustrySeedService } from '../../src/business/services/industry-seed.service';
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -55,6 +56,10 @@ async function buildApp(prismaOverride: object): Promise<INestApplication> {
         ...((prismaOverride as { business?: object }).business ?? {}),
         findMany: jest.fn().mockResolvedValue([]),
       },
+    })
+    .overrideProvider(IndustrySeedService)
+    .useValue({
+      onApplicationBootstrap: jest.fn(),
     })
     .compile();
 
