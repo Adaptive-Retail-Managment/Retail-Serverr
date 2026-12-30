@@ -145,8 +145,17 @@ export class PaymentsService {
     const existing = await this.prisma.paymentAttempt.findUnique({
       where: { businessId_idempotencyKey: { businessId: dto.businessId, idempotencyKey: key } },
     });
-    if (existing?.checkoutUrl && existing.status === 'PENDING') {
-      return this.toInitializeResponse(existing);
+    if (existing) {
+      // If the existing attempt is still pending, return the checkout URL
+      if (existing.status === 'PENDING' && existing.checkoutUrl) {
+        return this.toInitializeResponse(existing);
+      }
+      // If the attempt is no longer pending (SUCCESS, FAILED, CANCELLED, EXPIRED),
+      // throw a clear error so the frontend knows to retry with a fresh idempotency key
+      throw new ConflictException(
+        `Payment attempt ${existing.id} already exists with status ${existing.status}. ` +
+          `Please check the subscription page for payment status or retry with a new idempotency key.`,
+      );
     }
 
     const user = await this.prisma.user.findUnique({
