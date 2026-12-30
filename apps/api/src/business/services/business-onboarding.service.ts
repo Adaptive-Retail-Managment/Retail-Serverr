@@ -3,6 +3,7 @@ import { BadRequestException, ForbiddenException, Injectable, Logger } from '@ne
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import { CreateBusinessDto } from '../dto/create-business.dto';
+import { UpdateBusinessDto } from '../dto/update-business.dto';
 import { IndustrySeedService } from './industry-seed.service';
 
 export interface CreatedBusiness {
@@ -168,5 +169,43 @@ export class BusinessOnboardingService {
       }
       throw error;
     }
+  }
+
+  /**
+   * Update business information.
+   * Restricted to OWNER members of that business.
+   */
+  async updateBusiness(
+    userId: string,
+    businessId: string,
+    dto: UpdateBusinessDto,
+  ) {
+    const membership = await this.prisma.membership.findFirst({
+      where: {
+        userId,
+        businessId,
+        status: 'ACTIVE',
+        isOwner: true,
+      },
+    });
+
+    if (!membership) {
+      throw new ForbiddenException('Only business owners can update business information');
+    }
+
+    const business = await this.prisma.business.update({
+      where: { id: businessId },
+      data: {
+        ...(dto.name !== undefined && { name: dto.name }),
+        ...(dto.description !== undefined && { description: dto.description }),
+        ...(dto.phone !== undefined && { phone: dto.phone }),
+        ...(dto.email !== undefined && { email: dto.email }),
+        ...(dto.address !== undefined && { address: dto.address }),
+      },
+    });
+
+    this.logger.log(`Business updated: ${businessId} by user ${userId}`);
+
+    return business;
   }
 }

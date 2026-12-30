@@ -22,6 +22,7 @@ import { BusinessContextDto } from './dto/business-context.dto';
 import { CreateBusinessDto } from './dto/create-business.dto';
 import { CreateBusinessOnboardingDto } from './dto/create-business-onboarding.dto';
 import { CreateBranchDto } from './dto/create-branch.dto';
+import { UpdateBusinessDto } from './dto/update-business.dto';
 import { setRefreshCookie, type CookieBearingResponse } from '../identity/auth-cookies';
 import { JwtAuthGuard, Public } from '../identity/guards/jwt-auth.guard';
 
@@ -138,6 +139,23 @@ export class BusinessController {
     @Body() body: { status: 'ACTIVE' | 'SUSPENDED' | 'ARCHIVED' },
   ) {
     return this.onboardingService.updateBusinessStatus(req.user.userId, businessId, body.status);
+  }
+
+  @Patch(':businessId')
+  @UseGuards(JwtAuthGuard, BusinessAccessGuard)
+  @ApiBearerAuth()
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Update business information (OWNER only)' })
+  @ApiResponse({ status: 200, description: 'Business updated' })
+  @ApiResponse({ status: 400, description: 'Validation error' })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  @ApiResponse({ status: 403, description: 'Forbidden - not an owner' })
+  async updateBusiness(
+    @Param('businessId') businessId: string,
+    @Req() req: AuthenticatedRequest,
+    @Body() dto: UpdateBusinessDto,
+  ) {
+    return this.businessOnboardingService.updateBusiness(req.user.userId, businessId, dto);
   }
 
   @Patch('branches/:branchId/status')
