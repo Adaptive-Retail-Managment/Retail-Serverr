@@ -26,11 +26,12 @@ function makePrisma() {
     productAttributeValue: { deleteMany: jest.fn(), create: jest.fn() },
     attributeDefinition: { upsert: jest.fn() },
     unit: { upsert: jest.fn() },
-    brand: { upsert: jest.fn() },
+    brand: { findFirst: jest.fn(), findUnique: jest.fn(), upsert: jest.fn(), update: jest.fn() },
     priceList: { upsert: jest.fn() },
     category: { findUnique: jest.fn(), count: jest.fn() },
     business: { findUnique: jest.fn() },
     industryProductType: { findFirst: jest.fn() },
+    industryBrandReference: { findFirst: jest.fn() },
     $transaction: jest.fn(),
   };
 }
@@ -208,6 +209,27 @@ describe('ProductService', () => {
     await expect(
       service.createProduct(BIZ, { ...DTO, categoryId: 'cat-x' }),
     ).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('rejects an existing brand whose brandKey belongs to another industry', async () => {
+    prisma.product.findUnique.mockResolvedValue(null);
+    prisma.business.findUnique.mockResolvedValue({ type: 'GROCERY' });
+    prisma.industryBrandReference.findFirst.mockResolvedValue(null);
+    prisma.brand.findFirst.mockResolvedValue({
+      id: 'brand-wrong',
+      brandKey: 'pharmacy-brand-key',
+      archivedAt: null,
+    });
+    prisma.brand.findUnique.mockResolvedValue({
+      brandKey: 'pharmacy-brand-key',
+      archivedAt: null,
+    });
+
+    await expect(
+      service.createProduct(BIZ, { ...DTO, brand: 'CrossIndustryBrand' }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+
+    expect(prisma.brand.upsert).not.toHaveBeenCalled();
   });
 
   it('rejects a product SKU already used by a variant', async () => {

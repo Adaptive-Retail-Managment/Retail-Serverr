@@ -106,6 +106,31 @@ export class ProductService {
           select: { key: true },
         })
       : null;
+
+    // Resolve an existing business brand by name before falling back to the
+    // derived code. This ensures a manually-created or legacy brand is
+    // validated instead of silently creating a separate custom brand.
+    const existing = await this.prisma.brand.findFirst({
+      where: {
+        businessId,
+        name: { equals: trimmed, mode: 'insensitive' },
+      },
+      select: { id: true, brandKey: true, archivedAt: true },
+    });
+    if (existing) {
+      if (brandRef?.key && existing.brandKey !== brandRef.key) {
+        return this.prisma.brand.update({
+          where: { businessId_id: { businessId, id: existing.id } },
+          data: { name: trimmed, brandKey: brandRef.key },
+          select: { id: true, brandKey: true, archivedAt: true },
+        });
+      }
+      if (existing.archivedAt) {
+        return existing;
+      }
+      return existing;
+    }
+
     return this.prisma.brand.upsert({
       where: { businessId_code: { businessId, code } },
       update: { name: trimmed, brandKey: brandRef?.key ?? undefined },
