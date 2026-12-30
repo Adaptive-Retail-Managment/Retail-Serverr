@@ -28,6 +28,7 @@
 ## Post-Deployment Verification
 
 ### Database Checks
+
 - [ ] Verify `Category.categoryKey` column exists
 - [ ] Verify `Brand.brandKey` column exists
 - [ ] Verify `IndustryCategory` table exists
@@ -36,6 +37,7 @@
 - [ ] Check for orphaned categoryKey/brandKey values
 
 ### Application Checks
+
 - [ ] Verify application starts successfully
 - [ ] Check application logs for errors
 - [ ] Verify industry seed service runs
@@ -45,6 +47,7 @@
 - [ ] Test product creation with industry brand
 
 ### Monitoring
+
 - [ ] Monitor error rates for 15 minutes
 - [ ] Monitor database performance
 - [ ] Check application response times
@@ -67,8 +70,8 @@
 
 ## Notes
 
-_________________________________________________________________________
+---
 
-_________________________________________________________________________
+---
 
-_________________________________________________________________________
+---

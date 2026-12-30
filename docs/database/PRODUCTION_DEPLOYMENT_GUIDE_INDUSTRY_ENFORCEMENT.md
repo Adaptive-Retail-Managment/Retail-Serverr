@@ -16,6 +16,7 @@ This migration enforces industry-specific categorization and branding across all
 ## Pre-Deployment Checklist
 
 ### 1. Database Backup
+
 ```bash
 # Take a full backup before deployment
 pg_dump -h <production-host> -U <user> -d adaptive_retail > backup_$(date +%Y%m%d_%H%M%S).sql
@@ -25,6 +26,7 @@ pg_restore --list backup_$(date +%Y%m%d_%H%M%S).sql
 ```
 
 ### 2. Verify Migration Status
+
 ```bash
 # Check current migration state
 node apps/api/node_modules/prisma/build/index.js migrate status \
@@ -32,10 +34,12 @@ node apps/api/node_modules/prisma/build/index.js migrate status \
 ```
 
 ### 3. Review Migration Files
+
 - [ ] `apps/api/prisma/migrations/20261230000747_add_industry_category_brand_enforcement/migration.sql`
 - [ ] `apps/api/prisma/migrations/MANUAL_backfill_category_brand_keys.sql`
 
 ### 4. Validate Schema Consistency
+
 ```bash
 # Ensure no drift between schema and migrations
 node apps/api/node_modules/prisma/build/index.js migrate diff \
@@ -48,13 +52,16 @@ node apps/api/node_modules/prisma/build/index.js migrate diff \
 ## Deployment Steps
 
 ### Step 1: Deploy Application Code
+
 Deploy the new application code with:
+
 - Updated schema (`schema.prisma`)
 - Validation logic in `ProductService`
 - Seed service updates in `IndustrySeedService`
 - Integration tests
 
 ### Step 2: Apply Migration
+
 ```bash
 # Set production DATABASE_URL
 export DATABASE_URL="postgresql://<user>:<password>@<host>:<port>/<database>?schema=public"
@@ -65,6 +72,7 @@ node apps/api/node_modules/prisma/build/index.js migrate deploy \
 ```
 
 ### Step 3: Run Backfill Script
+
 ```bash
 # Connect to production database
 psql -h <host> -U <user> -d adaptive_retail
@@ -74,6 +82,7 @@ psql -h <host> -U <user> -d adaptive_retail
 ```
 
 ### Step 4: Verify Backfill Results
+
 ```sql
 -- Check categories with categoryKey populated
 SELECT COUNT(*) as total_categories,
@@ -95,6 +104,7 @@ GROUP BY industry;
 ```
 
 ### Step 5: Verify Application Health
+
 ```bash
 # Check application logs for any errors
 # Verify that industry seed service runs successfully on startup
@@ -104,6 +114,7 @@ GROUP BY industry;
 ## Post-Deployment Verification
 
 ### 1. Database Constraints
+
 ```sql
 -- Verify new columns exist
 \d "Category"
@@ -124,6 +135,7 @@ WHERE indexname IN (
 ```
 
 ### 2. Data Integrity
+
 ```sql
 -- Ensure all categories have valid categoryKey or are custom
 SELECT c.id, c.name, c.categoryKey, b.type
@@ -151,6 +163,7 @@ WHERE br."brandKey" IS NOT NULL
 ```
 
 ### 3. Application Functionality
+
 - [ ] Product creation with valid category succeeds
 - [ ] Product creation with invalid categoryKey fails (400 error)
 - [ ] Product creation with custom brand (no brandKey) succeeds
@@ -162,17 +175,23 @@ WHERE br."brandKey" IS NOT NULL
 If critical issues are detected:
 
 ### Option 1: Application Rollback Only
+
 If the application code has issues but migration is safe:
+
 1. Roll back application code to previous version
 2. The database changes are backward compatible (new columns are nullable)
 
 ### Option 2: Full Rollback
+
 If database migration causes issues:
+
 1. Restore from pre-deployment backup
 2. **WARNING:** This will lose all data changes made after the backup
 
 ### Option 3: Forward Fix
+
 If migration is partially applied:
+
 1. Do NOT attempt to roll back the migration
 2. Write a corrective migration to address the issue
 3. Follow standard migration approval process

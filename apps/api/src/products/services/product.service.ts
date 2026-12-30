@@ -166,7 +166,9 @@ export class ProductService {
       select: { key: true },
     });
     if (!industryCategory) {
-      throw new BadRequestException(`Category key '${category.categoryKey}' is not valid for this business's industry`);
+      throw new BadRequestException(
+        `Category key '${category.categoryKey}' is not valid for this business's industry`,
+      );
     }
   }
 
@@ -199,7 +201,9 @@ export class ProductService {
       select: { key: true },
     });
     if (!industryBrand) {
-      throw new BadRequestException(`Brand key '${brand.brandKey}' is not valid for this business's industry`);
+      throw new BadRequestException(
+        `Brand key '${brand.brandKey}' is not valid for this business's industry`,
+      );
     }
   }
 

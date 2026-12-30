@@ -10,18 +10,21 @@
 ## What Changed
 
 ### Database Schema
+
 - Added `categoryKey` (VARCHAR(120), nullable) to `Category` table
 - Added `brandKey` (VARCHAR(80), nullable) to `Brand` table
 - Created `IndustryCategory` reference table
 - Added indexes for efficient lookups
 
 ### Application Logic
+
 - Added validation in `ProductService` to enforce industry-specific categories
 - Added validation in `ProductService` to enforce industry-specific brands
 - Updated `IndustrySeedService` to seed industry categories
 - Updated `ensureBrand()` to auto-assign `brandKey` when matching industry reference
 
 ### Behavior Changes
+
 1. **Categories:** Must have a `categoryKey` that matches an `IndustryCategory` for the business's industry
 2. **Brands:** Can be custom (no `brandKey`) or reference-based (with `brandKey` matching the business's industry)
 3. **Auto-assignment:** When creating a brand, if the name matches an industry reference, `brandKey` is auto-assigned
@@ -72,9 +75,11 @@ GROUP BY industry;
 ## Testing
 
 Integration tests added in:
+
 - `apps/api/test/integration/products.integration-spec.ts`
 
 Test coverage includes:
+
 - Category with industry-specific key validation
 - Cross-industry category rejection
 - Custom brand allowance

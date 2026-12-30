@@ -259,7 +259,11 @@ export class IndustrySeedService implements OnApplicationBootstrap {
    * This is safe to run multiple times — it only sets brandKey when a match
    * is found and the field is currently null.
    */
-  private async backfillBrandKeys(businessId: string, type: BusinessType, db: Db = this.prisma): Promise<void> {
+  private async backfillBrandKeys(
+    businessId: string,
+    type: BusinessType,
+    db: Db = this.prisma,
+  ): Promise<void> {
     const brands = await db.brand.findMany({
       where: { businessId, brandKey: null },
       select: { id: true, name: true },
@@ -284,7 +288,11 @@ export class IndustrySeedService implements OnApplicationBootstrap {
    * This is safe to run multiple times — it only sets categoryKey when a match
    * is found and the field is currently null.
    */
-  private async backfillCategoryKeys(businessId: string, type: BusinessType, db: Db = this.prisma): Promise<void> {
+  private async backfillCategoryKeys(
+    businessId: string,
+    type: BusinessType,
+    db: Db = this.prisma,
+  ): Promise<void> {
     const categories = await db.category.findMany({
       where: { businessId, categoryKey: null },
       select: { id: true, slug: true },
