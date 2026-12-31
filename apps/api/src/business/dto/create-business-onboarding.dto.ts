@@ -10,6 +10,12 @@ import {
   Matches,
 } from 'class-validator';
 import { Transform } from 'class-transformer';
+import {
+  PASSWORD_MIN_LENGTH,
+  PASSWORD_MAX_LENGTH,
+  PASSWORD_POLICY_PATTERN,
+  PASSWORD_POLICY_MESSAGE,
+} from '../../common/password-policy';
 
 export class CreateBusinessOnboardingDto {
   @ApiProperty({
@@ -74,8 +80,14 @@ export class CreateBusinessOnboardingDto {
     example: 'SecurePassword123!',
   })
   @IsString()
-  @IsNotEmpty()
-  @MinLength(8)
+  @IsNotEmpty({ message: 'Password is required' })
+  @MinLength(PASSWORD_MIN_LENGTH, {
+    message: `Password must be at least ${PASSWORD_MIN_LENGTH} characters`,
+  })
+  @MaxLength(PASSWORD_MAX_LENGTH, {
+    message: `Password must be at most ${PASSWORD_MAX_LENGTH} characters`,
+  })
+  @Matches(PASSWORD_POLICY_PATTERN, { message: PASSWORD_POLICY_MESSAGE })
   ownerPassword!: string;
 
   @ApiProperty({

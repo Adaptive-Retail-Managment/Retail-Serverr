@@ -11,6 +11,7 @@ import {
   Body,
   Patch,
 } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
 import { MembershipService } from './services/membership.service';
 import { OnboardingService } from './services/onboarding.service';
@@ -50,10 +51,12 @@ export class BusinessController {
    */
   @Post('onboarding')
   @Public()
+  @Throttle({ default: { limit: 5, ttl: 60000 } }) // 5 requests per minute
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({ summary: 'Create a new business with owner and default branch' })
   @ApiResponse({ status: 201, description: 'Business created successfully' })
   @ApiResponse({ status: 409, description: 'Email or slug already exists' })
+  @ApiResponse({ status: 429, description: 'Too many requests' })
   async createBusinessOnboarding(
     @Body() dto: CreateBusinessOnboardingDto,
     @Res({ passthrough: true }) res: CookieBearingResponse,

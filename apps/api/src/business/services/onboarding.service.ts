@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { Injectable, Logger, NotFoundException, ConflictException, BadRequestException } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service';
 import { PasswordService } from '../../identity/services/password.service';
 import { SessionService } from '../../identity/services/session.service';
@@ -82,7 +82,7 @@ export class OnboardingService {
       });
 
       if (existingUser) {
-        throw new NotFoundException('Email already registered');
+        throw new ConflictException('Email already registered. Please use a different email or login.');
       }
 
       // Check if phone already exists (required)
@@ -91,7 +91,7 @@ export class OnboardingService {
       });
 
       if (existingPhone) {
-        throw new NotFoundException('Phone number already registered');
+        throw new ConflictException('Phone number already registered. Please use a different phone number.');
       }
 
       // Check if business slug already exists
@@ -100,7 +100,7 @@ export class OnboardingService {
       });
 
       if (existingBusiness) {
-        throw new NotFoundException('Business slug already exists');
+        throw new ConflictException('Business slug already exists. Please choose a different business name.');
       }
 
       // Create user
@@ -168,15 +168,6 @@ export class OnboardingService {
           },
         });
 
-        if (!systemOwnerRole) {
-          throw new Error('System OWNER role not found. Please run seed script.');
-        }
-
-        // Copy permissions from system role
-        const systemPermissions = await tx.rolePermission.findMany({
-          where: { roleId: systemOwnerRole.id },
-        });
-
         ownerRole = await tx.role.create({
           data: {
             businessId: business.id,
@@ -187,13 +178,29 @@ export class OnboardingService {
           },
         });
 
-        // Copy permissions
-        await tx.rolePermission.createMany({
-          data: systemPermissions.map((rp) => ({
-            roleId: ownerRole!.id,
-            permissionId: rp.permissionId,
-          })),
-        });
+        if (systemOwnerRole) {
+          // Copy permissions from system role
+          const systemPermissions = await tx.rolePermission.findMany({
+            where: { roleId: systemOwnerRole.id },
+          });
+
+          // Copy permissions
+          await tx.rolePermission.createMany({
+            data: systemPermissions.map((rp) => ({
+              roleId: ownerRole!.id,
+              permissionId: rp.permissionId,
+            })),
+          });
+        } else {
+          // Fallback: Grant all available permissions to the owner role
+          const allPermissions = await tx.permission.findMany();
+          await tx.rolePermission.createMany({
+            data: allPermissions.map((p) => ({
+              roleId: ownerRole!.id,
+              permissionId: p.id,
+            })),
+          });
+        }
       }
 
       if (!ownerRole) {
@@ -223,10 +230,18 @@ export class OnboardingService {
 
       // Find the selected plan from database
       const plan = await tx.plan.findFirst({
-        where: { code: dto.planCode, status: 'ACTIVE' },
+        where: { code: dto.planCode, status: 'ACTIVE', isPublic: true },
       });
       if (!plan) {
-        throw new NotFoundException(`Plan not found: ${dto.planCode}`);
+        throw new BadRequestException(`Invalid or inactive plan: ${dto.planCode}. Please select a valid subscription plan.`);
+      }
+
+      // Validate billing cycle against available plan prices
+      const planPrice = await tx.planPrice.findFirst({
+        where: { planId: plan.id, billingCycle: dto.billingCycle, isActive: true },
+      });
+      if (!planPrice) {
+        throw new BadRequestException(`Invalid billing cycle ${dto.billingCycle} for plan ${dto.planCode}. Please select a valid billing cycle.`);
       }
 
       // Create subscription with 14-day trial
