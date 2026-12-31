@@ -7,7 +7,11 @@ import {
   RequirePermissions,
 } from '../../business/decorators/require-permissions.decorator';
 import { FinanceService } from '../services/finance.service';
-import { FinanceOverviewQueryDto, FinanceReportQueryDto } from '../dto/finance.dto';
+import {
+  FinanceActivityQueryDto,
+  FinanceOverviewQueryDto,
+  FinanceReportQueryDto,
+} from '../dto/finance.dto';
 
 interface AuthenticatedRequest {
   user: { userId: string };
@@ -106,5 +110,21 @@ export class FinanceReportsController {
   ) {
     const scope = await this.finance.resolveScope(req.user.userId, businessId, query);
     return this.finance.getBranchProfitability(scope);
+  }
+
+  /**
+   * Unified financial activity feed — sales, refunds, expenses, salary and
+   * supplier payments in one chronological list. Read-only aggregation over
+   * the same records the P&L uses; branch-scoped for restricted users.
+   */
+  @Get('activity')
+  @RequireAnyPermissions('reports.view', 'reports.branch')
+  async activity(
+    @Param('businessId') businessId: string,
+    @Query() query: FinanceActivityQueryDto,
+    @Req() req: AuthenticatedRequest,
+  ) {
+    const scope = await this.finance.resolveScope(req.user.userId, businessId, query);
+    return this.finance.getFinancialActivity(scope, query);
   }
 }

@@ -108,3 +108,19 @@ export class FinanceReportQueryDto extends FinanceOverviewQueryDto {
   @Max(100)
   pageSize?: number;
 }
+
+export const FINANCIAL_ACTIVITY_TYPES = [
+  'sale',
+  'refund',
+  'expense',
+  'salary_payment',
+  'supplier_payment',
+] as const;
+
+export class FinanceActivityQueryDto extends FinanceReportQueryDto {
+  @ApiPropertyOptional({ enum: [...FINANCIAL_ACTIVITY_TYPES, 'all'] })
+  @IsOptional()
+  @IsIn([...FINANCIAL_ACTIVITY_TYPES, 'all'])
+  type?: (typeof FINANCIAL_ACTIVITY_TYPES)[number] | 'all';
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(120) q?: string;
+}
