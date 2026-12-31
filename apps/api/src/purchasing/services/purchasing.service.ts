@@ -54,6 +54,14 @@ function poStatus(s: string): string {
   return s.toLowerCase();
 }
 
+const SUPPLIER_INCLUDE = {
+  contacts: {
+    where: { isPrimary: true },
+    take: 1,
+    select: { name: true, isPrimary: true },
+  },
+} as const;
+
 function supplierToDto(s: {
   id: string;
   businessId: string;
@@ -66,6 +74,7 @@ function supplierToDto(s: {
   paymentTermsDays: number | null;
   notes: string | null;
   status: string;
+  contacts?: { name: string; isPrimary: boolean }[];
   createdAt: Date;
   updatedAt: Date;
 }) {
@@ -74,6 +83,7 @@ function supplierToDto(s: {
     businessId: s.businessId,
     code: s.code,
     name: s.name,
+    contactPerson: s.contacts?.find((c) => c.isPrimary)?.name,
     email: s.email ?? undefined,
     phone: s.phone ?? undefined,
     address: s.address ?? undefined,
@@ -253,6 +263,7 @@ export class PurchasingService {
     const [rows, total] = await Promise.all([
       this.prisma.supplier.findMany({
         where,
+        include: SUPPLIER_INCLUDE,
         orderBy: { name: 'asc' },
         skip: (page - 1) * pageSize,
         take: pageSize,
@@ -264,7 +275,10 @@ export class PurchasingService {
 
   async getSupplier(userId: string, businessId: string, supplierId: string) {
     await this.requireView(userId, businessId);
-    const s = await this.prisma.supplier.findFirst({ where: { businessId, id: supplierId } });
+    const s = await this.prisma.supplier.findFirst({
+      where: { businessId, id: supplierId },
+      include: SUPPLIER_INCLUDE,
+    });
     return s ? supplierToDto(s) : null;
   }
 
@@ -294,7 +308,17 @@ export class PurchasingService {
         notes: dto.notes,
       },
     });
-    return supplierToDto(s);
+    const contactName = dto.contactPerson?.trim();
+    if (contactName) {
+      await this.prisma.supplierContact.create({
+        data: { businessId, supplierId: s.id, name: contactName, isPrimary: true },
+      });
+    }
+    const created = await this.prisma.supplier.findFirstOrThrow({
+      where: { businessId, id: s.id },
+      include: SUPPLIER_INCLUDE,
+    });
+    return supplierToDto(created);
   }
 
   async updateSupplier(
@@ -309,17 +333,34 @@ export class PurchasingService {
     }
     const s = await this.prisma.supplier.findFirst({ where: { businessId, id: supplierId } });
     if (!s) throw new NotFoundException('Supplier not found');
-    const updated = await this.prisma.supplier.update({
-      where: { businessId_id: { businessId, id: supplierId } },
-      data: {
-        name: dto.name,
-        email: dto.email,
-        phone: dto.phone,
-        address: dto.address,
-        taxId: dto.taxId,
-        paymentTermsDays: dto.paymentTermsDays,
-        notes: dto.notes,
-      },
+    const updated = await this.prisma.$transaction(async (tx) => {
+      const row = await tx.supplier.update({
+        where: { businessId_id: { businessId, id: supplierId } },
+        data: {
+          name: dto.name,
+          email: dto.email,
+          phone: dto.phone,
+          address: dto.address,
+          taxId: dto.taxId,
+          paymentTermsDays: dto.paymentTermsDays,
+          notes: dto.notes,
+        },
+      });
+      if (dto.contactPerson !== undefined) {
+        const name = dto.contactPerson?.trim() ?? '';
+        await tx.supplierContact.deleteMany({
+          where: { businessId, supplierId, isPrimary: true },
+        });
+        if (name) {
+          await tx.supplierContact.create({
+            data: { businessId, supplierId, name, isPrimary: true },
+          });
+        }
+      }
+      return tx.supplier.findFirstOrThrow({
+        where: { businessId, id: row.id },
+        include: SUPPLIER_INCLUDE,
+      });
     });
     return supplierToDto(updated);
   }
@@ -332,6 +373,7 @@ export class PurchasingService {
     const s = await this.prisma.supplier.update({
       where: { businessId_id: { businessId, id: supplierId } },
       data: { status: status === 'ACTIVE' ? 'ACTIVE' : 'INACTIVE' },
+      include: SUPPLIER_INCLUDE,
     });
     return supplierToDto(s);
   }
@@ -989,7 +1031,15 @@ export class PurchasingService {
   ) {
     const payments = await tx.supplierPayment.findMany({
       where: { businessId, purchaseOrderId, status: 'PAID' },
-      select: { id: true, number: true, amount: true, paidAt: true, method: true },
+      select: {
+        id: true,
+        number: true,
+        amount: true,
+        paidAt: true,
+        method: true,
+        reference: true,
+        notes: true,
+      },
       orderBy: { paidAt: 'asc' },
     });
     const paid = payments.reduce((a, p) => a.plus(p.amount), new Prisma.Decimal(0));
@@ -1011,6 +1061,8 @@ export class PurchasingService {
         amount: num(p.amount),
         paidAt: p.paidAt?.toISOString(),
         method: p.method,
+        reference: p.reference ?? undefined,
+        notes: p.notes ?? undefined,
       })),
     };
   }
