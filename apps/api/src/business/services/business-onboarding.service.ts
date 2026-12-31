@@ -175,11 +175,7 @@ export class BusinessOnboardingService {
    * Update business information.
    * Restricted to OWNER members of that business.
    */
-  async updateBusiness(
-    userId: string,
-    businessId: string,
-    dto: UpdateBusinessDto,
-  ) {
+  async updateBusiness(userId: string, businessId: string, dto: UpdateBusinessDto) {
     const membership = await this.prisma.membership.findFirst({
       where: {
         userId,

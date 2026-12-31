@@ -1,5 +1,11 @@
 import { randomUUID } from 'node:crypto';
-import { Injectable, Logger, NotFoundException, ConflictException, BadRequestException } from '@nestjs/common';
+import {
+  Injectable,
+  Logger,
+  NotFoundException,
+  ConflictException,
+  BadRequestException,
+} from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service';
 import { PasswordService } from '../../identity/services/password.service';
 import { SessionService } from '../../identity/services/session.service';
@@ -82,7 +88,9 @@ export class OnboardingService {
       });
 
       if (existingUser) {
-        throw new ConflictException('Email already registered. Please use a different email or login.');
+        throw new ConflictException(
+          'Email already registered. Please use a different email or login.',
+        );
       }
 
       // Check if phone already exists (required)
@@ -91,7 +99,9 @@ export class OnboardingService {
       });
 
       if (existingPhone) {
-        throw new ConflictException('Phone number already registered. Please use a different phone number.');
+        throw new ConflictException(
+          'Phone number already registered. Please use a different phone number.',
+        );
       }
 
       // Check if business slug already exists
@@ -100,7 +110,9 @@ export class OnboardingService {
       });
 
       if (existingBusiness) {
-        throw new ConflictException('Business slug already exists. Please choose a different business name.');
+        throw new ConflictException(
+          'Business slug already exists. Please choose a different business name.',
+        );
       }
 
       // Create user
@@ -233,7 +245,9 @@ export class OnboardingService {
         where: { code: dto.planCode, status: 'ACTIVE', isPublic: true },
       });
       if (!plan) {
-        throw new BadRequestException(`Invalid or inactive plan: ${dto.planCode}. Please select a valid subscription plan.`);
+        throw new BadRequestException(
+          `Invalid or inactive plan: ${dto.planCode}. Please select a valid subscription plan.`,
+        );
       }
 
       // Validate billing cycle against available plan prices
@@ -241,7 +255,9 @@ export class OnboardingService {
         where: { planId: plan.id, billingCycle: dto.billingCycle, isActive: true },
       });
       if (!planPrice) {
-        throw new BadRequestException(`Invalid billing cycle ${dto.billingCycle} for plan ${dto.planCode}. Please select a valid billing cycle.`);
+        throw new BadRequestException(
+          `Invalid billing cycle ${dto.billingCycle} for plan ${dto.planCode}. Please select a valid billing cycle.`,
+        );
       }
 
       // Create subscription with 14-day trial

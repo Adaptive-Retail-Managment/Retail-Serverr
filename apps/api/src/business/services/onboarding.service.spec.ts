@@ -178,8 +178,15 @@ describe('OnboardingService - Validation', () => {
 
     mockPrisma.$transaction.mockImplementation(async (cb: any) => {
       const tx = {
-        user: { findUnique: mockPrisma.user.findUnique, create: jest.fn().mockResolvedValue({ id: 'user-1' }) },
-        business: { findUnique: mockPrisma.business.findUnique, create: jest.fn().mockResolvedValue({ id: 'biz-1' }), update: jest.fn() },
+        user: {
+          findUnique: mockPrisma.user.findUnique,
+          create: jest.fn().mockResolvedValue({ id: 'user-1' }),
+        },
+        business: {
+          findUnique: mockPrisma.business.findUnique,
+          create: jest.fn().mockResolvedValue({ id: 'biz-1' }),
+          update: jest.fn(),
+        },
         branch: { create: jest.fn().mockResolvedValue({ id: 'branch-1' }) },
         role: { findFirst: jest.fn().mockResolvedValue({ id: 'role-1' }) },
         rolePermission: { findMany: jest.fn().mockResolvedValue([]) },
@@ -208,8 +215,15 @@ describe('OnboardingService - Validation', () => {
 
     mockPrisma.$transaction.mockImplementation(async (cb: any) => {
       const tx = {
-        user: { findUnique: mockPrisma.user.findUnique, create: jest.fn().mockResolvedValue({ id: 'user-1' }) },
-        business: { findUnique: mockPrisma.business.findUnique, create: jest.fn().mockResolvedValue({ id: 'biz-1' }), update: jest.fn() },
+        user: {
+          findUnique: mockPrisma.user.findUnique,
+          create: jest.fn().mockResolvedValue({ id: 'user-1' }),
+        },
+        business: {
+          findUnique: mockPrisma.business.findUnique,
+          create: jest.fn().mockResolvedValue({ id: 'biz-1' }),
+          update: jest.fn(),
+        },
         branch: { create: jest.fn().mockResolvedValue({ id: 'branch-1' }) },
         role: { findFirst: jest.fn().mockResolvedValue({ id: 'role-1' }) },
         rolePermission: { findMany: jest.fn().mockResolvedValue([]) },

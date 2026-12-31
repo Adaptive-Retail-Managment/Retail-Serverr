@@ -178,7 +178,10 @@ export class AuthService {
    * Update user profile information (name, phone)
    * Phone must be unique across all users
    */
-  async updateProfile(userId: string, dto: UpdateProfileDto): Promise<{
+  async updateProfile(
+    userId: string,
+    dto: UpdateProfileDto,
+  ): Promise<{
     id: string;
     email: string;
     phone: string | null;

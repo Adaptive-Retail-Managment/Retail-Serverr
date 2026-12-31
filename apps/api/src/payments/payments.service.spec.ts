@@ -289,9 +289,7 @@ describe('PaymentsService.initialize', () => {
     const attempt = [...store.attempts.values()][0]!;
     attempt.status = 'FAILED';
     // Retry with the same idempotency key should throw ConflictException
-    await expect(service.initialize('user-1', DTO, 'key-1')).rejects.toThrow(
-      ConflictException,
-    );
+    await expect(service.initialize('user-1', DTO, 'key-1')).rejects.toThrow(ConflictException);
   });
 });
 

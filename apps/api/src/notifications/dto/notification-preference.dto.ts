@@ -6,7 +6,9 @@ export class UpdateNotificationPreferenceDto {
   @IsString()
   channel!: string;
 
-  @ApiProperty({ description: 'Notification category (e.g., low_stock, sales_summary, subscription)' })
+  @ApiProperty({
+    description: 'Notification category (e.g., low_stock, sales_summary, subscription)',
+  })
   @IsString()
   category!: string;
 

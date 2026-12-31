@@ -13,16 +13,16 @@ interface AuthenticatedRequest {
 @UseGuards(JwtAuthGuard)
 @ApiBearerAuth()
 export class NotificationPreferencesController {
-  constructor(
-    private readonly notificationPreferencesService: NotificationPreferencesService,
-  ) {}
+  constructor(private readonly notificationPreferencesService: NotificationPreferencesService) {}
 
   @Get()
   @ApiOperation({ summary: 'Get current user notification preferences' })
   @ApiResponse({ status: 200, description: 'Preferences retrieved' })
   @ApiResponse({ status: 401, description: 'Missing or invalid token' })
   async getPreferences(@Req() req: AuthenticatedRequest) {
-    const preferences = await this.notificationPreferencesService.getUserPreferences(req.user.userId);
+    const preferences = await this.notificationPreferencesService.getUserPreferences(
+      req.user.userId,
+    );
     return preferences.map((p) => ({
       id: p.id,
       channel: p.channel,
@@ -38,7 +38,10 @@ export class NotificationPreferencesController {
   @ApiResponse({ status: 200, description: 'Preference updated' })
   @ApiResponse({ status: 400, description: 'Invalid channel or category' })
   @ApiResponse({ status: 401, description: 'Missing or invalid token' })
-  async updatePreference(@Req() req: AuthenticatedRequest, @Body() dto: UpdateNotificationPreferenceDto) {
+  async updatePreference(
+    @Req() req: AuthenticatedRequest,
+    @Body() dto: UpdateNotificationPreferenceDto,
+  ) {
     const preference = await this.notificationPreferencesService.updatePreference(
       req.user.userId,
       dto.channel,
