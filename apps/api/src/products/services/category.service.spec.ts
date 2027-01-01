@@ -318,6 +318,95 @@ describe('CategoryService', () => {
         service.updateCategory('business-1', 'category-1', {}, 'user-1', 'membership-1'),
       ).rejects.toThrow(ConflictException);
     });
+
+    it('should clear parentId when dto.parentId is null', async () => {
+      const businessId = 'business-1';
+      const categoryId = 'category-1';
+
+      mockPrisma.category.findUnique.mockResolvedValue({
+        id: categoryId,
+        businessId,
+        name: 'Phones',
+        slug: 'phones',
+        path: 'Electronics > Phones',
+        sortOrder: 1,
+        parentId: 'parent-1',
+        archivedAt: null,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      });
+      mockPrisma.category.findMany.mockResolvedValue([]);
+      mockPrisma.category.update.mockResolvedValue({
+        id: categoryId,
+        businessId,
+        name: 'Phones',
+        slug: 'phones',
+        path: 'Phones',
+        sortOrder: 1,
+        parentId: null,
+        archivedAt: null,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      });
+      mockPrisma.auditEvent.create.mockResolvedValue({});
+
+      await service.updateCategory(
+        businessId,
+        categoryId,
+        { parentId: null },
+        'user-1',
+        'membership-1',
+      );
+
+      expect(mockPrisma.category.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ parentId: null, path: 'Phones' }),
+        }),
+      );
+    });
+
+    it('should leave parentId unchanged when it is omitted', async () => {
+      const businessId = 'business-1';
+      const categoryId = 'category-1';
+
+      mockPrisma.category.findUnique.mockResolvedValue({
+        id: categoryId,
+        businessId,
+        name: 'Phones',
+        slug: 'phones',
+        path: 'Electronics > Phones',
+        sortOrder: 1,
+        parentId: 'parent-1',
+        archivedAt: null,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      });
+      mockPrisma.category.findMany.mockResolvedValue([]);
+      mockPrisma.category.update.mockResolvedValue({
+        id: categoryId,
+        businessId,
+        name: 'Phones',
+        slug: 'phones',
+        path: 'Electronics > Phones',
+        sortOrder: 2,
+        parentId: 'parent-1',
+        archivedAt: null,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      });
+      mockPrisma.auditEvent.create.mockResolvedValue({});
+
+      await service.updateCategory(
+        businessId,
+        categoryId,
+        { sortOrder: 2 },
+        'user-1',
+        'membership-1',
+      );
+
+      const updateData = mockPrisma.category.update.mock.calls[0]![0].data;
+      expect(updateData.parentId).toBeUndefined();
+    });
   });
 
   describe('archiveCategory', () => {

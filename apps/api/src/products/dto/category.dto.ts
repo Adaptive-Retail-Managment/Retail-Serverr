@@ -63,13 +63,14 @@ export class UpdateCategoryDto {
   name?: string;
 
   @ApiProperty({
-    description: 'Parent category ID (for hierarchical categories)',
+    description: 'Parent category ID (for hierarchical categories). Send null to clear the parent.',
     example: 'parent-uuid-1',
     required: false,
+    nullable: true,
   })
   @IsString()
   @IsOptional()
-  parentId?: string;
+  parentId?: string | null;
 
   @ApiProperty({
     description: 'Sort order for display',
