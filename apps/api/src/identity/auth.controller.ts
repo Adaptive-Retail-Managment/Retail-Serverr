@@ -9,6 +9,7 @@ import {
   Res,
   Get,
   Patch,
+  Query,
   BadRequestException,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
@@ -42,6 +43,18 @@ interface AuthenticatedRequest {
 @Controller('api/v1/auth')
 export class AuthController {
   constructor(private readonly authService: AuthService) {}
+
+  @Get('availability')
+  @Public()
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  @ApiOperation({ summary: 'Check whether an email or phone number is already registered' })
+  @ApiResponse({ status: 200, description: 'Availability flags returned' })
+  async checkAvailability(
+    @Query('email') email?: string,
+    @Query('phone') phone?: string,
+  ): Promise<{ emailTaken: boolean; phoneTaken: boolean }> {
+    return this.authService.checkAvailability({ email, phone });
+  }
 
   @Post('register')
   @Public()

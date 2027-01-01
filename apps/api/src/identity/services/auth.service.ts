@@ -33,6 +33,33 @@ export class AuthService {
   ) {}
 
   /**
+   * Public availability check used on registration blur events.
+   * Returns only booleans — never user profile data.
+   */
+  async checkAvailability(params: {
+    email?: string;
+    phone?: string;
+  }): Promise<{ emailTaken: boolean; phoneTaken: boolean }> {
+    const email = params.email?.trim().toLowerCase();
+    const phone = params.phone?.trim().replace(/\s+/g, '');
+
+    const [existingEmail, existingPhone] = await Promise.all([
+      email
+        ? this.prisma.user.findFirst({
+            where: { email: { equals: email, mode: 'insensitive' } },
+            select: { id: true },
+          })
+        : null,
+      phone ? this.prisma.user.findUnique({ where: { phone }, select: { id: true } }) : null,
+    ]);
+
+    return {
+      emailTaken: Boolean(existingEmail),
+      phoneTaken: Boolean(existingPhone),
+    };
+  }
+
+  /**
    * Register a new user
    * Returns user data without sensitive information
    */
