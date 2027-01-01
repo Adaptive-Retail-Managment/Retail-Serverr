@@ -463,7 +463,7 @@ export class InventoryService {
       const receiptId = randomUUID();
       const occurredAt = new Date();
       const year = occurredAt.getFullYear();
-      
+
       // Auto-generate reference if not provided: REC-YYYY-000001
       const reference =
         dto.reference ??

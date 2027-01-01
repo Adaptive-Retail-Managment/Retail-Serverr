@@ -1,8 +1,4 @@
-import {
-  BadRequestException,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { createHash, randomUUID } from 'crypto';
 import { mkdir, readFile, rm, writeFile } from 'fs/promises';
@@ -90,7 +86,8 @@ export class ExpenseReceiptService {
     const abs = this.resolveKey(key);
     try {
       const data = await readFile(abs);
-      const mimeType = RECEIPT_MIME_BY_EXT[extname(abs).toLowerCase()] ?? 'application/octet-stream';
+      const mimeType =
+        RECEIPT_MIME_BY_EXT[extname(abs).toLowerCase()] ?? 'application/octet-stream';
       return { data, mimeType };
     } catch {
       throw new NotFoundException('Receipt file not found');

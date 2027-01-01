@@ -648,175 +648,180 @@ export class FinanceService {
       : undefined;
 
     const TAKE = 1000;
-    const [sales, refunds, expenses, salaryPayments, supplierPayments, cashEntries, ledgerPayments, business] =
-      await Promise.all([
-        this.prisma.sale.findMany({
-          where: {
-            businessId: scope.businessId,
-            status: 'COMPLETED',
-            ...(tsRange ? { completedAt: tsRange } : {}),
-            ...(branchScope ? { branchId: branchScope } : {}),
-          },
-          select: {
-            id: true,
-            receiptNumber: true,
-            total: true,
-            currency: true,
-            completedAt: true,
-            branchId: true,
-            branch: { select: { name: true } },
-          },
-          orderBy: { completedAt: 'desc' },
-          take: TAKE,
-        }),
-        this.prisma.refund.findMany({
-          where: {
-            businessId: scope.businessId,
-            status: 'COMPLETED',
-            ...(tsRange ? { completedAt: tsRange } : {}),
-            ...(branchScope ? { branchId: branchScope } : {}),
-          },
-          select: {
-            id: true,
-            number: true,
-            amount: true,
-            currency: true,
-            completedAt: true,
-            branchId: true,
-            branch: { select: { name: true } },
-          },
-          orderBy: { completedAt: 'desc' },
-          take: TAKE,
-        }),
-        this.prisma.expense.findMany({
-          where: {
-            businessId: scope.businessId,
-            status: 'ACTIVE',
-            ...(branchScope
-              ? scope.businessWide && !scope.branchId
-                ? { OR: [{ branchId: branchScope }, { branchId: null }] }
-                : { branchId: branchScope }
-              : {}),
-            ...(dateRange ? { expenseDate: dateRange } : {}),
-          },
-          select: {
-            id: true,
-            title: true,
-            category: true,
-            amount: true,
-            currency: true,
-            expenseDate: true,
-            status: true,
-            branchId: true,
-            branch: { select: { name: true } },
-          },
-          orderBy: { expenseDate: 'desc' },
-          take: TAKE,
-        }),
-        scope.businessWide
-          ? this.prisma.salaryPayment.findMany({
-              where: {
-                businessId: scope.businessId,
-                ...(tsRange ? { paidAt: tsRange } : {}),
-              },
-              select: {
-                id: true,
-                amount: true,
-                paidAt: true,
-                method: true,
-                reference: true,
-                salaryRecord: {
-                  select: {
-                    periodKey: true,
-                    periodType: true,
-                    employee: { select: { fullName: true } },
-                  },
+    const [
+      sales,
+      refunds,
+      expenses,
+      salaryPayments,
+      supplierPayments,
+      cashEntries,
+      ledgerPayments,
+      business,
+    ] = await Promise.all([
+      this.prisma.sale.findMany({
+        where: {
+          businessId: scope.businessId,
+          status: 'COMPLETED',
+          ...(tsRange ? { completedAt: tsRange } : {}),
+          ...(branchScope ? { branchId: branchScope } : {}),
+        },
+        select: {
+          id: true,
+          receiptNumber: true,
+          total: true,
+          currency: true,
+          completedAt: true,
+          branchId: true,
+          branch: { select: { name: true } },
+        },
+        orderBy: { completedAt: 'desc' },
+        take: TAKE,
+      }),
+      this.prisma.refund.findMany({
+        where: {
+          businessId: scope.businessId,
+          status: 'COMPLETED',
+          ...(tsRange ? { completedAt: tsRange } : {}),
+          ...(branchScope ? { branchId: branchScope } : {}),
+        },
+        select: {
+          id: true,
+          number: true,
+          amount: true,
+          currency: true,
+          completedAt: true,
+          branchId: true,
+          branch: { select: { name: true } },
+        },
+        orderBy: { completedAt: 'desc' },
+        take: TAKE,
+      }),
+      this.prisma.expense.findMany({
+        where: {
+          businessId: scope.businessId,
+          status: 'ACTIVE',
+          ...(branchScope
+            ? scope.businessWide && !scope.branchId
+              ? { OR: [{ branchId: branchScope }, { branchId: null }] }
+              : { branchId: branchScope }
+            : {}),
+          ...(dateRange ? { expenseDate: dateRange } : {}),
+        },
+        select: {
+          id: true,
+          title: true,
+          category: true,
+          amount: true,
+          currency: true,
+          expenseDate: true,
+          status: true,
+          branchId: true,
+          branch: { select: { name: true } },
+        },
+        orderBy: { expenseDate: 'desc' },
+        take: TAKE,
+      }),
+      scope.businessWide
+        ? this.prisma.salaryPayment.findMany({
+            where: {
+              businessId: scope.businessId,
+              ...(tsRange ? { paidAt: tsRange } : {}),
+            },
+            select: {
+              id: true,
+              amount: true,
+              paidAt: true,
+              method: true,
+              reference: true,
+              salaryRecord: {
+                select: {
+                  periodKey: true,
+                  periodType: true,
+                  employee: { select: { fullName: true } },
                 },
               },
-              orderBy: { paidAt: 'desc' },
-              take: TAKE,
-            })
-          : Promise.resolve([]),
-        this.prisma.supplierPayment.findMany({
-          where: {
-            businessId: scope.businessId,
-            status: 'PAID',
-            ...(tsRange
-              ? {
-                  OR: [
-                    { paidAt: tsRange },
-                    { paidAt: null, createdAt: tsRange },
-                  ],
-                }
-              : {}),
-            ...(branchScope ? { purchaseOrder: { branchId: branchScope } } : {}),
-          },
-          select: {
-            id: true,
-            number: true,
-            amount: true,
-            currency: true,
-            method: true,
-            reference: true,
-            paidAt: true,
-            createdAt: true,
-            supplier: { select: { name: true } },
-            purchaseOrder: {
-              select: {
-                number: true,
-                branchId: true,
-                branch: { select: { name: true } },
-              },
+            },
+            orderBy: { paidAt: 'desc' },
+            take: TAKE,
+          })
+        : Promise.resolve([]),
+      this.prisma.supplierPayment.findMany({
+        where: {
+          businessId: scope.businessId,
+          status: 'PAID',
+          ...(tsRange
+            ? {
+                OR: [{ paidAt: tsRange }, { paidAt: null, createdAt: tsRange }],
+              }
+            : {}),
+          ...(branchScope ? { purchaseOrder: { branchId: branchScope } } : {}),
+        },
+        select: {
+          id: true,
+          number: true,
+          amount: true,
+          currency: true,
+          method: true,
+          reference: true,
+          paidAt: true,
+          createdAt: true,
+          supplier: { select: { name: true } },
+          purchaseOrder: {
+            select: {
+              number: true,
+              branchId: true,
+              branch: { select: { name: true } },
             },
           },
-          orderBy: { paidAt: 'desc' },
-          take: TAKE,
-        }),
-        this.prisma.cashBookEntry.findMany({
-          where: {
-            businessId: scope.businessId,
-            ...(tsRange ? { occurredAt: tsRange } : {}),
-            ...(branchScope ? { branchId: branchScope } : {}),
-          },
-          select: {
-            id: true,
-            direction: true,
-            amount: true,
-            currency: true,
-            reason: true,
-            reference: true,
-            occurredAt: true,
-            branchId: true,
-            branch: { select: { name: true } },
-          },
-          orderBy: { occurredAt: 'desc' },
-          take: TAKE,
-        }),
-        scope.businessWide
-          ? this.prisma.supplierLedgerEntry.findMany({
-              where: {
-                businessId: scope.businessId,
-                kind: 'PAYMENT',
-                ...(tsRange ? { occurredAt: tsRange } : {}),
-              },
-              select: {
-                id: true,
-                amount: true,
-                currency: true,
-                method: true,
-                reference: true,
-                occurredAt: true,
-                supplier: { select: { name: true } },
-              },
-              orderBy: { occurredAt: 'desc' },
-              take: TAKE,
-            })
-          : Promise.resolve([]),
-        this.prisma.business.findUnique({
-          where: { id: scope.businessId },
-          select: { defaultCurrency: true },
-        }),
-      ]);
+        },
+        orderBy: { paidAt: 'desc' },
+        take: TAKE,
+      }),
+      this.prisma.cashBookEntry.findMany({
+        where: {
+          businessId: scope.businessId,
+          ...(tsRange ? { occurredAt: tsRange } : {}),
+          ...(branchScope ? { branchId: branchScope } : {}),
+        },
+        select: {
+          id: true,
+          direction: true,
+          amount: true,
+          currency: true,
+          reason: true,
+          reference: true,
+          occurredAt: true,
+          branchId: true,
+          branch: { select: { name: true } },
+        },
+        orderBy: { occurredAt: 'desc' },
+        take: TAKE,
+      }),
+      scope.businessWide
+        ? this.prisma.supplierLedgerEntry.findMany({
+            where: {
+              businessId: scope.businessId,
+              kind: 'PAYMENT',
+              ...(tsRange ? { occurredAt: tsRange } : {}),
+            },
+            select: {
+              id: true,
+              amount: true,
+              currency: true,
+              method: true,
+              reference: true,
+              occurredAt: true,
+              supplier: { select: { name: true } },
+            },
+            orderBy: { occurredAt: 'desc' },
+            take: TAKE,
+          })
+        : Promise.resolve([]),
+      this.prisma.business.findUnique({
+        where: { id: scope.businessId },
+        select: { defaultCurrency: true },
+      }),
+    ]);
 
     const fallbackCurrency = business?.defaultCurrency ?? 'ETB';
     const money = (v: Prisma.Decimal | number | string) => Number(dec(v).toFixed(2));

@@ -139,9 +139,7 @@ export class MoneyService {
     label: string,
   ) {
     const { effective } = await this.effectivePermissions(userId, businessId);
-    const ok =
-      effective.includes('*') ||
-      permissions.some((p) => hasPermission(effective, p));
+    const ok = effective.includes('*') || permissions.some((p) => hasPermission(effective, p));
     if (!ok) throw new ForbiddenException(`${label} is not permitted`);
     return effective;
   }
@@ -192,12 +190,8 @@ export class MoneyService {
       }),
     ]);
 
-    const totalIn = num(
-      agg.find((a) => a.direction === 'IN')?._sum.amount,
-    );
-    const totalOut = num(
-      agg.find((a) => a.direction === 'OUT')?._sum.amount,
-    );
+    const totalIn = num(agg.find((a) => a.direction === 'IN')?._sum.amount);
+    const totalOut = num(agg.find((a) => a.direction === 'OUT')?._sum.amount);
     return {
       items: rows.map(cashEntryToDto),
       total,
@@ -317,7 +311,13 @@ export class MoneyService {
     const nameById = new Map(suppliers.map((s) => [s.id, s]));
     const bySupplier = new Map<
       string,
-      { supplierId: string; supplierName: string; supplierCode?: string; owed: number; paid: number }
+      {
+        supplierId: string;
+        supplierName: string;
+        supplierCode?: string;
+        owed: number;
+        paid: number;
+      }
     >();
     for (const g of grouped) {
       const cur =

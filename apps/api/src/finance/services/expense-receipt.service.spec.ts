@@ -42,7 +42,11 @@ describe('ExpenseReceiptService', () => {
   it('rejects unsupported content types', async () => {
     const svc = makeService(dir);
     await expect(
-      svc.save('biz-1', 'exp-1', { originalname: 'a.txt', mimetype: 'text/plain', buffer: Buffer.alloc(4) }),
+      svc.save('biz-1', 'exp-1', {
+        originalname: 'a.txt',
+        mimetype: 'text/plain',
+        buffer: Buffer.alloc(4),
+      }),
     ).rejects.toThrow(/JPEG, PNG, WebP/);
   });
 
@@ -60,7 +64,11 @@ describe('ExpenseReceiptService', () => {
   it('rejects extension/content-type mismatches', async () => {
     const svc = makeService(dir);
     await expect(
-      svc.save('biz-1', 'exp-1', { originalname: 'evil.pdf', mimetype: 'image/png', buffer: Buffer.alloc(4) }),
+      svc.save('biz-1', 'exp-1', {
+        originalname: 'evil.pdf',
+        mimetype: 'image/png',
+        buffer: Buffer.alloc(4),
+      }),
     ).rejects.toThrow(/does not match/);
   });
 

@@ -13,13 +13,7 @@ import { FinanceService } from './services/finance.service';
 import { MoneyService } from './services/money.service';
 
 @Module({
-  imports: [
-    IdentityModule,
-    BusinessModule,
-    DatabaseModule,
-    EntitlementsModule,
-    InventoryModule,
-  ],
+  imports: [IdentityModule, BusinessModule, DatabaseModule, EntitlementsModule, InventoryModule],
   controllers: [ExpensesController, FinanceController, FinanceReportsController, MoneyController],
   providers: [ExpensesService, ExpenseReceiptService, FinanceService, MoneyService],
   exports: [FinanceService],
