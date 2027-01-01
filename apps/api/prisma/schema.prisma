@@ -548,6 +548,7 @@ enum PaymentMethod {
   MOBILE_MONEY
   STORE_CREDIT
   MIXED
+  OTHER
 }
 
 enum SalePaymentStatus {
@@ -942,6 +943,8 @@ model Business {
   expenses                 Expense[]
   salaryRecords            SalaryRecord[]
   salaryPayments           SalaryPayment[]
+  cashBookEntries          CashBookEntry[]
+  supplierLedgerEntries    SupplierLedgerEntry[]
 
   @@unique([id, ownerMembershipId])
 }
@@ -1011,6 +1014,7 @@ model Branch {
   recommendations          Recommendation[]
   auditEvents              AuditEvent[]
   expenses                 Expense[]
+  cashBookEntries          CashBookEntry[]
 
   @@unique([businessId, code])
   @@unique([businessId, id])
@@ -1053,6 +1057,8 @@ model Membership {
   recordedExpenses          Expense[]
   createdSalaryRecords      SalaryRecord[]
   recordedSalaryPayments    SalaryPayment[]
+  recordedCashEntries       CashBookEntry[]
+  recordedSupplierLedgerEntries SupplierLedgerEntry[]
 
   @@unique([businessId, userId])
   @@unique([businessId, id])
@@ -2578,6 +2584,7 @@ model Supplier {
   purchaseOrders       PurchaseOrder[]
   invoices             SupplierInvoice[]
   payments             SupplierPayment[]
+  ledgerEntries        SupplierLedgerEntry[]
   batches              InventoryBatch[]
 
   @@unique([businessId, code])
@@ -4445,9 +4452,12 @@ enum ExpenseCategory {
   WATER
   INTERNET
   TRANSPORTATION
+  UTILITIES
+  MAINTENANCE
+  SUPPLIES
+  SALARIES
   MARKETING
   PACKAGING
-  MAINTENANCE
   OFFICE_SUPPLIES
   OTHER
 }
@@ -4472,6 +4482,15 @@ model Expense {
   id                     String           @id @default(uuid(7)) @db.Uuid
   businessId             String           @db.Uuid
   branchId               String?          @db.Uuid
+  /** System-generated unique reference (EXP-…), null on legacy rows. */
+  reference              String?          @db.VarChar(40)
+  /** Optional user-supplied receipt/invoice reference. */
+  receiptRef             String?          @db.VarChar(120)
+  /** Uploaded receipt file — storage key is server-generated, never client input. */
+  receiptFileKey         String?          @db.VarChar(300)
+  receiptFileName        String?          @db.VarChar(300)
+  receiptMimeType        String?          @db.VarChar(120)
+  receiptSize            Int?
   title                  String           @db.VarChar(200)
   category               ExpenseCategory
   amount                 Decimal          @db.Decimal(18, 2)
@@ -4488,6 +4507,7 @@ model Expense {
   recordedBy             Membership?      @relation(fields: [businessId, recordedByMembershipId], references: [businessId, id], onDelete: Restrict)
 
   @@unique([businessId, id])
+  @@unique([businessId, reference])
   @@index([businessId, expenseDate])
   @@index([businessId, branchId, expenseDate])
   @@index([businessId, category])
@@ -4534,4 +4554,71 @@ model SalaryPayment {
   @@unique([businessId, id])
   @@index([businessId, salaryRecordId])
   @@index([businessId, paidAt])
+}
+
+// ---------------------------------------------------------------------------
+// Money management: non-POS cash book entries and standalone supplier
+// payable ledger entries. Both are simple operational records — the cash
+// book tracks money in/out outside POS shifts, and the supplier ledger
+// records amounts owed and payments already made without purchase orders.
+// ---------------------------------------------------------------------------
+
+enum CashEntryDirection {
+  IN
+  OUT
+}
+
+enum SupplierLedgerKind {
+  OWED
+  PAYMENT
+}
+
+model CashBookEntry {
+  id                     String              @id @default(uuid(7)) @db.Uuid
+  businessId             String              @db.Uuid
+  branchId               String              @db.Uuid
+  direction              CashEntryDirection
+  amount                 Decimal             @db.Decimal(18, 2)
+  currency               String              @default("ETB") @db.VarChar(3)
+  /** Client-defined reason code (e.g. owner_deposit, petty_cash). */
+  reason                 String              @db.VarChar(60)
+  occurredAt             DateTime            @db.Timestamptz(6)
+  reference              String              @db.VarChar(40)
+  notes                  String?
+  recordedByMembershipId String?             @db.Uuid
+  createdAt              DateTime            @default(now()) @db.Timestamptz(6)
+  updatedAt              DateTime            @updatedAt @db.Timestamptz(6)
+  business               Business            @relation(fields: [businessId], references: [id], onDelete: Restrict)
+  branch                 Branch              @relation(fields: [businessId, branchId], references: [businessId, id], onDelete: Restrict)
+  recordedBy             Membership?         @relation(fields: [businessId, recordedByMembershipId], references: [businessId, id], onDelete: Restrict)
+
+  @@unique([businessId, id])
+  @@unique([businessId, reference])
+  @@index([businessId, branchId, occurredAt])
+  @@index([businessId, occurredAt])
+}
+
+model SupplierLedgerEntry {
+  id                     String               @id @default(uuid(7)) @db.Uuid
+  businessId             String               @db.Uuid
+  supplierId             String               @db.Uuid
+  kind                   SupplierLedgerKind
+  amount                 Decimal              @db.Decimal(18, 2)
+  currency               String               @default("ETB") @db.VarChar(3)
+  /** Payment method — meaningful for PAYMENT rows only. */
+  method                 PaymentMethod?
+  occurredAt             DateTime             @db.Timestamptz(6)
+  reference              String               @db.VarChar(40)
+  notes                  String?
+  recordedByMembershipId String?              @db.Uuid
+  createdAt              DateTime            @default(now()) @db.Timestamptz(6)
+  updatedAt              DateTime            @updatedAt @db.Timestamptz(6)
+  business               Business             @relation(fields: [businessId], references: [id], onDelete: Restrict)
+  supplier               Supplier             @relation(fields: [businessId, supplierId], references: [businessId, id], onDelete: Restrict)
+  recordedBy             Membership?          @relation(fields: [businessId, recordedByMembershipId], references: [businessId, id], onDelete: Restrict)
+
+  @@unique([businessId, id])
+  @@unique([businessId, reference])
+  @@index([businessId, supplierId, occurredAt])
+  @@index([businessId, occurredAt])
 }

@@ -118,13 +118,31 @@ export class CreateReceiptDto {
   @Type(() => ReceiptLineDto)
   lines!: ReceiptLineDto[];
 
-  @ApiPropertyOptional({ description: 'Supplier delivery / reference note' })
+  @ApiPropertyOptional({ description: 'Auto-generated if blank' })
   @IsOptional()
   @IsString()
   @MaxLength(120)
   reference?: string;
 
   @ApiPropertyOptional() @IsOptional() @IsString() notes?: string;
+
+  @ApiPropertyOptional({ description: 'Receiving reason' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(50)
+  reason?: string;
+
+  @ApiPropertyOptional({ description: 'Optional supplier name or invoice reference' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  supplierReference?: string;
+
+  @ApiPropertyOptional({ description: 'Required when reason is "other"' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(300)
+  otherExplanation?: string;
 
   @ApiPropertyOptional({
     description: 'Client idempotency key — replays return the original result',

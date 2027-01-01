@@ -10,9 +10,12 @@ import {
   Post,
   Query,
   Req,
+  UploadedFile,
   UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
-import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { ApiBearerAuth, ApiConsumes, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../../identity/guards/jwt-auth.guard';
 import { BusinessAccessGuard } from '../../business/guards/business-access.guard';
 import { PermissionGuard } from '../../business/guards/permission.guard';
@@ -77,6 +80,30 @@ export class ExpensesController {
     @Req() req: AuthenticatedRequest,
   ) {
     return this.expenses.update(req.user.userId, businessId, expenseId, dto);
+  }
+
+  @Post(':expenseId/receipt')
+  @HttpCode(HttpStatus.OK)
+  @ApiConsumes('multipart/form-data')
+  @ApiOperation({ summary: 'Upload or replace the receipt file (JPEG/PNG/WebP/PDF, max 5 MB)' })
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: 5 * 1024 * 1024, files: 1 } }))
+  attachReceipt(
+    @Param('businessId', ParseUUIDPipe) businessId: string,
+    @Param('expenseId', ParseUUIDPipe) expenseId: string,
+    @UploadedFile() file: { originalname: string; mimetype: string; buffer: Buffer } | undefined,
+    @Req() req: AuthenticatedRequest,
+  ) {
+    return this.expenses.attachReceipt(req.user.userId, businessId, expenseId, file);
+  }
+
+  @Get(':expenseId/receipt')
+  @ApiOperation({ summary: 'Download the attached receipt (authorized users only)' })
+  getReceipt(
+    @Param('businessId', ParseUUIDPipe) businessId: string,
+    @Param('expenseId', ParseUUIDPipe) expenseId: string,
+    @Req() req: AuthenticatedRequest,
+  ) {
+    return this.expenses.getReceipt(req.user.userId, businessId, expenseId);
   }
 
   @Post(':expenseId/void')

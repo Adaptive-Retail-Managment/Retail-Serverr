@@ -22,7 +22,9 @@ import { ForecastService } from './services/forecast.service';
 import { SalesDataService } from './services/sales-data.service';
 import { MembershipService } from '../business/services/membership.service';
 import { OpenAiService } from './services/openai.service';
+import { FinancialInsightsService } from './services/financial-insights.service';
 import { InsightSummaryDto } from './dto/insight-summary.dto';
+import { FinancialInsightsRequestDto } from './dto/financial-insights.dto';
 import { GenerateForecastDto, GetForecastsQueryDto } from './dto/forecast.dto';
 
 interface AuthenticatedRequest {
@@ -58,6 +60,7 @@ export class AiController {
     private readonly salesData: SalesDataService,
     private readonly membership: MembershipService,
     private readonly openAi: OpenAiService,
+    private readonly financialInsights: FinancialInsightsService,
   ) {}
 
   @Post('insights/ai-summary')
@@ -106,6 +109,27 @@ export class AiController {
       );
       throw new ForbiddenException('You do not have access to this branch');
     }
+  }
+
+  /**
+   * AI financial insights — profitability, expense, branch and cash-flow
+   * observations with practical recommendations. Advisory only: it never
+   * mutates prices, stock, payments or any business record. Uses the same
+   * authorized aggregates as the finance reports; falls back to a
+   * deterministic rule engine when OpenAI is not configured.
+   */
+  @Post('financial-insights')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermissions('ai.insights')
+  async getFinancialInsights(
+    @Param('businessId') businessId: string,
+    @Req() req: AuthenticatedRequest,
+    @Body() dto: FinancialInsightsRequestDto,
+  ) {
+    if (dto.branchId) {
+      await this.assertBranchAccess(req.user.userId, businessId, dto.branchId);
+    }
+    return this.financialInsights.generate(req.user.userId, businessId, dto);
   }
 
   /**

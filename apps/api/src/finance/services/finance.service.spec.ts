@@ -81,6 +81,7 @@ describe('FinanceService.getOverview', () => {
         status: 'RECEIVED',
         supplier: { name: 'Supplier' },
         branch: { name: 'Branch' },
+        createdAt: new Date('2026-12-01'),
       },
     ] as never);
     prisma.supplierPayment.findMany.mockResolvedValue([
@@ -189,6 +190,7 @@ describe('FinanceService reports', () => {
           status: 'RECEIVED',
           supplier: { name: 'S' },
           branch: { name: 'B' },
+          createdAt: new Date('2026-12-01'),
         },
       ] as never)
       .mockResolvedValueOnce([
@@ -201,6 +203,7 @@ describe('FinanceService reports', () => {
           branchId: 'b1',
           supplier: { name: 'Supplier One', code: 'SUP1' },
           branch: { name: 'Branch One' },
+          createdAt: new Date('2026-12-01'),
           supplierPayments: [
             { number: 'SP-1', amount: D(400), paidAt: new Date('2026-12-01'), method: 'CASH' },
           ],
