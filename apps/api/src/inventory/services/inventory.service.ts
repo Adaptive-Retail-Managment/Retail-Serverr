@@ -462,13 +462,36 @@ export class InventoryService {
 
       const receiptId = randomUUID();
       const occurredAt = new Date();
+      const year = occurredAt.getFullYear();
+      
+      // Auto-generate reference if not provided: REC-YYYY-000001
+      const reference =
+        dto.reference ??
+        `REC-${year}-${String(
+          (await tx.stockMovement.count({
+            where: {
+              businessId,
+              type: 'RECEIPT',
+              occurredAt: { gte: new Date(`${year}-01-01T00:00:00Z`) },
+            },
+          })) + 1,
+        ).padStart(6, '0')}`;
+
       const variants = await this.validateVariants(
         tx,
         businessId,
         dto.lines.map((l) => l.variantId),
       );
 
-      const reason = [dto.reference, dto.notes].filter(Boolean).join(' | ') || null;
+      // Build reason from all available fields
+      const reasonParts = [
+        reference,
+        dto.reason,
+        dto.supplierReference,
+        dto.reason === 'other' ? dto.otherExplanation : null,
+        dto.notes,
+      ].filter(Boolean);
+      const reason = reasonParts.join(' | ') || null;
       const results: Record<string, unknown>[] = [];
 
       for (const line of dto.lines) {
@@ -550,7 +573,9 @@ export class InventoryService {
         businessId,
         branchId,
         status: 'completed',
-        reference: dto.reference ?? null,
+        reference,
+        reason: dto.reason ?? null,
+        supplierReference: dto.supplierReference ?? null,
         notes: dto.notes ?? null,
         currency,
         createdBy: userId,

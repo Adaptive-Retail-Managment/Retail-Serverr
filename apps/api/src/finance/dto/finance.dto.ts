@@ -20,9 +20,12 @@ export const EXPENSE_CATEGORIES = [
   'WATER',
   'INTERNET',
   'TRANSPORTATION',
+  'UTILITIES',
+  'MAINTENANCE',
+  'SUPPLIES',
+  'SALARIES',
   'MARKETING',
   'PACKAGING',
-  'MAINTENANCE',
   'OFFICE_SUPPLIES',
   'OTHER',
 ] as const;
@@ -33,6 +36,7 @@ export const EXPENSE_PAYMENT_METHODS: PaymentMethod[] = [
   'BANK_TRANSFER',
   'MOBILE_MONEY',
   'STORE_CREDIT',
+  'OTHER',
 ];
 
 export class ExpenseQueryDto {
@@ -73,6 +77,11 @@ export class CreateExpenseDto {
   @IsOptional()
   @IsUUID()
   branchId?: string;
+  @ApiPropertyOptional({ description: 'Optional receipt/invoice reference entered by the user' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  receiptRef?: string;
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(2000) description?: string;
 }
 
@@ -89,7 +98,82 @@ export class UpdateExpenseDto {
   @IsIn(EXPENSE_PAYMENT_METHODS)
   paymentMethod?: PaymentMethod;
   @ApiPropertyOptional() @IsOptional() @IsUUID() branchId?: string | null;
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(120) receiptRef?: string;
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(2000) description?: string;
+}
+
+// -- Cash book (non-POS cash in/out) --------------------------------------------
+
+export const CASH_ENTRY_DIRECTIONS = ['IN', 'OUT'] as const;
+export type CashEntryDirection = (typeof CASH_ENTRY_DIRECTIONS)[number];
+
+export class CashEntryQueryDto {
+  @ApiPropertyOptional() @IsOptional() @IsUUID() branchId?: string;
+  @ApiPropertyOptional({ enum: CASH_ENTRY_DIRECTIONS })
+  @IsOptional()
+  @IsIn(CASH_ENTRY_DIRECTIONS)
+  direction?: CashEntryDirection | 'all';
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(60) reason?: string;
+  @ApiPropertyOptional() @IsOptional() @IsDateString() from?: string;
+  @ApiPropertyOptional() @IsOptional() @IsDateString() to?: string;
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(120) q?: string;
+  @ApiPropertyOptional() @IsOptional() @Type(() => Number) @IsNumber() @Min(1) page?: number;
+  @ApiPropertyOptional()
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(1)
+  @Max(100)
+  pageSize?: number;
+}
+
+export class CreateCashEntryDto {
+  @ApiProperty() @IsUUID() branchId!: string;
+  @ApiProperty({ enum: CASH_ENTRY_DIRECTIONS })
+  @IsIn(CASH_ENTRY_DIRECTIONS)
+  direction!: CashEntryDirection;
+  @ApiProperty() @Type(() => Number) @IsNumber() @Min(0.01) amount!: number;
+  @ApiProperty() @IsString() @MinLength(2) @MaxLength(60) reason!: string;
+  @ApiPropertyOptional() @IsDateString() occurredAt?: string;
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(500) notes?: string;
+}
+
+// -- Supplier payable ledger (amounts owed + payments already made) --------------
+
+export const SUPPLIER_LEDGER_KINDS = ['OWED', 'PAYMENT'] as const;
+export type SupplierLedgerKind = (typeof SUPPLIER_LEDGER_KINDS)[number];
+
+export class SupplierLedgerQueryDto {
+  @ApiPropertyOptional() @IsOptional() @IsUUID() supplierId?: string;
+  @ApiPropertyOptional({ enum: [...SUPPLIER_LEDGER_KINDS, 'all'] })
+  @IsOptional()
+  @IsIn([...SUPPLIER_LEDGER_KINDS, 'all'])
+  kind?: SupplierLedgerKind | 'all';
+  @ApiPropertyOptional() @IsOptional() @IsDateString() from?: string;
+  @ApiPropertyOptional() @IsOptional() @IsDateString() to?: string;
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(120) q?: string;
+  @ApiPropertyOptional() @IsOptional() @Type(() => Number) @IsNumber() @Min(1) page?: number;
+  @ApiPropertyOptional()
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(1)
+  @Max(100)
+  pageSize?: number;
+}
+
+export class CreateSupplierLedgerDto {
+  @ApiProperty() @IsUUID() supplierId!: string;
+  @ApiProperty({ enum: SUPPLIER_LEDGER_KINDS })
+  @IsIn(SUPPLIER_LEDGER_KINDS)
+  kind!: SupplierLedgerKind;
+  @ApiProperty() @Type(() => Number) @IsNumber() @Min(0.01) amount!: number;
+  @ApiPropertyOptional({ enum: EXPENSE_PAYMENT_METHODS })
+  @IsOptional()
+  @IsIn(EXPENSE_PAYMENT_METHODS)
+  method?: PaymentMethod;
+  @ApiPropertyOptional() @IsDateString() occurredAt?: string;
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(500) notes?: string;
 }
 
 export class FinanceOverviewQueryDto {
@@ -115,6 +199,8 @@ export const FINANCIAL_ACTIVITY_TYPES = [
   'expense',
   'salary_payment',
   'supplier_payment',
+  'cash_in',
+  'cash_out',
 ] as const;
 
 export class FinanceActivityQueryDto extends FinanceReportQueryDto {

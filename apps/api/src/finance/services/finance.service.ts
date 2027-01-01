@@ -648,7 +648,7 @@ export class FinanceService {
       : undefined;
 
     const TAKE = 1000;
-    const [sales, refunds, expenses, salaryPayments, supplierPayments, business] =
+    const [sales, refunds, expenses, salaryPayments, supplierPayments, cashEntries, ledgerPayments, business] =
       await Promise.all([
         this.prisma.sale.findMany({
           where: {
@@ -772,6 +772,46 @@ export class FinanceService {
           orderBy: { paidAt: 'desc' },
           take: TAKE,
         }),
+        this.prisma.cashBookEntry.findMany({
+          where: {
+            businessId: scope.businessId,
+            ...(tsRange ? { occurredAt: tsRange } : {}),
+            ...(branchScope ? { branchId: branchScope } : {}),
+          },
+          select: {
+            id: true,
+            direction: true,
+            amount: true,
+            currency: true,
+            reason: true,
+            reference: true,
+            occurredAt: true,
+            branchId: true,
+            branch: { select: { name: true } },
+          },
+          orderBy: { occurredAt: 'desc' },
+          take: TAKE,
+        }),
+        scope.businessWide
+          ? this.prisma.supplierLedgerEntry.findMany({
+              where: {
+                businessId: scope.businessId,
+                kind: 'PAYMENT',
+                ...(tsRange ? { occurredAt: tsRange } : {}),
+              },
+              select: {
+                id: true,
+                amount: true,
+                currency: true,
+                method: true,
+                reference: true,
+                occurredAt: true,
+                supplier: { select: { name: true } },
+              },
+              orderBy: { occurredAt: 'desc' },
+              take: TAKE,
+            })
+          : Promise.resolve([]),
         this.prisma.business.findUnique({
           where: { id: scope.businessId },
           select: { defaultCurrency: true },
@@ -863,6 +903,34 @@ export class FinanceService {
         branchId: p.purchaseOrder?.branchId ?? null,
         branchName: p.purchaseOrder?.branch?.name,
         at: (p.paidAt ?? p.createdAt).toISOString(),
+      });
+    }
+    for (const c of cashEntries) {
+      const isIn = c.direction === 'IN';
+      entries.push({
+        id: `cash_entry:${c.id}`,
+        kind: isIn ? 'cash_in' : 'cash_out',
+        label: `Cash ${isIn ? 'in' : 'out'} — ${c.reason}`,
+        reference: c.reference,
+        amount: isIn ? money(c.amount) : -money(c.amount),
+        currency: c.currency,
+        status: 'RECORDED',
+        branchId: c.branchId,
+        branchName: c.branch?.name,
+        at: c.occurredAt.toISOString(),
+      });
+    }
+    for (const l of ledgerPayments) {
+      entries.push({
+        id: `supplier_ledger:${l.id}`,
+        kind: 'supplier_payment',
+        label: `Supplier payment — ${l.supplier.name}`,
+        reference: l.reference,
+        amount: -money(l.amount),
+        currency: l.currency,
+        status: 'RECORDED',
+        branchId: null,
+        at: l.occurredAt.toISOString(),
       });
     }
 
