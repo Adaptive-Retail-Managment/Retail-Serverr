@@ -131,7 +131,9 @@ describe('EntitlementsService.assertFeature', () => {
       svc(makePrisma(starter)).assertFeature(BUSINESS, 'ai_insights'),
     ).rejects.toBeInstanceOf(ForbiddenException);
     // Growth includes ai_insights under the corrected entitlement map.
-    await expect(svc(makePrisma(sub())).assertFeature(BUSINESS, 'ai_insights')).resolves.toBeUndefined();
+    await expect(
+      svc(makePrisma(sub())).assertFeature(BUSINESS, 'ai_insights'),
+    ).resolves.toBeUndefined();
   });
 });
 
