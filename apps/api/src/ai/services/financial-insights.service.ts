@@ -75,7 +75,10 @@ interface Facts {
     operatingExpenses: number;
     netProfit: number;
   }[];
-  supplierOutstanding: { totalOutstanding: number; suppliers: { name: string; outstanding: number }[] };
+  supplierOutstanding: {
+    totalOutstanding: number;
+    suppliers: { name: string; outstanding: number }[];
+  };
   salaryOutstanding: number | null;
 }
 
@@ -278,11 +281,7 @@ export class FinancialInsightsService {
   ): Promise<{ summary: string; recommendations: FinancialInsightRecommendation[] } | null> {
     if (!this.openAi.isAvailable()) return null;
     try {
-      const raw = await this.openAi.createCompletion(
-        SYSTEM_PROMPT,
-        JSON.stringify(facts),
-        true,
-      );
+      const raw = await this.openAi.createCompletion(SYSTEM_PROMPT, JSON.stringify(facts), true);
       const parsed = this.openAi.parseJsonResponse<unknown>(raw);
       const result = this.sanitizeAiResponse(parsed);
       if (!result) {
@@ -395,7 +394,11 @@ export class FinancialInsightsService {
           'thin-margin',
           'Thin net margin',
           `Net operating profit is only ${netMargin.toFixed(1)}% of revenue (${money(p.netOperatingProfit)}).`,
-          { revenue: money(p.revenue), netOperatingProfit: money(p.netOperatingProfit), netMarginPct: Number(netMargin.toFixed(1)) },
+          {
+            revenue: money(p.revenue),
+            netOperatingProfit: money(p.netOperatingProfit),
+            netMarginPct: Number(netMargin.toFixed(1)),
+          },
           'Small cost increases or discounting can quickly turn a thin margin into a loss.',
           'Check whether recent discounts or supplier cost changes eroded margin; renegotiate key costs or adjust pricing.',
           'estimate',
@@ -411,7 +414,11 @@ export class FinancialInsightsService {
           change < 0 ? 'revenue-down' : 'revenue-up',
           change < 0 ? 'Revenue declining' : 'Revenue growing',
           `Revenue moved ${change.toFixed(0)}% versus the previous period (${money(p.revenue)} vs ${money(prev.revenue)}).`,
-          { currentRevenue: money(p.revenue), previousRevenue: money(prev.revenue), changePct: Number(change.toFixed(1)) },
+          {
+            currentRevenue: money(p.revenue),
+            previousRevenue: money(prev.revenue),
+            changePct: Number(change.toFixed(1)),
+          },
           change < 0
             ? 'A sustained drop signals weakening demand or stockouts worth investigating.'
             : 'Growth is positive — check whether stock and staffing can keep up.',
@@ -430,7 +437,12 @@ export class FinancialInsightsService {
         'expense-spike',
         'One expense category dominates',
         `"${topExpense.category}" accounts for ${money(topExpense.total)} — over a quarter of revenue.`,
-        { category: topExpense.category, total: money(topExpense.total), revenue: money(p.revenue), sharePct: Number(((topExpense.total / p.revenue) * 100).toFixed(1)) },
+        {
+          category: topExpense.category,
+          total: money(topExpense.total),
+          revenue: money(p.revenue),
+          sharePct: Number(((topExpense.total / p.revenue) * 100).toFixed(1)),
+        },
         'A single cost category this large leaves little room for error if it rises further.',
         'Confirm the expense is necessary and recurring; look for a cheaper supplier, plan, or payment timing.',
         'verified',
@@ -443,7 +455,11 @@ export class FinancialInsightsService {
         'refund-rate',
         'High refund rate',
         `Refunds total ${money(p.refunds)}, ${((p.refunds / p.revenue) * 100).toFixed(1)}% of revenue.`,
-        { refunds: money(p.refunds), revenue: money(p.revenue), refundPct: Number(((p.refunds / p.revenue) * 100).toFixed(1)) },
+        {
+          refunds: money(p.refunds),
+          revenue: money(p.revenue),
+          refundPct: Number(((p.refunds / p.revenue) * 100).toFixed(1)),
+        },
         'Frequent refunds usually point to stock, pricing or service issues that also hurt repeat sales.',
         'Review the most-returned products and the reasons recorded on returns.',
         'verified',
