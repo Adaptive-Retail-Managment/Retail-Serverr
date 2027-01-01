@@ -518,11 +518,20 @@ export class FinanceService {
         status: true,
         supplierId: true,
         branchId: true,
+        createdAt: true,
         supplier: { select: { name: true, code: true } },
         branch: { select: { name: true } },
         supplierPayments: {
           where: { status: 'PAID' },
-          select: { amount: true, paidAt: true, method: true, number: true },
+          select: {
+            id: true,
+            amount: true,
+            paidAt: true,
+            method: true,
+            number: true,
+            reference: true,
+            notes: true,
+          },
         },
       },
       orderBy: { createdAt: 'desc' },
@@ -540,15 +549,19 @@ export class FinanceService {
         branchId: po.branchId,
         branchName: po.branch.name,
         poStatus: po.status,
+        createdAt: po.createdAt.toISOString(),
         total: this.money(total),
         paid: this.money(paid),
         balance: this.money(Prisma.Decimal.max(balance, 0)),
         paymentStatus: balance.lte(0) ? 'PAID' : paid.gt(0) ? 'PARTIAL' : 'UNPAID',
         payments: po.supplierPayments.map((p) => ({
+          id: p.id,
           number: p.number,
           amount: this.money(p.amount),
           paidAt: p.paidAt?.toISOString(),
           method: p.method,
+          reference: p.reference ?? undefined,
+          notes: p.notes ?? undefined,
         })),
       };
     });
@@ -595,5 +608,357 @@ export class FinanceService {
     });
     items.sort((a, b) => b.revenue - a.revenue);
     return { items };
+  }
+
+  /**
+   * Unified chronological financial activity feed — sales income, refunds,
+   * business expenses, salary payments and supplier payments drawn from the
+   * SAME records the P&L uses, so the feed always reconciles with reports.
+   * Read-only: it never creates transactions or a second ledger.
+   *
+   * Amounts are signed: money in is positive (sales), money out is negative.
+   * Salary payments are business-wide records (not branch-attributed), so
+   * they are only included for business-wide viewers — matching the salary
+   * report's reports.view requirement.
+   */
+  async getFinancialActivity(
+    scope: FinanceScope,
+    opts: { type?: string | null; q?: string | null; page?: number; pageSize?: number } = {},
+  ) {
+    const effectiveBranchIds = scope.branchId ? [scope.branchId] : scope.restrictedBranchIds;
+    const branchScope =
+      effectiveBranchIds === null
+        ? undefined
+        : effectiveBranchIds.length > 0
+          ? { in: effectiveBranchIds }
+          : { in: [] as string[] };
+
+    const tsRange =
+      scope.from || scope.to
+        ? {
+            ...(scope.from ? { gte: scope.from } : {}),
+            ...(scope.to ? { lte: scope.to } : {}),
+          }
+        : undefined;
+    const dateRange = tsRange
+      ? {
+          ...(scope.from ? { gte: scope.from } : {}),
+          ...(scope.to ? { lte: scope.to } : {}),
+        }
+      : undefined;
+
+    const TAKE = 1000;
+    const [
+      sales,
+      refunds,
+      expenses,
+      salaryPayments,
+      supplierPayments,
+      cashEntries,
+      ledgerPayments,
+      business,
+    ] = await Promise.all([
+      this.prisma.sale.findMany({
+        where: {
+          businessId: scope.businessId,
+          status: 'COMPLETED',
+          ...(tsRange ? { completedAt: tsRange } : {}),
+          ...(branchScope ? { branchId: branchScope } : {}),
+        },
+        select: {
+          id: true,
+          receiptNumber: true,
+          total: true,
+          currency: true,
+          completedAt: true,
+          branchId: true,
+          branch: { select: { name: true } },
+        },
+        orderBy: { completedAt: 'desc' },
+        take: TAKE,
+      }),
+      this.prisma.refund.findMany({
+        where: {
+          businessId: scope.businessId,
+          status: 'COMPLETED',
+          ...(tsRange ? { completedAt: tsRange } : {}),
+          ...(branchScope ? { branchId: branchScope } : {}),
+        },
+        select: {
+          id: true,
+          number: true,
+          amount: true,
+          currency: true,
+          completedAt: true,
+          branchId: true,
+          branch: { select: { name: true } },
+        },
+        orderBy: { completedAt: 'desc' },
+        take: TAKE,
+      }),
+      this.prisma.expense.findMany({
+        where: {
+          businessId: scope.businessId,
+          status: 'ACTIVE',
+          ...(branchScope
+            ? scope.businessWide && !scope.branchId
+              ? { OR: [{ branchId: branchScope }, { branchId: null }] }
+              : { branchId: branchScope }
+            : {}),
+          ...(dateRange ? { expenseDate: dateRange } : {}),
+        },
+        select: {
+          id: true,
+          title: true,
+          category: true,
+          amount: true,
+          currency: true,
+          expenseDate: true,
+          status: true,
+          branchId: true,
+          branch: { select: { name: true } },
+        },
+        orderBy: { expenseDate: 'desc' },
+        take: TAKE,
+      }),
+      scope.businessWide
+        ? this.prisma.salaryPayment.findMany({
+            where: {
+              businessId: scope.businessId,
+              ...(tsRange ? { paidAt: tsRange } : {}),
+            },
+            select: {
+              id: true,
+              amount: true,
+              paidAt: true,
+              method: true,
+              reference: true,
+              salaryRecord: {
+                select: {
+                  periodKey: true,
+                  periodType: true,
+                  employee: { select: { fullName: true } },
+                },
+              },
+            },
+            orderBy: { paidAt: 'desc' },
+            take: TAKE,
+          })
+        : Promise.resolve([]),
+      this.prisma.supplierPayment.findMany({
+        where: {
+          businessId: scope.businessId,
+          status: 'PAID',
+          ...(tsRange
+            ? {
+                OR: [{ paidAt: tsRange }, { paidAt: null, createdAt: tsRange }],
+              }
+            : {}),
+          ...(branchScope ? { purchaseOrder: { branchId: branchScope } } : {}),
+        },
+        select: {
+          id: true,
+          number: true,
+          amount: true,
+          currency: true,
+          method: true,
+          reference: true,
+          paidAt: true,
+          createdAt: true,
+          supplier: { select: { name: true } },
+          purchaseOrder: {
+            select: {
+              number: true,
+              branchId: true,
+              branch: { select: { name: true } },
+            },
+          },
+        },
+        orderBy: { paidAt: 'desc' },
+        take: TAKE,
+      }),
+      this.prisma.cashBookEntry.findMany({
+        where: {
+          businessId: scope.businessId,
+          ...(tsRange ? { occurredAt: tsRange } : {}),
+          ...(branchScope ? { branchId: branchScope } : {}),
+        },
+        select: {
+          id: true,
+          direction: true,
+          amount: true,
+          currency: true,
+          reason: true,
+          reference: true,
+          occurredAt: true,
+          branchId: true,
+          branch: { select: { name: true } },
+        },
+        orderBy: { occurredAt: 'desc' },
+        take: TAKE,
+      }),
+      scope.businessWide
+        ? this.prisma.supplierLedgerEntry.findMany({
+            where: {
+              businessId: scope.businessId,
+              kind: 'PAYMENT',
+              ...(tsRange ? { occurredAt: tsRange } : {}),
+            },
+            select: {
+              id: true,
+              amount: true,
+              currency: true,
+              method: true,
+              reference: true,
+              occurredAt: true,
+              supplier: { select: { name: true } },
+            },
+            orderBy: { occurredAt: 'desc' },
+            take: TAKE,
+          })
+        : Promise.resolve([]),
+      this.prisma.business.findUnique({
+        where: { id: scope.businessId },
+        select: { defaultCurrency: true },
+      }),
+    ]);
+
+    const fallbackCurrency = business?.defaultCurrency ?? 'ETB';
+    const money = (v: Prisma.Decimal | number | string) => Number(dec(v).toFixed(2));
+
+    interface Entry {
+      id: string;
+      kind: string;
+      label: string;
+      reference?: string;
+      amount: number;
+      currency: string;
+      status: string;
+      branchId: string | null;
+      branchName?: string;
+      at: string;
+    }
+    const entries: Entry[] = [];
+
+    for (const s of sales) {
+      entries.push({
+        id: `sale:${s.id}`,
+        kind: 'sale',
+        label: `Sale ${s.receiptNumber}`,
+        reference: s.receiptNumber,
+        amount: money(s.total),
+        currency: s.currency,
+        status: 'COMPLETED',
+        branchId: s.branchId,
+        branchName: s.branch?.name,
+        at: s.completedAt.toISOString(),
+      });
+    }
+    for (const r of refunds) {
+      entries.push({
+        id: `refund:${r.id}`,
+        kind: 'refund',
+        label: `Refund ${r.number}`,
+        reference: r.number,
+        amount: -money(r.amount),
+        currency: r.currency,
+        status: 'COMPLETED',
+        branchId: r.branchId,
+        branchName: r.branch?.name,
+        at: (r.completedAt ?? new Date(0)).toISOString(),
+      });
+    }
+    for (const e of expenses) {
+      entries.push({
+        id: `expense:${e.id}`,
+        kind: 'expense',
+        label: e.title,
+        reference: e.category,
+        amount: -money(e.amount),
+        currency: e.currency,
+        status: e.status,
+        branchId: e.branchId,
+        branchName: e.branch?.name,
+        at: e.expenseDate.toISOString(),
+      });
+    }
+    for (const p of salaryPayments) {
+      const emp = p.salaryRecord.employee.fullName;
+      entries.push({
+        id: `salary_payment:${p.id}`,
+        kind: 'salary_payment',
+        label: `Salary — ${emp}`,
+        reference: p.reference ?? `${p.salaryRecord.periodType} ${p.salaryRecord.periodKey}`,
+        amount: -money(p.amount),
+        currency: fallbackCurrency,
+        status: 'PAID',
+        branchId: null,
+        at: p.paidAt.toISOString(),
+      });
+    }
+    for (const p of supplierPayments) {
+      entries.push({
+        id: `supplier_payment:${p.id}`,
+        kind: 'supplier_payment',
+        label: `Supplier payment — ${p.supplier.name}`,
+        reference: p.reference ?? p.number ?? p.purchaseOrder?.number,
+        amount: -money(p.amount),
+        currency: p.currency,
+        status: 'PAID',
+        branchId: p.purchaseOrder?.branchId ?? null,
+        branchName: p.purchaseOrder?.branch?.name,
+        at: (p.paidAt ?? p.createdAt).toISOString(),
+      });
+    }
+    for (const c of cashEntries) {
+      const isIn = c.direction === 'IN';
+      entries.push({
+        id: `cash_entry:${c.id}`,
+        kind: isIn ? 'cash_in' : 'cash_out',
+        label: `Cash ${isIn ? 'in' : 'out'} — ${c.reason}`,
+        reference: c.reference,
+        amount: isIn ? money(c.amount) : -money(c.amount),
+        currency: c.currency,
+        status: 'RECORDED',
+        branchId: c.branchId,
+        branchName: c.branch?.name,
+        at: c.occurredAt.toISOString(),
+      });
+    }
+    for (const l of ledgerPayments) {
+      entries.push({
+        id: `supplier_ledger:${l.id}`,
+        kind: 'supplier_payment',
+        label: `Supplier payment — ${l.supplier.name}`,
+        reference: l.reference,
+        amount: -money(l.amount),
+        currency: l.currency,
+        status: 'RECORDED',
+        branchId: null,
+        at: l.occurredAt.toISOString(),
+      });
+    }
+
+    const type = opts.type && opts.type !== 'all' ? opts.type : null;
+    const q = opts.q?.trim().toLowerCase();
+    const filtered = entries.filter((e) => {
+      if (type && e.kind !== type) return false;
+      if (q) {
+        const hay = `${e.label} ${e.reference ?? ''} ${e.branchName ?? ''}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+    filtered.sort((a, b) => b.at.localeCompare(a.at));
+
+    const page = Math.max(1, opts.page ?? 1);
+    const pageSize = Math.min(100, Math.max(1, opts.pageSize ?? 50));
+    const start = (page - 1) * pageSize;
+    return {
+      items: filtered.slice(start, start + pageSize),
+      total: filtered.length,
+      page,
+      pageSize,
+    };
   }
 }

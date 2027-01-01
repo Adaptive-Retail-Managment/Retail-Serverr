@@ -6,6 +6,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import helmet from 'helmet';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
+import { createCorsOptions } from './common/cors.config';
 import { AppModule } from './app.module';
 
 async function bootstrap(): Promise<void> {
@@ -17,26 +18,7 @@ async function bootstrap(): Promise<void> {
   const logger = new Logger('Bootstrap');
 
   app.use(helmet());
-  const allowedOrigins = new Set(config.getOrThrow<string[]>('CORS_ORIGINS'));
-  app.enableCors({
-    // 'null' is the Origin sent by the packaged Electron renderer (file://)
-    // and other non-web embedding contexts; it cannot be used by a remote
-    // website to ride a victim's cookies because such requests would have
-    // to originate from a null-origin context already.
-    origin: (
-      origin: string | undefined,
-      callback: (err: Error | null, allow?: boolean) => void,
-    ) => {
-      if (!origin || origin === 'null' || allowedOrigins.has(origin)) {
-        callback(null, true);
-        return;
-      }
-      callback(null, false);
-    },
-    credentials: true,
-    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization', 'Idempotency-Key'],
-  });
+  app.enableCors(createCorsOptions(new Set(config.getOrThrow<string[]>('CORS_ORIGINS'))));
   app.setGlobalPrefix('api', { exclude: ['health', 'ready'] });
   // Product-import validate/execute echo the whole sheet back as JSON —
   // the 100kb Express default would reject realistic files. 10mb comfortably

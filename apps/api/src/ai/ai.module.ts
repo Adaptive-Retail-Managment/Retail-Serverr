@@ -1,9 +1,11 @@
 import { Module } from '@nestjs/common';
 import { DatabaseModule } from '../database/prisma.module';
+import { FinanceModule } from '../finance/finance.module';
 import { MembershipService } from '../business/services/membership.service';
 import { OpenAiService } from './services/openai.service';
 import { ForecastService } from './services/forecast.service';
 import { SalesDataService } from './services/sales-data.service';
+import { FinancialInsightsService } from './services/financial-insights.service';
 import { AiController } from './ai.controller';
 
 /**
@@ -26,9 +28,15 @@ import { AiController } from './ai.controller';
  * - API keys never exposed to frontend
  */
 @Module({
-  imports: [DatabaseModule],
+  imports: [DatabaseModule, FinanceModule],
   controllers: [AiController],
-  providers: [MembershipService, OpenAiService, ForecastService, SalesDataService],
+  providers: [
+    MembershipService,
+    OpenAiService,
+    ForecastService,
+    SalesDataService,
+    FinancialInsightsService,
+  ],
   exports: [ForecastService],
 })
 export class AiModule {}

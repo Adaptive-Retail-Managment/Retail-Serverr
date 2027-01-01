@@ -24,6 +24,7 @@ export class SupplierInputDto {
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(254) email?: string;
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(32) phone?: string;
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(500) address?: string;
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(160) contactPerson?: string | null;
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(60) taxId?: string;
   @ApiPropertyOptional() @IsOptional() @Type(() => Number) @IsInt() paymentTermsDays?: number;
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(120) notes?: string;

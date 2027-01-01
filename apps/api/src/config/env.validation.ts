@@ -55,6 +55,8 @@ const envSchema = z
     BREVO_API_KEY: z.string().min(1).default(''),
     BREVO_SENDER_EMAIL: z.string().email().default(''),
     BREVO_SENDER_NAME: z.string().min(1).default('Adaptive Retail'),
+    // Local disk directory for uploaded expense receipts (images/PDF).
+    UPLOAD_DIR: z.string().min(1).optional(),
   })
   .superRefine((env, ctx) => {
     // Development/test keep the documented defaults; production must provide
