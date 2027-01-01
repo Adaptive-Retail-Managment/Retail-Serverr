@@ -105,11 +105,13 @@ function makePrisma() {
       }),
       findFirst: jest.fn(
         async ({ where }: any) =>
-          [...store.attempts.values()].find(
-            (a) =>
-              (where.id ? a.id === where.id : a.txRef === where.txRef) &&
-              (!where.businessId || a.businessId === where.businessId),
-          ) ?? null,
+          [...store.attempts.values()].find((a) => {
+            if (where.id !== undefined && a.id !== where.id) return false;
+            if (where.txRef !== undefined && a.txRef !== where.txRef) return false;
+            if (where.businessId !== undefined && a.businessId !== where.businessId) return false;
+            if (where.status !== undefined && a.status !== where.status) return false;
+            return true;
+          }) ?? null,
       ),
       findMany: jest.fn(async ({ where, take }: any = {}) =>
         [...store.attempts.values()]
@@ -176,6 +178,7 @@ function makePrisma() {
       update: jest.fn(async () => ({})),
     },
     $transaction: jest.fn(async (cb: any) => cb(prisma)),
+    $executeRaw: jest.fn(async () => 0),
   };
   return { prisma, store };
 }
@@ -281,15 +284,69 @@ describe('PaymentsService.initialize', () => {
     expect(attempt.status).toBe('FAILED');
   });
 
-  it('throws ConflictException when idempotency key exists with non-PENDING status', async () => {
-    const { service, store } = makeService();
-    // Create an initial attempt
+  it('allows a retry with the same idempotency key after the attempt FAILED', async () => {
+    const { service, store, chapa } = makeService();
     await service.initialize('user-1', DTO, 'key-1');
-    // Manually mark it as FAILED to simulate a failed payment
     const attempt = [...store.attempts.values()][0]!;
     attempt.status = 'FAILED';
-    // Retry with the same idempotency key should throw ConflictException
+    // The key is burned by the unique constraint — the service mints a
+    // derived key so a legitimate retry still creates a fresh attempt.
+    const retry = await service.initialize('user-1', DTO, 'key-1');
+    expect(retry.txRef).not.toBe(attempt.txRef);
+    expect(store.attempts.size).toBe(2);
+    expect(chapa.initialize).toHaveBeenCalledTimes(2);
+  });
+
+  it('throws ConflictException when replaying a SUCCESSFUL idempotency key', async () => {
+    const { service, store } = makeService();
+    await service.initialize('user-1', DTO, 'key-1');
+    const attempt = [...store.attempts.values()][0]!;
+    attempt.status = 'SUCCESS';
     await expect(service.initialize('user-1', DTO, 'key-1')).rejects.toThrow(ConflictException);
+  });
+
+  it('resumes the existing pending attempt instead of creating a duplicate', async () => {
+    const { service, store, chapa } = makeService();
+    const first = await service.initialize('user-1', DTO, 'key-1');
+    // A second user action (new idempotency key, same purchase) must not
+    // create a second PENDING attempt or a second Chapa checkout.
+    const second = await service.initialize('user-1', DTO, 'key-2');
+    expect(second.txRef).toBe(first.txRef);
+    expect(second.checkoutUrl).toBe(first.checkoutUrl);
+    expect(store.attempts.size).toBe(1);
+    expect(chapa.initialize).toHaveBeenCalledTimes(1);
+  });
+
+  it('rejects a second pending payment for a different plan', async () => {
+    const { service, store, chapa } = makeService();
+    await service.initialize('user-1', DTO, 'key-1');
+    await expect(
+      service.initialize('user-1', { ...DTO, planCode: 'starter' }, 'key-2'),
+    ).rejects.toBeInstanceOf(ConflictException);
+    expect(store.attempts.size).toBe(1);
+    expect(chapa.initialize).toHaveBeenCalledTimes(1);
+  });
+
+  it('rejects while a matching pending attempt has no checkout URL yet', async () => {
+    const { service, store } = makeService();
+    const first = await service.initialize('user-1', DTO, 'key-1');
+    const attempt = [...store.attempts.values()][0]!;
+    attempt.checkoutUrl = null; // checkout call still in flight / crashed
+    await expect(service.initialize('user-1', DTO, 'key-2')).rejects.toBeInstanceOf(
+      ConflictException,
+    );
+    expect(first.txRef).toBe(attempt.txRef);
+  });
+
+  it('allows a new attempt once the pending one is no longer PENDING', async () => {
+    const { service, store, chapa } = makeService();
+    const first = await service.initialize('user-1', DTO, 'key-1');
+    const attempt = [...store.attempts.values()][0]!;
+    attempt.status = 'FAILED';
+    const second = await service.initialize('user-1', DTO, 'key-2');
+    expect(second.txRef).not.toBe(first.txRef);
+    expect(store.attempts.size).toBe(2);
+    expect(chapa.initialize).toHaveBeenCalledTimes(2);
   });
 });
 
