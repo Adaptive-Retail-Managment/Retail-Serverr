@@ -103,14 +103,15 @@ function makePrisma() {
         if (where.id) return store.attempts.get(where.id) ?? null;
         return null;
       }),
-      findFirst: jest.fn(async ({ where }: any) =>
-        [...store.attempts.values()].find((a) => {
-          if (where.id !== undefined && a.id !== where.id) return false;
-          if (where.txRef !== undefined && a.txRef !== where.txRef) return false;
-          if (where.businessId !== undefined && a.businessId !== where.businessId) return false;
-          if (where.status !== undefined && a.status !== where.status) return false;
-          return true;
-        }) ?? null,
+      findFirst: jest.fn(
+        async ({ where }: any) =>
+          [...store.attempts.values()].find((a) => {
+            if (where.id !== undefined && a.id !== where.id) return false;
+            if (where.txRef !== undefined && a.txRef !== where.txRef) return false;
+            if (where.businessId !== undefined && a.businessId !== where.businessId) return false;
+            if (where.status !== undefined && a.status !== where.status) return false;
+            return true;
+          }) ?? null,
       ),
       findMany: jest.fn(async ({ where, take }: any = {}) =>
         [...store.attempts.values()]

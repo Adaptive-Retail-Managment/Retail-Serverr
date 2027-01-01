@@ -181,112 +181,116 @@ export class PaymentsService {
     const txRef = `tx-${Date.now().toString(36)}-${randomUUID().slice(0, 8)}`;
     const now = new Date();
 
-    const outcome = await this.prisma.$transaction(async (tx): Promise<
-      | { resumed: true; attempt: PaymentAttempt }
-      | { resumed: false; attempt: PaymentAttempt; breakdown: PriceBreakdown }
-    > => {
-      // Serialize initialization per business: concurrent requests (double
-      // submit, retry, remount) queue on this advisory lock instead of
-      // racing past the pending-attempt check below.
-      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${dto.businessId}, 0))`;
+    const outcome = await this.prisma.$transaction(
+      async (
+        tx,
+      ): Promise<
+        | { resumed: true; attempt: PaymentAttempt }
+        | { resumed: false; attempt: PaymentAttempt; breakdown: PriceBreakdown }
+      > => {
+        // Serialize initialization per business: concurrent requests (double
+        // submit, retry, remount) queue on this advisory lock instead of
+        // racing past the pending-attempt check below.
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${dto.businessId}, 0))`;
 
-      // One live checkout per business. An unexpired PENDING attempt for
-      // the same plan/cycle that already has a checkout URL is resumed
-      // (idempotent — the caller is sent back to the same Chapa session).
-      // A matching attempt still awaiting its checkout URL means another
-      // initialize is in flight; a pending attempt for a different
-      // plan/cycle must be completed or cancelled first. Expired attempts
-      // (expiresAt passed) never block — the sweeper/lazy verify owns them.
-      const pending = await tx.paymentAttempt.findFirst({
-        where: {
-          businessId: dto.businessId,
-          status: 'PENDING',
-          OR: [{ expiresAt: null }, { expiresAt: { gt: now } }],
-        },
-        orderBy: { createdAt: 'desc' },
-      });
-      if (pending) {
-        const samePurchase =
-          pending.planId === plan.id && pending.billingCycle === dto.billingCycle;
-        if (samePurchase && pending.checkoutUrl) {
-          return { resumed: true, attempt: pending };
-        }
-        throw new ConflictException(
-          samePurchase
-            ? 'Payment initialization is already in progress — retry in a moment.'
-            : 'A payment is already in progress for this business — complete or cancel the pending payment before starting another.',
-        );
-      }
-
-      // Ensure a subscription row exists (TRIALING until payment verifies).
-      let subscription = await tx.subscription.findUnique({
-        where: { businessId: dto.businessId },
-      });
-      if (!subscription) {
-        const trialDaysSetting = await tx.platformSetting.findUnique({
-          where: { key: 'platform.default_trial_days' },
-          select: { value: true },
-        });
-        const trialDays =
-          typeof trialDaysSetting?.value === 'number'
-            ? trialDaysSetting.value
-            : TRIAL_DAYS_FALLBACK;
-        const trialEnd = new Date(now.getTime() + trialDays * 24 * 60 * 60 * 1000);
-        subscription = await tx.subscription.create({
-          data: {
+        // One live checkout per business. An unexpired PENDING attempt for
+        // the same plan/cycle that already has a checkout URL is resumed
+        // (idempotent — the caller is sent back to the same Chapa session).
+        // A matching attempt still awaiting its checkout URL means another
+        // initialize is in flight; a pending attempt for a different
+        // plan/cycle must be completed or cancelled first. Expired attempts
+        // (expiresAt passed) never block — the sweeper/lazy verify owns them.
+        const pending = await tx.paymentAttempt.findFirst({
+          where: {
             businessId: dto.businessId,
-            planId: plan.id,
-            status: 'TRIALING',
-            billingCycle: dto.billingCycle,
-            trialStartedAt: now,
-            trialEndsAt: trialEnd,
-            currentPeriodStart: now,
-            currentPeriodEnd: trialEnd,
+            status: 'PENDING',
+            OR: [{ expiresAt: null }, { expiresAt: { gt: now } }],
           },
+          orderBy: { createdAt: 'desc' },
         });
-        await tx.subscriptionHistory.create({
+        if (pending) {
+          const samePurchase =
+            pending.planId === plan.id && pending.billingCycle === dto.billingCycle;
+          if (samePurchase && pending.checkoutUrl) {
+            return { resumed: true, attempt: pending };
+          }
+          throw new ConflictException(
+            samePurchase
+              ? 'Payment initialization is already in progress — retry in a moment.'
+              : 'A payment is already in progress for this business — complete or cancel the pending payment before starting another.',
+          );
+        }
+
+        // Ensure a subscription row exists (TRIALING until payment verifies).
+        let subscription = await tx.subscription.findUnique({
+          where: { businessId: dto.businessId },
+        });
+        if (!subscription) {
+          const trialDaysSetting = await tx.platformSetting.findUnique({
+            where: { key: 'platform.default_trial_days' },
+            select: { value: true },
+          });
+          const trialDays =
+            typeof trialDaysSetting?.value === 'number'
+              ? trialDaysSetting.value
+              : TRIAL_DAYS_FALLBACK;
+          const trialEnd = new Date(now.getTime() + trialDays * 24 * 60 * 60 * 1000);
+          subscription = await tx.subscription.create({
+            data: {
+              businessId: dto.businessId,
+              planId: plan.id,
+              status: 'TRIALING',
+              billingCycle: dto.billingCycle,
+              trialStartedAt: now,
+              trialEndsAt: trialEnd,
+              currentPeriodStart: now,
+              currentPeriodEnd: trialEnd,
+            },
+          });
+          await tx.subscriptionHistory.create({
+            data: {
+              businessId: dto.businessId,
+              subscriptionId: subscription.id,
+              eventType: 'TRIAL_STARTED',
+              toPlanId: plan.id,
+              effectiveAt: now,
+              actorUserId: userId,
+            },
+          });
+        }
+
+        // Multi-business discount: resolved INSIDE the transaction after the
+        // subscription row is ensured, so this business's own TRIALING/ACTIVE
+        // subscription counts toward the owner's qualifying portfolio. The
+        // breakdown is frozen onto the attempt — renewals re-resolve the
+        // current tier and can never inherit a stale discount.
+        const breakdown = await this.discounts.priceBreakdown(
+          userId,
+          Number(price.amount),
+          price.currency,
+          tx,
+        );
+
+        const attempt = await tx.paymentAttempt.create({
           data: {
             businessId: dto.businessId,
             subscriptionId: subscription.id,
-            eventType: 'TRIAL_STARTED',
-            toPlanId: plan.id,
-            effectiveAt: now,
-            actorUserId: userId,
+            planId: plan.id,
+            billingCycle: dto.billingCycle,
+            provider: 'CHAPA',
+            txRef,
+            idempotencyKey: effectiveKey,
+            amount: breakdown.finalAmount,
+            currency: price.currency,
+            status: 'PENDING',
+            requestedByUserId: userId,
+            expiresAt: new Date(now.getTime() + ATTEMPT_TTL_MS),
+            pricingBreakdown: breakdown as unknown as Prisma.InputJsonValue,
           },
         });
-      }
-
-      // Multi-business discount: resolved INSIDE the transaction after the
-      // subscription row is ensured, so this business's own TRIALING/ACTIVE
-      // subscription counts toward the owner's qualifying portfolio. The
-      // breakdown is frozen onto the attempt — renewals re-resolve the
-      // current tier and can never inherit a stale discount.
-      const breakdown = await this.discounts.priceBreakdown(
-        userId,
-        Number(price.amount),
-        price.currency,
-        tx,
-      );
-
-      const attempt = await tx.paymentAttempt.create({
-        data: {
-          businessId: dto.businessId,
-          subscriptionId: subscription.id,
-          planId: plan.id,
-          billingCycle: dto.billingCycle,
-          provider: 'CHAPA',
-          txRef,
-          idempotencyKey: effectiveKey,
-          amount: breakdown.finalAmount,
-          currency: price.currency,
-          status: 'PENDING',
-          requestedByUserId: userId,
-          expiresAt: new Date(now.getTime() + ATTEMPT_TTL_MS),
-          pricingBreakdown: breakdown as unknown as Prisma.InputJsonValue,
-        },
-      });
-      return { resumed: false as const, attempt, breakdown };
-    });
+        return { resumed: false as const, attempt, breakdown };
+      },
+    );
 
     // Resumed an existing pending checkout — nothing new was created and
     // Chapa must not be called again for it.
