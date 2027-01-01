@@ -42,6 +42,13 @@ const SALE_INCLUDE = {
 
 type SaleRow = Prisma.SaleGetPayload<{ include: typeof SALE_INCLUDE }>;
 
+/** Date-only upper bounds are inclusive — extend to end of day (UTC). */
+function endOfDayParam(value: string): Date {
+  const d = new Date(value);
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) d.setUTCHours(23, 59, 59, 999);
+  return d;
+}
+
 function saleToDto(s: SaleRow, returnedQty?: Map<string, number>) {
   const items = s.lines.map((l) => ({
     lineId: l.id,
@@ -522,21 +529,39 @@ export class SalesService {
   // ------------------------------------------------------------------ queries
 
   async listSales(userId: string, businessId: string, query: SaleQueryDto) {
-    await this.requireSalesView(userId, businessId);
+    const membership = await this.requireSalesView(userId, businessId);
     const page = query.page ?? 1;
     const pageSize = Math.min(query.pageSize ?? 20, 100);
+
+    // Till-only users (pos.access without sales.view) see just their own
+    // sales — same scoping as the demo service. An explicit cashier filter
+    // from an oversight role is honored; it cannot widen a cashier's scope.
+    const permissions = await this.membership.getUserPermissions(userId, businessId);
+    const effective = membership.isOwner
+      ? [...permissions, 'pos.access', 'sales.view']
+      : permissions;
+    const ownSalesOnly = !hasPermission(effective, 'sales.view');
+    const cashierFilter = ownSalesOnly ? membership.membershipId : query.cashierMembershipId;
+
+    const methodParam = query.method && query.method !== 'all' ? query.method.toUpperCase() : null;
+    const method =
+      methodParam && (Object.values(PaymentMethod) as string[]).includes(methodParam)
+        ? (methodParam as PaymentMethod)
+        : null;
 
     const where: Prisma.SaleWhereInput = {
       businessId,
       ...(query.branchId ? { branchId: query.branchId } : {}),
+      ...(cashierFilter ? { cashierMembershipId: cashierFilter } : {}),
       ...(query.status && query.status !== 'all'
         ? { status: query.status.toUpperCase() as Prisma.SaleWhereInput['status'] }
         : {}),
+      ...(method ? { payments: { some: { method } } } : {}),
       ...(query.from || query.to
         ? {
             completedAt: {
               ...(query.from ? { gte: new Date(query.from) } : {}),
-              ...(query.to ? { lte: new Date(query.to) } : {}),
+              ...(query.to ? { lte: endOfDayParam(query.to) } : {}),
             },
           }
         : {}),
