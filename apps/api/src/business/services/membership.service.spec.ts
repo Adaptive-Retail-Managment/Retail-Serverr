@@ -617,6 +617,36 @@ describe('MembershipService.getUserPermissions', () => {
     expect(result).toEqual(['inventory.view', 'inventory.edit']);
   });
 
+  it('appends full_access for owner memberships with stale role clones', async () => {
+    const prisma = mockPrisma();
+    (prisma.membership.findUnique as jest.Mock).mockResolvedValue({
+      isOwner: true,
+      role: {
+        rolePermissions: [{ permission: { code: 'catalog.manage' } }],
+      },
+    });
+
+    const service = new MembershipService(prisma);
+    const result = await service.getUserPermissions('user-1', 'business-1');
+
+    expect(result).toEqual(['catalog.manage', 'full_access']);
+  });
+
+  it('does not append full_access for non-owner memberships', async () => {
+    const prisma = mockPrisma();
+    (prisma.membership.findUnique as jest.Mock).mockResolvedValue({
+      isOwner: false,
+      role: {
+        rolePermissions: [{ permission: { code: 'inventory.view' } }],
+      },
+    });
+
+    const service = new MembershipService(prisma);
+    const result = await service.getUserPermissions('user-1', 'business-1');
+
+    expect(result).toEqual(['inventory.view']);
+  });
+
   it('throws ForbiddenException when user has no membership', async () => {
     const prisma = mockPrisma();
     (prisma.membership.findUnique as jest.Mock).mockResolvedValue(null);
