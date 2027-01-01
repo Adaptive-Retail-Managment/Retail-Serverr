@@ -9,6 +9,7 @@ import {
   IsObject,
   IsOptional,
   IsString,
+  IsUUID,
   Max,
   MaxLength,
   Min,
@@ -17,6 +18,7 @@ import { Type } from 'class-transformer';
 
 export const PRODUCT_TYPES = ['STANDARD', 'VARIANT', 'SERVICE', 'BUNDLE'] as const;
 export const PRODUCT_STATUSES = ['DRAFT', 'ACTIVE', 'ARCHIVED'] as const;
+export const PRODUCT_STOCK_STATUSES = ['in_stock', 'low_stock', 'out_of_stock', 'all'] as const;
 
 export class ProductVariantInputDto {
   @ApiPropertyOptional() @IsString() @IsOptional() id?: string;
@@ -80,10 +82,25 @@ export class UpdateProductDto extends CreateProductDto {}
 export class ListProductsQueryDto {
   @ApiPropertyOptional() @IsString() @IsOptional() q?: string;
   @ApiPropertyOptional() @IsString() @IsOptional() categoryId?: string;
+  @ApiPropertyOptional({
+    description: 'Industry product-type key from the business reference catalog',
+  })
+  @IsString()
+  @IsOptional()
+  @MaxLength(80)
+  productTypeKey?: string;
   @ApiPropertyOptional({ enum: [...PRODUCT_STATUSES, 'all'] })
   @IsIn([...PRODUCT_STATUSES, 'all'])
   @IsOptional()
   status?: (typeof PRODUCT_STATUSES)[number] | 'all';
+  @ApiPropertyOptional({ enum: PRODUCT_STOCK_STATUSES })
+  @IsIn(PRODUCT_STOCK_STATUSES)
+  @IsOptional()
+  stockStatus?: (typeof PRODUCT_STOCK_STATUSES)[number];
+  @ApiPropertyOptional({ description: 'Branch scope used to evaluate stockStatus' })
+  @IsUUID()
+  @IsOptional()
+  branchId?: string;
   @ApiPropertyOptional() @IsString() @IsOptional() sort?: string;
   @ApiPropertyOptional() @Type(() => Number) @IsInt() @Min(1) @IsOptional() page?: number;
   @ApiPropertyOptional()
