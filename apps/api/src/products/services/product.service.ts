@@ -587,6 +587,7 @@ export class ProductService {
       ];
     }
     if (query.categoryId) where.categoryId = query.categoryId;
+    if (query.productTypeKey) where.productTypeKey = query.productTypeKey;
     if (query.status && query.status !== 'all') {
       where.status = query.status.toUpperCase() as ProductStatus;
     } else {
@@ -606,6 +607,14 @@ export class ProductService {
                 ? { createdAt: query.sort === 'created' ? 'asc' : 'desc' }
                 : { createdAt: 'desc' };
 
+    // Stock-status filtering is evaluated at product level (sum of available
+    // units across variants) so multi-variant products report one bucket.
+    let stockFilteredIds: string[] | null = null;
+    if (query.stockStatus && query.stockStatus !== 'all') {
+      stockFilteredIds = await this.productIdsByStockStatus(businessId, where, query);
+      where.id = { in: stockFilteredIds };
+    }
+
     const [items, total] = await Promise.all([
       this.prisma.product.findMany({
         where,
@@ -620,6 +629,87 @@ export class ProductService {
     const variantIds = items.flatMap((p) => p.variants.map((v) => v.id));
     const stock = await this.stockByVariant(businessId, variantIds);
     return { items: items.map((p) => this.toDto(p, stock)), total, page, pageSize };
+  }
+
+  /**
+   * Resolve which products match a stock-status bucket. Candidates are the
+   * products satisfying the non-stock filters; available quantity is summed
+   * per product across its variants at the requested branch (or every branch
+   * when branchId is omitted). reorderLevel round-trips as a product attribute
+   * (same convention as toDto), defaulting to 5 like the client helpers.
+   */
+  private async productIdsByStockStatus(
+    businessId: string,
+    where: Prisma.ProductWhereInput,
+    query: ListProductsQueryDto,
+  ): Promise<string[]> {
+    const candidates = await this.prisma.product.findMany({
+      where,
+      select: {
+        id: true,
+        attributeValues: {
+          where: { definition: { key: 'reorderLevel' } },
+          select: { valueNumber: true, valueText: true, valueBoolean: true },
+        },
+        variants: { select: { id: true } },
+      },
+    });
+    if (candidates.length === 0) return [];
+
+    const variantToProduct = new Map<string, string>();
+    const variantIds: string[] = [];
+    for (const p of candidates) {
+      for (const v of p.variants) {
+        variantToProduct.set(v.id, p.id);
+        variantIds.push(v.id);
+      }
+    }
+    if (variantIds.length === 0) return [];
+
+    const balances = await this.prisma.stockBalance.findMany({
+      where: {
+        businessId,
+        variantId: { in: variantIds },
+        ...(query.branchId ? { branchId: query.branchId } : {}),
+      },
+      select: {
+        variantId: true,
+        quantityOnHand: true,
+        quantityReserved: true,
+      },
+    });
+
+    const availableByProduct = new Map<string, number>();
+    for (const b of balances) {
+      const productId = variantToProduct.get(b.variantId);
+      if (!productId) continue;
+      const available = Number(b.quantityOnHand) - Number(b.quantityReserved);
+      availableByProduct.set(productId, (availableByProduct.get(productId) ?? 0) + available);
+    }
+
+    const reorderByProduct = new Map<string, number>();
+    for (const p of candidates) {
+      const raw = p.attributeValues[0];
+      const parsed =
+        raw?.valueNumber !== null && raw?.valueNumber !== undefined
+          ? Number(raw.valueNumber)
+          : raw?.valueText
+            ? Number(raw.valueText)
+            : raw?.valueBoolean
+              ? Number(raw.valueBoolean)
+              : Number.NaN;
+      reorderByProduct.set(p.id, Number.isFinite(parsed) ? parsed : 5);
+    }
+
+    return candidates
+      .filter((p) => {
+        const available = availableByProduct.get(p.id) ?? 0;
+        const reorder = reorderByProduct.get(p.id) ?? 5;
+        const status =
+          available <= 0 ? 'out_of_stock' : available <= reorder ? 'low_stock' : 'in_stock';
+        return status === query.stockStatus;
+      })
+      .map((p) => p.id);
   }
 
   async getProduct(businessId: string, productId: string): Promise<ProductDto> {
@@ -740,6 +830,7 @@ export class ProductService {
             },
           });
           await this.syncPrice(tx, businessId, variant.id, v.sellingPrice);
+
           const variantAttrs: AttrMap = {
             ...(v.attributes ?? {}),
             ...(v.costPrice !== undefined ? { costPrice: v.costPrice } : {}),
