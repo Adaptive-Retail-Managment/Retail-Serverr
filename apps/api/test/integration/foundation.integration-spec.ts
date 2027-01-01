@@ -7,7 +7,7 @@ import { AppModule } from '../../src/app.module';
 import { AllExceptionsFilter } from '../../src/common/filters/all-exceptions.filter';
 import { PrismaService } from '../../src/database/prisma.service';
 import { ensurePlatformInitialized } from '../../src/platform-init/platform-init';
-import { registrationFields } from './registration-fields';
+import { registrationClientIp, registrationFields } from './registration-fields';
 
 /**
  * LIVE foundation integration tests — real AppModule, real PrismaService,
@@ -33,6 +33,7 @@ function buildApp(): Promise<INestApplication> {
     .compile()
     .then(async (moduleRef: TestingModule) => {
       const app = moduleRef.createNestApplication();
+      app.getHttpAdapter().getInstance().set('trust proxy', true);
       app.setGlobalPrefix('api', { exclude: ['health', 'ready'] });
       app.useGlobalFilters(new AllExceptionsFilter());
       app.useGlobalPipes(
@@ -119,12 +120,14 @@ describe('Foundation live integration (real DB)', () => {
   it('registers user A (201) and rejects duplicate email (409)', async () => {
     const res = await request(app.getHttpServer())
       .post('/api/v1/auth/register')
+      .set('X-Forwarded-For', registrationClientIp(emailA))
       .send({ ...registrationFields(emailA, 'Foundation A'), password: PASSWORD })
       .expect(201);
     expect(res.body.user ?? res.body).toBeTruthy();
 
     await request(app.getHttpServer())
       .post('/api/v1/auth/register')
+      .set('X-Forwarded-For', registrationClientIp(emailA))
       .send({ ...registrationFields(emailA, 'Dup'), password: PASSWORD })
       .expect(409);
   });
@@ -317,6 +320,7 @@ describe('Foundation live integration (real DB)', () => {
   it('user B registers, logs in and creates an independent business', async () => {
     await request(app.getHttpServer())
       .post('/api/v1/auth/register')
+      .set('X-Forwarded-For', registrationClientIp(emailB))
       .send({ ...registrationFields(emailB, 'Foundation B'), password: PASSWORD })
       .expect(201);
 
@@ -447,6 +451,7 @@ describe('Foundation live integration (real DB)', () => {
     async function registerAndLogin(email: string, name: string): Promise<string> {
       await request(app.getHttpServer())
         .post('/api/v1/auth/register')
+        .set('X-Forwarded-For', registrationClientIp(email))
         .send({ ...registrationFields(email, name), password: PASSWORD })
         .expect(201);
       const login = await request(app.getHttpServer())
