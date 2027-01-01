@@ -26,15 +26,13 @@ function makeDeps(openAiAvailable = false) {
     getSupplierBalances: jest
       .fn()
       .mockResolvedValue({ items: [], suppliers: [], totalOutstanding: 0 }),
-    getSalaryReport: jest
-      .fn()
-      .mockResolvedValue({
-        items: [],
-        total: 0,
-        page: 1,
-        pageSize: 1,
-        summary: { amountDue: 0, amountPaid: 0, outstanding: 0 },
-      }),
+    getSalaryReport: jest.fn().mockResolvedValue({
+      items: [],
+      total: 0,
+      page: 1,
+      pageSize: 1,
+      summary: { amountDue: 0, amountPaid: 0, outstanding: 0 },
+    }),
   };
   const prisma = {
     business: {
