@@ -448,7 +448,11 @@ export class MembershipService {
       throw new ForbiddenException('You do not have access to this business');
     }
 
-    return membership.role.rolePermissions.map((rp) => rp.permission.code);
+    const codes = membership.role.rolePermissions.map((rp) => rp.permission.code);
+    // Owners always hold full_access — business-scoped role clones created
+    // before the simplified permission model keep stale granular grants and
+    // would otherwise fail checks for codes their clone never received.
+    return membership.isOwner ? [...codes, 'full_access'] : codes;
   }
 
   /**

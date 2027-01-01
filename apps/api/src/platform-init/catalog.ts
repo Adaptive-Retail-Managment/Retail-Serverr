@@ -126,6 +126,7 @@ export const PLAN_CATALOG: readonly PlanSeed[] = [
       { featureKey: 'catalog' },
       { featureKey: 'inventory' },
       { featureKey: 'reports_basic' },
+      { featureKey: 'reports' },
       { featureKey: 'branches', limitValue: 1, unit: 'branches' },
     ],
     prices: [
@@ -146,6 +147,7 @@ export const PLAN_CATALOG: readonly PlanSeed[] = [
       { featureKey: 'multi_branch' },
       { featureKey: 'employees' },
       { featureKey: 'expenses' },
+      { featureKey: 'ai_insights' },
       { featureKey: 'branches', limitValue: 3, unit: 'branches' },
     ],
     prices: [
