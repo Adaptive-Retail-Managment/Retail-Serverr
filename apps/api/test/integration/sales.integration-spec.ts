@@ -467,8 +467,7 @@ describe('Sales live integration (real PostgreSQL)', () => {
       )
     ).body;
 
-    const list = (qs: string) =>
-      api(tokenOwner).get(`/api/v1/businesses/${businessId}/sales${qs}`);
+    const list = (qs: string) => api(tokenOwner).get(`/api/v1/businesses/${businessId}/sales${qs}`);
 
     const byMethod = await list('?method=CARD&pageSize=100');
     expect(byMethod.status).toBe(200);
