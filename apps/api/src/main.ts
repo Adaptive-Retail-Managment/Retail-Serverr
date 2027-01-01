@@ -34,6 +34,8 @@ async function bootstrap(): Promise<void> {
       callback(null, false);
     },
     credentials: true,
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'Idempotency-Key'],
   });
   app.setGlobalPrefix('api', { exclude: ['health', 'ready'] });
   // Product-import validate/execute echo the whole sheet back as JSON —
