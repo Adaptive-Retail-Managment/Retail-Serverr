@@ -1,5 +1,13 @@
-import { ApiProperty } from '@nestjs/swagger';
-import { IsEmail, IsNotEmpty, IsString, MinLength, MaxLength, Matches } from 'class-validator';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import {
+  IsEmail,
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  MinLength,
+  MaxLength,
+  Matches,
+} from 'class-validator';
 import { Transform } from 'class-transformer';
 import {
   PASSWORD_MIN_LENGTH,
@@ -21,10 +29,11 @@ export class RegisterDto {
   })
   email!: string;
 
-  @ApiProperty({
-    description: 'User phone number (required — must be unique)',
+  @ApiPropertyOptional({
+    description: 'User phone number (must be unique when provided)',
     example: '+251911234567',
   })
+  @IsOptional()
   @IsString()
   @IsNotEmpty({ message: 'Phone number is required' })
   @MinLength(7, { message: 'Phone number must be at least 7 characters' })
@@ -32,7 +41,7 @@ export class RegisterDto {
   @Matches(/^\+?[0-9]+$/, {
     message: 'Phone must contain only digits and optional + prefix',
   })
-  phone!: string;
+  phone?: string;
 
   @ApiProperty({
     description: 'User first name',
