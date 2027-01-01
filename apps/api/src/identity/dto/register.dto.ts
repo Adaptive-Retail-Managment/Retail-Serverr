@@ -1,6 +1,20 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsEmail, IsNotEmpty, IsString, MinLength, MaxLength } from 'class-validator';
+import {
+  IsEmail,
+  IsNotEmpty,
+  IsString,
+  IsOptional,
+  MinLength,
+  MaxLength,
+  Matches,
+} from 'class-validator';
 import { Transform } from 'class-transformer';
+import {
+  PASSWORD_MIN_LENGTH,
+  PASSWORD_MAX_LENGTH,
+  PASSWORD_POLICY_PATTERN,
+  PASSWORD_POLICY_MESSAGE,
+} from '../../common/password-policy';
 
 export class RegisterDto {
   @ApiProperty({
@@ -12,13 +26,18 @@ export class RegisterDto {
   email!: string;
 
   @ApiProperty({
-    description: 'User phone number',
+    description: 'User phone number (optional — unique when provided)',
     example: '+251911234567',
+    required: false,
   })
+  @IsOptional()
   @IsString()
-  @IsNotEmpty()
-  @MaxLength(32)
-  phone!: string;
+  @MinLength(7, { message: 'Phone number must be at least 7 characters' })
+  @MaxLength(32, { message: 'Phone number must be at most 32 characters' })
+  @Matches(/^\+?[0-9]+$/, {
+    message: 'Phone must contain only digits and optional + prefix',
+  })
+  phone?: string;
 
   @ApiProperty({
     description: 'User first name',
@@ -46,6 +65,12 @@ export class RegisterDto {
   })
   @IsString()
   @IsNotEmpty()
-  @MinLength(8)
+  @MinLength(PASSWORD_MIN_LENGTH, {
+    message: `Password must be at least ${PASSWORD_MIN_LENGTH} characters`,
+  })
+  @MaxLength(PASSWORD_MAX_LENGTH, {
+    message: `Password must be at most ${PASSWORD_MAX_LENGTH} characters`,
+  })
+  @Matches(PASSWORD_POLICY_PATTERN, { message: PASSWORD_POLICY_MESSAGE })
   password!: string;
 }

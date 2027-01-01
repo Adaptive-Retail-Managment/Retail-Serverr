@@ -255,6 +255,61 @@ describe('AuthService.register', () => {
       status: 'ACTIVE',
     });
   });
+
+  it('creates a user without a phone when none is provided', async () => {
+    const prisma = mockPrisma();
+    const password = mockPassword();
+
+    (prisma.user.findUnique as jest.Mock).mockResolvedValue(null);
+    (password.hash as jest.Mock).mockResolvedValue('hashed-password');
+    (prisma.$transaction as jest.Mock).mockImplementation(async (callback) => {
+      const mockTx = {
+        user: {
+          create: jest.fn().mockImplementation(async ({ data }) => ({
+            id: 'new-user-id',
+            email: data.email,
+            phone: data.phone ?? null,
+            firstName: data.firstName,
+            lastName: data.lastName,
+            status: 'ACTIVE',
+          })),
+        },
+      };
+      return callback(mockTx);
+    });
+
+    const service = new AuthService(
+      prisma,
+      password,
+      mockJwtSvc(),
+      mockSession(),
+      mockEmail(),
+      mockToken(),
+      mockConfig(),
+    );
+    const result = await service.register({
+      email: 'new@example.com',
+      firstName: 'New',
+      lastName: 'User',
+      password: 'SecurePass123!',
+    });
+
+    // Uniqueness checks: email once up front; no phone lookup runs because
+    // the request carries none. The only later findUnique is the
+    // verification-email user load inside sendEmailVerification.
+    const wheres = (prisma.user.findUnique as jest.Mock).mock.calls.map(
+      (call: unknown[]) => (call[0] as { where: Record<string, unknown> }).where,
+    );
+    expect(wheres).toEqual([{ email: 'new@example.com' }, { id: 'new-user-id' }]);
+    expect(wheres.some((w) => 'phone' in w)).toBe(false);
+    expect(result.user.phone).toBeNull();
+    expect(result.user).toMatchObject({
+      id: 'new-user-id',
+      email: 'new@example.com',
+      fullName: 'New User',
+      status: 'ACTIVE',
+    });
+  });
 });
 
 // ---------------------------------------------------------------------------

@@ -154,7 +154,7 @@ export class PaymentsService {
       // throw a clear error so the frontend knows to retry with a fresh idempotency key
       throw new ConflictException(
         `Payment attempt ${existing.id} already exists with status ${existing.status}. ` +
-        `Please check the subscription page for payment status or retry with a new idempotency key.`,
+          `Please check the subscription page for payment status or retry with a new idempotency key.`,
       );
     }
 
