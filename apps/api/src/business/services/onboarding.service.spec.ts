@@ -29,7 +29,6 @@ describe('OnboardingService - Registration validation', () => {
     planCode: 'growth',
     billingCycle: 'MONTHLY' as const,
   };
-
   const hashOf = (dto: unknown) =>
     createHash('sha256')
       .update(JSON.stringify(dto ?? null))
@@ -173,15 +172,10 @@ describe('OnboardingService - Registration validation', () => {
     expect(tx.user.findUnique).toHaveBeenCalledWith({ where: { phone: '+251911234567' } });
   });
 
-  it('omits the phone entirely when none is provided', async () => {
-    const dto = { ...baseDto } as any;
-    delete dto.ownerPhone;
+  it('always checks phone uniqueness since phone is required', async () => {
+    await service.createBusinessWithOwner({ ...baseDto } as any);
 
-    await service.createBusinessWithOwner(dto);
-
-    expect(tx.user.create.mock.calls[0][0].data.phone).toBeNull();
-    expect(tx.user.findUnique).toHaveBeenCalledTimes(1); // email check only
-    expect(tx.user.findUnique).toHaveBeenCalledWith({ where: { email: dto.ownerEmail } });
+    expect(tx.user.findUnique).toHaveBeenCalledWith({ where: { phone: baseDto.ownerPhone } });
   });
 
   it('throws ConflictException when email already exists', async () => {

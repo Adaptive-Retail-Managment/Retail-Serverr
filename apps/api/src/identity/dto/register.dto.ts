@@ -1,13 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import {
-  IsEmail,
-  IsNotEmpty,
-  IsString,
-  IsOptional,
-  MinLength,
-  MaxLength,
-  Matches,
-} from 'class-validator';
+import { IsEmail, IsNotEmpty, IsString, MinLength, MaxLength, Matches } from 'class-validator';
 import { Transform } from 'class-transformer';
 import {
   PASSWORD_MIN_LENGTH,
@@ -21,23 +13,26 @@ export class RegisterDto {
     description: 'User email address',
     example: 'owner@example.com',
   })
-  @IsEmail()
-  @IsNotEmpty()
+  @IsEmail({}, { message: 'Please provide a valid email address' })
+  @IsNotEmpty({ message: 'Email is required' })
+  @MaxLength(254, { message: 'Email must be less than 254 characters' })
+  @Matches(/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/, {
+    message: 'Please provide a valid email address with a proper domain',
+  })
   email!: string;
 
   @ApiProperty({
-    description: 'User phone number (optional — unique when provided)',
+    description: 'User phone number (required — must be unique)',
     example: '+251911234567',
-    required: false,
   })
-  @IsOptional()
   @IsString()
+  @IsNotEmpty({ message: 'Phone number is required' })
   @MinLength(7, { message: 'Phone number must be at least 7 characters' })
-  @MaxLength(32, { message: 'Phone number must be at most 32 characters' })
+  @MaxLength(15, { message: 'Phone number must be at most 15 characters' })
   @Matches(/^\+?[0-9]+$/, {
     message: 'Phone must contain only digits and optional + prefix',
   })
-  phone?: string;
+  phone!: string;
 
   @ApiProperty({
     description: 'User first name',

@@ -9,6 +9,7 @@ const validPayload: Record<string, unknown> = {
   ownerEmail: 'owner@example.com',
   ownerFullName: 'John Doe',
   ownerPassword: 'SecurePassword123!',
+  ownerPhone: '+251911234567',
   defaultBranchName: 'Head Office',
   defaultBranchCode: 'HO01',
   planCode: 'growth',
@@ -20,16 +21,29 @@ function dtoWith(overrides: Record<string, unknown>) {
 }
 
 describe('CreateBusinessOnboardingDto validation', () => {
-  it('accepts a fully valid payload without an optional phone or idempotency key', async () => {
+  it('accepts a fully valid payload with phone and optional idempotency key', async () => {
     const errors = await validate(dtoWith({}));
     expect(errors).toHaveLength(0);
   });
 
-  it('accepts an optional owner phone and idempotency key', async () => {
-    const errors = await validate(
-      dtoWith({ ownerPhone: '+251911234567', idempotencyKey: 'reg-3f8a1c9e-77b2' }),
-    );
+  it('accepts a valid payload with an idempotency key', async () => {
+    const errors = await validate(dtoWith({ idempotencyKey: 'reg-3f8a1c9e-77b2' }));
     expect(errors).toHaveLength(0);
+  });
+
+  it('requires ownerPhone', async () => {
+    const errors = await validate(dtoWith({ ownerPhone: undefined }));
+    expect(errors.map((e) => e.property)).toContain('ownerPhone');
+  });
+
+  it('rejects a phone number over 15 characters', async () => {
+    const errors = await validate(dtoWith({ ownerPhone: '+2519112345678901' })); // 16 digits
+    expect(errors.map((e) => e.property)).toContain('ownerPhone');
+  });
+
+  it('rejects malformed owner phones', async () => {
+    const errors = await validate(dtoWith({ ownerPhone: 'not-a-phone' }));
+    expect(errors.map((e) => e.property)).toContain('ownerPhone');
   });
 
   it('requires ownerFullName (ownerFirstName/ownerLastName are not accepted)', async () => {
@@ -44,7 +58,6 @@ describe('CreateBusinessOnboardingDto validation', () => {
 
   it('normalizes whitespace in ownerFullName before length checks', async () => {
     const errors = await validate(dtoWith({ ownerFullName: '  John   Doe  ' }));
-    expect(errors).toHaveLength(0);
     expect(errors).toHaveLength(0);
   });
 
@@ -72,8 +85,11 @@ describe('CreateBusinessOnboardingDto validation', () => {
     expect(tooShort.map((e) => e.property)).toContain('idempotencyKey');
   });
 
-  it('rejects malformed optional owner phones', async () => {
-    const errors = await validate(dtoWith({ ownerPhone: 'not-a-phone' }));
-    expect(errors.map((e) => e.property)).toContain('ownerPhone');
+  it('rejects an invalid email address', async () => {
+    const noAt = await validate(dtoWith({ ownerEmail: 'notanemail' }));
+    expect(noAt.map((e) => e.property)).toContain('ownerEmail');
+
+    const noDomain = await validate(dtoWith({ ownerEmail: 'test@' }));
+    expect(noDomain.map((e) => e.property)).toContain('ownerEmail');
   });
 });

@@ -256,7 +256,7 @@ describe('AuthService.register', () => {
     });
   });
 
-  it('creates a user without a phone when none is provided', async () => {
+  it('stores phone when provided and also checks uniqueness', async () => {
     const prisma = mockPrisma();
     const password = mockPassword();
 
@@ -289,20 +289,18 @@ describe('AuthService.register', () => {
     );
     const result = await service.register({
       email: 'new@example.com',
+      phone: '+251911234567',
       firstName: 'New',
       lastName: 'User',
       password: 'SecurePass123!',
     });
 
-    // Uniqueness checks: email once up front; no phone lookup runs because
-    // the request carries none. The only later findUnique is the
-    // verification-email user load inside sendEmailVerification.
+    // Both email and phone uniqueness checks run
     const wheres = (prisma.user.findUnique as jest.Mock).mock.calls.map(
       (call: unknown[]) => (call[0] as { where: Record<string, unknown> }).where,
     );
-    expect(wheres).toEqual([{ email: 'new@example.com' }, { id: 'new-user-id' }]);
-    expect(wheres.some((w) => 'phone' in w)).toBe(false);
-    expect(result.user.phone).toBeNull();
+    expect(wheres.some((w) => 'phone' in w)).toBe(true);
+    expect(result.user.phone).toBe('+251911234567');
     expect(result.user).toMatchObject({
       id: 'new-user-id',
       email: 'new@example.com',

@@ -57,7 +57,10 @@ export class CreateBusinessOnboardingDto {
   })
   @IsEmail({}, { message: 'Please provide a valid email address' })
   @IsNotEmpty({ message: 'Email is required' })
-  @MaxLength(255, { message: 'Email must be less than 255 characters' })
+  @MaxLength(254, { message: 'Email must be less than 254 characters' })
+  @Matches(/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/, {
+    message: 'Please provide a valid email address with a proper domain',
+  })
   ownerEmail!: string;
 
   @ApiProperty({
@@ -89,18 +92,17 @@ export class CreateBusinessOnboardingDto {
   ownerPassword!: string;
 
   @ApiProperty({
-    description: 'Owner phone (optional — unique when provided)',
+    description: 'Owner phone (required — must be unique)',
     example: '+251911234567',
-    required: false,
   })
-  @IsOptional()
   @IsString()
+  @IsNotEmpty({ message: 'Phone number is required' })
   @MinLength(7, { message: 'Phone number must be at least 7 characters' })
-  @MaxLength(32, { message: 'Phone number must be at most 32 characters' })
+  @MaxLength(15, { message: 'Phone number must be at most 15 characters' })
   @Matches(/^\+?[0-9]+$/, {
     message: 'Phone must contain only digits and optional + prefix',
   })
-  ownerPhone?: string;
+  ownerPhone!: string;
 
   @ApiProperty({
     description:

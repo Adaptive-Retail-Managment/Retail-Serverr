@@ -108,17 +108,15 @@ export class OnboardingService {
           );
         }
 
-        // Check if phone already exists (only when the owner supplied one)
-        if (dto.ownerPhone) {
-          const existingPhone = await tx.user.findUnique({
-            where: { phone: dto.ownerPhone },
-          });
+        // Check if phone already exists
+        const existingPhone = await tx.user.findUnique({
+          where: { phone: dto.ownerPhone },
+        });
 
-          if (existingPhone) {
-            throw new ConflictException(
-              'Phone number already registered. Please use a different phone number.',
-            );
-          }
+        if (existingPhone) {
+          throw new ConflictException(
+            'Phone number already registered. Please use a different phone number.',
+          );
         }
 
         // Check if business slug already exists
@@ -138,7 +136,7 @@ export class OnboardingService {
         const user = await tx.user.create({
           data: {
             email: dto.ownerEmail,
-            phone: dto.ownerPhone ?? null,
+            phone: dto.ownerPhone,
             firstName,
             lastName,
             status: 'ACTIVE',
