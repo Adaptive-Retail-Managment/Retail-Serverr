@@ -30,6 +30,7 @@ function sub(overrides: Record<string, unknown> = {}) {
         { featureKey: 'reports', limitValue: null, isUnlimited: false, unit: null },
         { featureKey: 'multi_branch', limitValue: null, isUnlimited: false, unit: null },
         { featureKey: 'employees', limitValue: null, isUnlimited: false, unit: null },
+        { featureKey: 'ai_insights', limitValue: null, isUnlimited: false, unit: null },
         { featureKey: 'branches', limitValue: 3, isUnlimited: false, unit: 'branches' },
       ],
     },
@@ -97,8 +98,11 @@ describe('EntitlementsService.assertFeature', () => {
     });
     await expect(
       svc(makePrisma(trialing)).assertFeature(BUSINESS, 'ai_insights'),
+    ).resolves.toBeUndefined();
+    await expect(
+      svc(makePrisma(trialing)).assertFeature(BUSINESS, 'priority_support'),
     ).rejects.toMatchObject({
-      response: expect.objectContaining({ code: 'plan_feature_missing' }), // growth lacks ai_insights but trial is valid
+      response: expect.objectContaining({ code: 'plan_feature_missing' }), // growth lacks priority_support but trial is valid
     });
   });
 
@@ -114,10 +118,20 @@ describe('EntitlementsService.assertFeature', () => {
     });
   });
 
-  it('denies ai_insights on Growth (Business-only feature)', async () => {
+  it('denies ai_insights on Starter (Growth and Business include it)', async () => {
+    const starter = sub({
+      plan: {
+        ...sub().plan,
+        code: 'starter',
+        name: 'Starter',
+        features: sub().plan.features.filter((f: any) => f.featureKey !== 'ai_insights'),
+      },
+    });
     await expect(
-      svc(makePrisma(sub())).assertFeature(BUSINESS, 'ai_insights'),
+      svc(makePrisma(starter)).assertFeature(BUSINESS, 'ai_insights'),
     ).rejects.toBeInstanceOf(ForbiddenException);
+    // Growth includes ai_insights under the corrected entitlement map.
+    await expect(svc(makePrisma(sub())).assertFeature(BUSINESS, 'ai_insights')).resolves.toBeUndefined();
   });
 });
 
