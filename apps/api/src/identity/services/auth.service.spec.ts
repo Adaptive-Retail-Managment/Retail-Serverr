@@ -255,6 +255,59 @@ describe('AuthService.register', () => {
       status: 'ACTIVE',
     });
   });
+
+  it('stores phone when provided and also checks uniqueness', async () => {
+    const prisma = mockPrisma();
+    const password = mockPassword();
+
+    (prisma.user.findUnique as jest.Mock).mockResolvedValue(null);
+    (password.hash as jest.Mock).mockResolvedValue('hashed-password');
+    (prisma.$transaction as jest.Mock).mockImplementation(async (callback) => {
+      const mockTx = {
+        user: {
+          create: jest.fn().mockImplementation(async ({ data }) => ({
+            id: 'new-user-id',
+            email: data.email,
+            phone: data.phone ?? null,
+            firstName: data.firstName,
+            lastName: data.lastName,
+            status: 'ACTIVE',
+          })),
+        },
+      };
+      return callback(mockTx);
+    });
+
+    const service = new AuthService(
+      prisma,
+      password,
+      mockJwtSvc(),
+      mockSession(),
+      mockEmail(),
+      mockToken(),
+      mockConfig(),
+    );
+    const result = await service.register({
+      email: 'new@example.com',
+      phone: '+251911234567',
+      firstName: 'New',
+      lastName: 'User',
+      password: 'SecurePass123!',
+    });
+
+    // Both email and phone uniqueness checks run
+    const wheres = (prisma.user.findUnique as jest.Mock).mock.calls.map(
+      (call: unknown[]) => (call[0] as { where: Record<string, unknown> }).where,
+    );
+    expect(wheres.some((w) => 'phone' in w)).toBe(true);
+    expect(result.user.phone).toBe('+251911234567');
+    expect(result.user).toMatchObject({
+      id: 'new-user-id',
+      email: 'new@example.com',
+      fullName: 'New User',
+      status: 'ACTIVE',
+    });
+  });
 });
 
 // ---------------------------------------------------------------------------

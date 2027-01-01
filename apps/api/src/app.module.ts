@@ -1,7 +1,7 @@
 import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { ConfigModule } from '@nestjs/config';
-import { ThrottlerModule } from '@nestjs/throttler';
+import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { validateEnv } from './config/env.validation';
 import { RequestCorrelationMiddleware } from './common/middleware/request-correlation.middleware';
 import { OriginGuard } from './common/guards/origin.guard';
@@ -75,6 +75,14 @@ import { JwtAuthGuard } from './identity/guards/jwt-auth.guard';
     {
       provide: APP_GUARD,
       useClass: OriginGuard,
+    },
+    // Rate limiting: @Throttle decorators (auth login/register/refresh,
+    // email verification, business onboarding) are only enforced when the
+    // ThrottlerGuard runs globally — registering it here activates every
+    // per-route override plus the 100 req/min baseline above.
+    {
+      provide: APP_GUARD,
+      useClass: ThrottlerGuard,
     },
   ],
 })

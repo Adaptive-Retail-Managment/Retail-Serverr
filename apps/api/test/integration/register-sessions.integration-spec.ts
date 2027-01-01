@@ -7,7 +7,7 @@ import { AppModule } from '../../src/app.module';
 import { AllExceptionsFilter } from '../../src/common/filters/all-exceptions.filter';
 import { PrismaService } from '../../src/database/prisma.service';
 import { ensurePlatformInitialized } from '../../src/platform-init/platform-init';
-import { registrationFields } from './registration-fields';
+import { registrationClientIp, registrationFields } from './registration-fields';
 
 /** P5.2 — register sessions (CashierShift) live integration tests. */
 
@@ -25,6 +25,7 @@ function buildApp(): Promise<INestApplication> {
     .compile()
     .then(async (moduleRef: TestingModule) => {
       const app = moduleRef.createNestApplication();
+      app.getHttpAdapter().getInstance().set('trust proxy', true);
       app.setGlobalPrefix('api', { exclude: ['health', 'ready'] });
       app.useGlobalFilters(new AllExceptionsFilter());
       app.useGlobalPipes(
@@ -98,6 +99,7 @@ describe('Register sessions live integration (real PostgreSQL)', () => {
   async function registerLogin(email: string, name: string) {
     await request(app.getHttpServer())
       .post('/api/v1/auth/register')
+      .set('X-Forwarded-For', registrationClientIp(email))
       .send({ ...registrationFields(email, name), password: PASSWORD })
       .expect(201);
     const l = await request(app.getHttpServer())
