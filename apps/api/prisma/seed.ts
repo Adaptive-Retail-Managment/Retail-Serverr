@@ -358,6 +358,16 @@ async function main() {
       scope: 'BRANCH',
       description: 'View branch reports',
     },
+
+    // AI Insights
+    {
+      code: 'ai.insights',
+      resource: 'ai',
+      subject: 'insights',
+      action: 'view',
+      scope: 'BUSINESS',
+      description: 'View AI insights, demand forecasts and sales summaries',
+    },
   ];
 
   // Create permissions
