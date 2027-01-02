@@ -13,6 +13,7 @@ import { JwtService } from './jwt.service';
 import { SessionService } from './session.service';
 import { EmailService } from '../../email/email.service';
 import { TokenService } from '../../email/token.service';
+import { SetupInvitationDto } from '../../email/dto/accept-invitation.dto';
 import { LoginDto } from '../dto/login.dto';
 import { RegisterDto } from '../dto/register.dto';
 import { UpdateProfileDto } from '../dto/update-profile.dto';
@@ -129,6 +130,76 @@ export class AuthService {
         fullName: userName(user),
         status: user.status,
       },
+    };
+  }
+
+  /**
+   * Public invite acceptance — creates the user account from the emailed
+   * invitation token plus a chosen password, then accepts the invitation
+   * (membership + employee linking + branch assignments) in one step.
+   * The display name comes from the linked employee record; `fullName` is
+   * only a fallback for invites without one. No session is created — the
+   * invitee signs in afterwards.
+   */
+  async setupInvitationAccount(dto: SetupInvitationDto): Promise<{
+    email: string;
+    businessName: string;
+    roleName: string;
+    employeeName?: string;
+    employeeCode?: string;
+  }> {
+    const info = await this.email.validateInvitation(dto.token);
+
+    const existingUser = await this.prisma.user.findUnique({
+      where: { email: info.email },
+      select: { id: true },
+    });
+    if (existingUser) {
+      throw new ConflictException('An account already exists for this email — please log in');
+    }
+
+    const employee = await this.prisma.employee.findFirst({
+      where: {
+        businessId: info.businessId,
+        email: { equals: info.email, mode: 'insensitive' },
+      },
+      select: { fullName: true, employeeCode: true },
+    });
+
+    const displayName =
+      employee?.fullName ??
+      (dto.fullName?.trim() ? dto.fullName.trim() : (info.email.split('@')[0] ?? info.email));
+    const [firstName, ...rest] = displayName.split(/\s+/).filter(Boolean);
+    const passwordHash = await this.password.hash(dto.password);
+
+    const user = await this.prisma.user.create({
+      data: {
+        email: info.email,
+        firstName: (firstName || displayName).slice(0, 100),
+        lastName: rest.join(' ').slice(0, 100),
+        status: 'ACTIVE',
+        // The invite email itself proves mailbox ownership.
+        emailVerifiedAt: new Date(),
+        credential: {
+          create: {
+            passwordHash,
+            algorithm: 'argon2id',
+            pepperVersion: 1,
+          },
+        },
+      },
+    });
+
+    await this.email.acceptInvitation(dto.token, user.id);
+
+    this.logger.log(`Invitation account created: ${user.email} -> business ${info.businessId}`);
+
+    return {
+      email: info.email,
+      businessName: info.businessName,
+      roleName: info.roleName,
+      employeeName: employee?.fullName,
+      employeeCode: employee?.employeeCode,
     };
   }
 

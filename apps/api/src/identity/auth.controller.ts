@@ -22,6 +22,7 @@ import { RegisterDto } from './dto/register.dto';
 import { UpdateLocaleDto } from './dto/update-locale.dto';
 import { UpdateProfileDto } from './dto/update-profile.dto';
 import { ChangePasswordDto } from './dto/change-password.dto';
+import { SetupInvitationDto } from '../email/dto/accept-invitation.dto';
 import { VerifyEmailDto } from '../email/dto/verify-email.dto';
 import { ForgotPasswordDto } from '../email/dto/forgot-password.dto';
 import { ResetPasswordDto } from '../email/dto/reset-password.dto';
@@ -188,6 +189,25 @@ export class AuthController {
   async logoutAll(@Req() req: AuthenticatedRequest) {
     await this.authService.logoutAll(req.user.userId);
     return { message: 'All sessions revoked' };
+  }
+
+  /**
+   * Public invite acceptance — creates the account (password only) and
+   * accepts the emailed invitation in one step. Lives under /auth because
+   * it needs the identity module's password hashing; EmailModule cannot
+   * import IdentityModule (circular).
+   */
+  @Post('invitations/setup')
+  @Public()
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Create account from invitation token and accept it' })
+  @ApiResponse({ status: 200, description: 'Account created and invitation accepted' })
+  @ApiResponse({ status: 400, description: 'Invalid/expired token or weak password' })
+  @ApiResponse({ status: 404, description: 'Invitation not found' })
+  @ApiResponse({ status: 409, description: 'Email already registered' })
+  async setupInvitation(@Body() dto: SetupInvitationDto) {
+    return this.authService.setupInvitationAccount(dto);
   }
 
   @Post('verify-email')

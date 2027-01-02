@@ -26,6 +26,7 @@ import {
   EmployeeResponseDto,
   EmployeeStatusDto,
   InvitationResponseDto,
+  PendingInvitationResponseDto,
   UpdateEmployeeDto,
 } from './dto/employee.dto';
 
@@ -69,6 +70,16 @@ export class EmployeesController {
     @Req() req: AuthenticatedRequest,
   ): Promise<InvitationResponseDto> {
     return this.employeesService.invite(req.user.userId, businessId, dto);
+  }
+
+  @Get('invitations')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'List pending employee invitations' })
+  @ApiResponse({ status: 200, type: [PendingInvitationResponseDto] })
+  async listInvitations(
+    @Param('businessId', ParseUUIDPipe) businessId: string,
+  ): Promise<PendingInvitationResponseDto[]> {
+    return this.employeesService.listInvitations(businessId);
   }
 
   @Get(':employeeId')

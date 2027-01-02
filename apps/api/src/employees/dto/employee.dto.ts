@@ -1,6 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   IsArray,
+  IsBoolean,
   IsDateString,
   IsEmail,
   IsIn,
@@ -103,6 +104,13 @@ export class EmployeeStatusDto {
 }
 
 export class CreateInvitationDto {
+  @ApiPropertyOptional({
+    description: 'Existing employee record to attach the digital role to',
+  })
+  @IsOptional()
+  @IsUUID('all')
+  employeeId?: string;
+
   @ApiProperty({ example: 'Hanna Tadesse' })
   @IsString()
   @MinLength(2)
@@ -123,6 +131,15 @@ export class CreateInvitationDto {
   @IsArray()
   @IsUUID('all', { each: true })
   branchIds!: string[];
+
+  @ApiPropertyOptional({
+    description:
+      'When false, the invitation is recorded as pending without sending the email — ' +
+      'the email goes out later via the resend endpoint.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  sendEmail?: boolean;
 }
 
 export class EmployeeResponseDto {
@@ -139,6 +156,15 @@ export class EmployeeResponseDto {
   @ApiPropertyOptional({ description: 'Role code when the employee has a linked account' })
   roleCode?: string;
   @ApiProperty({ type: [Object] }) branches!: { id: string; name: string }[];
+}
+
+export class PendingInvitationResponseDto {
+  @ApiProperty() id!: string;
+  @ApiProperty() email!: string;
+  @ApiProperty() roleCode!: string;
+  @ApiProperty({ type: [String] }) branchIds!: string[];
+  @ApiProperty() expiresAt!: string;
+  @ApiProperty() createdAt!: string;
 }
 
 export class InvitationResponseDto {

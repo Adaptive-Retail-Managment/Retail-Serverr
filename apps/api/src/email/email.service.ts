@@ -183,6 +183,8 @@ export class EmailService {
     requiresRegistration: boolean;
     requiresLogin: boolean;
     branchIds: string[];
+    employeeName?: string;
+    employeeCode?: string;
   }> {
     const tokenHash = createHash('sha256').update(token).digest('hex');
 
@@ -220,6 +222,16 @@ export class EmailService {
     // Get branch assignments from the invitation
     const branchIds: string[] = (invitation.branchAssignments as string[]) ?? [];
 
+    // Surface the linked employee record (matched by invite email) so the
+    // accept page can show the auto-generated employee code.
+    const employee = await this.prisma.employee.findFirst({
+      where: {
+        businessId: invitation.businessId,
+        email: { equals: invitation.email, mode: 'insensitive' },
+      },
+      select: { fullName: true, employeeCode: true },
+    });
+
     return {
       businessId: invitation.businessId,
       businessName: invitation.business.name,
@@ -230,6 +242,8 @@ export class EmailService {
       requiresRegistration: !existingUser,
       requiresLogin: !!existingUser,
       branchIds,
+      employeeName: employee?.fullName,
+      employeeCode: employee?.employeeCode,
     };
   }
 
@@ -324,11 +338,20 @@ export class EmailService {
         },
       });
 
-      // Create employee record if it doesn't exist
+      // Link an existing employee record when one matches — either already
+      // bound to this user, or a staff record created with the same email
+      // that has not been given a digital account yet. This keeps a single
+      // employee row per person instead of duplicating on invite accept.
       const existingEmployee = await tx.employee.findFirst({
         where: {
           businessId: invitation.businessId,
-          userId: user.id,
+          OR: [
+            { userId: user.id },
+            {
+              userId: null,
+              email: { equals: user.email, mode: 'insensitive' },
+            },
+          ],
         },
       });
 
@@ -352,6 +375,17 @@ export class EmailService {
         employeeId = employee.id;
       } else {
         employeeId = existingEmployee.id;
+        if (!existingEmployee.userId) {
+          await tx.employee.update({
+            where: {
+              businessId_id: {
+                businessId: invitation.businessId,
+                id: existingEmployee.id,
+              },
+            },
+            data: { userId: user.id },
+          });
+        }
       }
 
       // Apply branch assignments from the invitation

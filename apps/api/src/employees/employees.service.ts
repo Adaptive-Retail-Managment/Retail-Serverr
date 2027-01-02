@@ -18,6 +18,7 @@ import type {
   EmployeeQueryDto,
   EmployeeResponseDto,
   InvitationResponseDto,
+  PendingInvitationResponseDto,
   UpdateEmployeeDto,
 } from './dto/employee.dto';
 
@@ -320,7 +321,35 @@ export class EmployeesService {
     });
     if (!role) throw new BadRequestException(`Unknown role code: ${dto.roleCode}`);
 
-    const email = dto.email.toLowerCase();
+    let email = dto.email.toLowerCase();
+
+    // When the invite targets an existing employee record, the invitation
+    // email must be that employee's email so acceptance can link the
+    // digital account back to the same record instead of duplicating it.
+    if (dto.employeeId) {
+      const employee = await this.prisma.employee.findFirst({
+        where: { businessId, id: dto.employeeId },
+        select: { id: true, email: true, userId: true, status: true },
+      });
+      if (!employee) throw new NotFoundException('Employee not found');
+      if (employee.userId) {
+        throw new ConflictException('Employee already has a digital account');
+      }
+      if (employee.status === 'TERMINATED') {
+        throw new BadRequestException('Terminated employees cannot be invited');
+      }
+      if (employee.email) {
+        email = employee.email.toLowerCase();
+      } else {
+        // Adopt the provided email on the employee record so the
+        // accept-time email match can find it.
+        await this.prisma.employee.update({
+          where: { businessId_id: { businessId, id: employee.id } },
+          data: { email },
+        });
+      }
+    }
+
     const pending = await this.prisma.invitation.findFirst({
       where: { businessId, email, status: 'PENDING' },
       select: { id: true },
@@ -366,41 +395,46 @@ export class EmployeesService {
       },
     });
 
-    // Store branch assignments in a separate relationship or metadata
-    // Get business name and branch names for the email
-    const business = await this.prisma.business.findUnique({
-      where: { id: businessId },
-      select: { name: true },
-    });
+    // Send invitation email unless the caller deferred it — the invitation
+    // stays PENDING and the email can be sent later via resend.
+    if (dto.sendEmail !== false) {
+      // Get business name and branch names for the email
+      const business = await this.prisma.business.findUnique({
+        where: { id: businessId },
+        select: { name: true },
+      });
 
-    const branches = dto.branchIds?.length
-      ? await this.prisma.branch.findMany({
-          where: { businessId, id: { in: dto.branchIds }, isActive: true },
-          select: { name: true },
-        })
-      : [];
+      const branches = dto.branchIds?.length
+        ? await this.prisma.branch.findMany({
+            where: { businessId, id: { in: dto.branchIds }, isActive: true },
+            select: { name: true },
+          })
+        : [];
 
-    const branchNames = branches.map((b) => b.name);
+      const branchNames = branches.map((b) => b.name);
 
-    // Send invitation email - this must succeed for invitation to be created
-    const appBaseUrl = this.config.get<string>('APP_BASE_URL');
-    const invitationUrl = `${appBaseUrl}/accept-invitation?token=${token}`;
-    const inviterName = invitation.invitedBy?.user
-      ? userName(invitation.invitedBy.user)
-      : 'A team member';
+      // Send invitation email - this must succeed for invitation to be created
+      const appBaseUrl = this.config.get<string>('APP_BASE_URL');
+      const invitationUrl = `${appBaseUrl}/accept-invitation?token=${token}`;
+      const inviterName = invitation.invitedBy?.user
+        ? userName(invitation.invitedBy.user)
+        : 'A team member';
 
-    await this.email.sendInvitationEmail(
-      invitation.email,
-      inviterName,
-      business?.name || 'Adaptive Retail',
-      invitation.role.name,
-      invitationUrl,
-      branchNames,
-    );
+      await this.email.sendInvitationEmail(
+        invitation.email,
+        inviterName,
+        business?.name || 'Adaptive Retail',
+        invitation.role.name,
+        invitationUrl,
+        branchNames,
+      );
 
-    this.logger.log(`Invitation email sent to ${invitation.email}`);
-
-    this.logger.log(`Invitation ${invitation.id} created for ${email} in business ${businessId}`);
+      this.logger.log(`Invitation email sent to ${invitation.email}`);
+    } else {
+      this.logger.log(
+        `Invitation ${invitation.id} created for ${email} in business ${businessId} (email deferred)`,
+      );
+    }
     return {
       id: invitation.id,
       email: invitation.email,
@@ -408,6 +442,24 @@ export class EmployeesService {
       status: invitation.status,
       expiresAt: invitation.expiresAt.toISOString(),
     };
+  }
+
+  /** List pending invitations — powers the "send invite later" flow. */
+  async listInvitations(businessId: string): Promise<PendingInvitationResponseDto[]> {
+    const invitations = await this.prisma.invitation.findMany({
+      where: { businessId, status: 'PENDING' },
+      include: { role: { select: { code: true } } },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    return invitations.map((i) => ({
+      id: i.id,
+      email: i.email,
+      roleCode: i.role.code,
+      branchIds: (i.branchAssignments as string[]) ?? [],
+      expiresAt: i.expiresAt.toISOString(),
+      createdAt: i.createdAt.toISOString(),
+    }));
   }
 
   async revokeInvitation(
