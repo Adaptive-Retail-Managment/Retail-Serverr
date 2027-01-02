@@ -63,6 +63,25 @@ const envSchema = z
     // real secrets. The insecure default is rejected whether it came from a
     // missing variable (default applied) or was set explicitly.
     if (env.NODE_ENV !== 'production') return;
+
+    try {
+      const appBaseUrl = new URL(env.APP_BASE_URL);
+      const isLocalhost = ['localhost', '127.0.0.1', '::1'].includes(appBaseUrl.hostname);
+      if (isLocalhost || appBaseUrl.protocol !== 'https:') {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['APP_BASE_URL'],
+          message: 'APP_BASE_URL must be a public HTTPS URL in production',
+        });
+      }
+    } catch {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['APP_BASE_URL'],
+        message: 'APP_BASE_URL must be an absolute URL',
+      });
+    }
+
     if (env.JWT_SECRET === INSECURE_DEFAULT_SECRET || env.JWT_SECRET.length < 32) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,

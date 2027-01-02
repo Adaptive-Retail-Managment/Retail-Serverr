@@ -17,6 +17,7 @@ import { EmailService } from './email.service';
 import { TokenService } from './token.service';
 import { PasswordService } from '../identity/services/password.service';
 import { PrismaService } from '../database/prisma.service';
+import { ConfigService } from '@nestjs/config';
 import { VerifyEmailDto } from './dto/verify-email.dto';
 import { ResetPasswordDto } from './dto/reset-password.dto';
 import { ForgotPasswordDto } from './dto/forgot-password.dto';
@@ -37,6 +38,7 @@ export class EmailController {
     private readonly tokenService: TokenService,
     private readonly password: PasswordService,
     private readonly prisma: PrismaService,
+    private readonly config: ConfigService,
   ) {}
 
   /**
@@ -71,7 +73,7 @@ export class EmailController {
     });
 
     if (user) {
-      const appBaseUrl = process.env.APP_BASE_URL || 'http://localhost:5173';
+      const appBaseUrl = (this.config.get<string>('APP_BASE_URL') ?? '').replace(/\/+$/, '');
       const loginUrl = `${appBaseUrl}/login`;
       await this.emailService.sendWelcomeEmail(user.email, userName(user), loginUrl);
     }
@@ -145,8 +147,7 @@ export class EmailController {
     const token = await this.tokenService.createPasswordResetToken(user.id);
 
     // Send email
-    const appBaseUrl = process.env.APP_BASE_URL || 'http://localhost:5173';
-    const resetUrl = `${appBaseUrl}/reset-password?token=${token}`;
+    const resetUrl = this.emailService.createPasswordResetUrl(token);
 
     await this.emailService.sendPasswordResetEmail(user.email, userName(user), resetUrl);
 

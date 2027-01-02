@@ -529,10 +529,11 @@ export class AuthService {
     const token = await this.token.createPasswordResetToken(user.id);
 
     // Send password reset email
-    const appBaseUrl = this.config.get<string>('APP_BASE_URL');
-    const resetUrl = `${appBaseUrl}/reset-password?token=${token}`;
-
-    await this.email.sendPasswordResetEmail(user.email, userName(user), resetUrl);
+    await this.email.sendPasswordResetEmail(
+      user.email,
+      userName(user),
+      this.email.createPasswordResetUrl(token),
+    );
     this.logger.log(`Password reset email sent to ${user.email}`);
   }
 

@@ -60,6 +60,10 @@ function mockEmail(overrides: Partial<EmailService> = {}): jest.Mocked<EmailServ
   return {
     sendVerificationEmail: jest.fn(),
     sendVerificationCodeEmail: jest.fn(),
+    createPasswordResetUrl: jest.fn(
+      (token: string) =>
+        `https://app.example.com/reset-password?token=${encodeURIComponent(token)}`,
+    ),
     sendPasswordResetEmail: jest.fn(),
     sendWelcomeEmail: jest.fn(),
     sendInvitationEmail: jest.fn(),
@@ -751,5 +755,41 @@ describe('AuthService.updatePreferredLocale', () => {
       BadRequestException,
     );
     expect(prisma.user.update).not.toHaveBeenCalled();
+  });
+});
+
+describe('AuthService.forgotPassword', () => {
+  it('sends the centrally configured reset URL without exposing the token in logs', async () => {
+    const prisma = mockPrisma();
+    const email = mockEmail();
+    const token = mockToken();
+    (prisma.user.findUnique as jest.Mock).mockResolvedValue({
+      id: 'user-1',
+      email: 'test@example.com',
+      firstName: 'Test',
+      lastName: 'User',
+    });
+    (token.createPasswordResetToken as jest.Mock).mockResolvedValue('reset token+/=');
+
+    const service = new AuthService(
+      prisma,
+      mockPassword(),
+      mockJwtSvc(),
+      mockSession(),
+      email,
+      token,
+      mockConfig(),
+    );
+    const logSpy = jest.spyOn((service as never as { logger: { log: jest.Mock } }).logger, 'log');
+
+    await service.forgotPassword('test@example.com');
+
+    expect(email.createPasswordResetUrl).toHaveBeenCalledWith('reset token+/=');
+    expect(email.sendPasswordResetEmail).toHaveBeenCalledWith(
+      'test@example.com',
+      'Test User',
+      'https://app.example.com/reset-password?token=reset%20token%2B%2F%3D',
+    );
+    expect(JSON.stringify(logSpy.mock.calls)).not.toContain('reset token');
   });
 });
