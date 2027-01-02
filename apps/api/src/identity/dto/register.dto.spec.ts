@@ -20,9 +20,14 @@ describe('RegisterDto validation', () => {
     expect(errors).toHaveLength(0);
   });
 
-  it('accepts registration without a phone number', async () => {
+  it('rejects registration without a phone number', async () => {
     const errors = await validate(dtoWith({ phone: undefined }));
-    expect(errors).toHaveLength(0);
+    expect(errors.map((e) => e.property)).toContain('phone');
+  });
+
+  it('rejects a too-long phone number', async () => {
+    const errors = await validate(dtoWith({ phone: '+2519112345678901' })); // 16 digits
+    expect(errors.map((e) => e.property)).toContain('phone');
   });
 
   it('rejects a malformed phone when one is provided', async () => {
