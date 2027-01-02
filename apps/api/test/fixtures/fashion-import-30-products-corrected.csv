@@ -1,0 +1,31 @@
+Product Name,SKU,Product SKU,Product Type,Category,Unit,Selling Price,Material,Target / gender,Clothing type,Size,Color,Opening Quantity
+"Men's Cotton T-Shirt","CL001-M-BLK","CL001","Shirts & Tops","Men's","PIECE",450,cotton,men,top,M,Black,25
+"Men's Cotton T-Shirt","CL002-L-WHT","CL001","Shirts & Tops","Men's","PIECE",450,cotton,men,top,L,White,20
+"Men's Polo Shirt","CL003-M-NVY","CL003","Shirts & Tops","Men's","PIECE",650,cotton,men,top,M,Navy,18
+"Men's Casual Shirt","CL004-L-BLUE","CL004","Shirts & Tops","Men's","PIECE",850,cotton,men,top,L,Blue,15
+"Men's Formal Shirt","CL005-M-WHT","CL005","Shirts & Tops","Men's","PIECE",1100,cotton,men,top,M,White,12
+"Men's Jeans","CL006-EU32-BLUE","CL006","Trousers & Jeans","Men's","PIECE",1400,denim,men,bottom,32,Blue,14
+"Men's Chinos","CL007-EU34-BEIGE","CL007","Trousers & Jeans","Men's","PIECE",1250,cotton,men,bottom,34,Beige,10
+"Men's Shorts","CL008-L-BLK","CL008","Trousers & Jeans","Men's","PIECE",700,cotton,men,bottom,L,Black,16
+"Men's Hoodie","CL009-L-GREY","CL009","Jackets & Coats","Jackets & Outerwear","PIECE",1500,fleece,men,outerwear,L,Grey,9
+"Men's Jacket","CL010-XL-BLK","CL010","Jackets & Coats","Jackets & Outerwear","PIECE",2200,polyester,men,outerwear,XL,Black,7
+"Women's Blouse","CL011-M-BEIGE","CL011","Shirts & Tops","Women's","PIECE",750,cotton,women,top,M,Beige,18
+"Women's T-Shirt","CL012-S-PINK","CL012","Shirts & Tops","Women's","PIECE",500,cotton,women,top,S,Pink,22
+"Women's Jeans","CL013-EU32-BLUE","CL013","Trousers & Jeans","Women's","PIECE",1450,denim,women,bottom,32,Blue,13
+"Women's Leggings","CL014-M-BLK","CL014","Trousers & Jeans","Women's","PIECE",650,nylon,women,bottom,M,Black,20
+"Women's Skirt","CL015-M-GREEN","CL015","Dresses & Skirts","Women's","PIECE",900,cotton,women,bottom,M,Green,11
+"Women's Casual Dress","CL016-M-ASSORTED","CL016","Dresses & Skirts","Dresses & Gowns","PIECE",1600,cotton,women,dress,M,Assorted,8
+"Women's Formal Dress","CL017-L-RED","CL017","Dresses & Skirts","Dresses & Gowns","PIECE",2500,silk,women,dress,L,Red,6
+"Women's Cardigan","CL018-M-BEIGE","CL018","Jackets & Coats","Outerwear","PIECE",1300,wool,women,outerwear,M,Beige,10
+"Women's Jacket","CL019-L-BROWN","CL019","Jackets & Coats","Outerwear","PIECE",2100,polyester,women,outerwear,L,Brown,7
+"Women's Shorts","CL020-S-BLUE","CL020","Trousers & Jeans","Women's","PIECE",800,denim,women,bottom,S,Blue,12
+"Children's T-Shirt","CL021-OS-YELLOW","CL021","Shirts & Tops","Kids' & Baby","PIECE",350,cotton,kids,top,,Yellow,20
+"Children's Jeans","CL022-OS-BLUE","CL022","Trousers & Jeans","Kids' & Baby","PIECE",800,denim,kids,bottom,,Blue,14
+"Children's Dress","CL023-OS-PINK","CL023","Dresses & Skirts","Kids' & Baby","PIECE",950,cotton,kids,dress,,Pink,9
+"Children's Hoodie","CL024-OS-GREY","CL024","Jackets & Coats","Kids' & Baby","PIECE",1100,fleece,kids,outerwear,,Grey,8
+"Children's Shorts","CL025-OS-NAVY","CL025","Trousers & Jeans","Kids' & Baby","PIECE",450,cotton,kids,bottom,,Navy,15
+"Unisex Cap","CL026-OS-BLK","CL026","Hats & Headwear","Belts, Hats & Caps","PIECE",300,cotton,unisex,accessory,,Black,30
+"Leather Belt","CL027-OS-BROWN","CL027","Belts & Wallets","Belts, Hats & Caps","PIECE",550,leather,unisex,accessory,,Brown,18
+"Cotton Scarf","CL028-OS-BEIGE","CL028","Fashion Accessories","Accessories","PIECE",400,cotton,unisex,accessory,,Beige,16
+"Cotton Socks","CL029-OS-WHITE","CL029","Fashion Accessories","Accessories","PIECE",120,cotton,unisex,accessory,,White,40
+"Canvas Tote Bag","CL030-OS-BEIGE","CL030","Bags & Handbags","Bags & Handbags","PIECE",500,cotton,unisex,accessory,,Beige,21
