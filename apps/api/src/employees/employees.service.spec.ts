@@ -180,6 +180,11 @@ describe('EmployeesService', () => {
         data: expect.objectContaining({ businessId: BIZ, employeeCode: 'EMP-0001' }),
       }),
     );
+    // Regression: EmployeeBranchAssignment's composite relation key includes
+    // businessId — the nested create input must NOT repeat it or Prisma
+    // rejects the payload (PrismaClientValidationError → HTTP 500).
+    const createArg = (prisma.employee.create as jest.Mock).mock.calls[0]![0];
+    expect(createArg.data.branchAssignments.create).toEqual([{ branchId: BR }]);
   });
 
   it('rejects invalid branch ids and duplicate codes', async () => {
