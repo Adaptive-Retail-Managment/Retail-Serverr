@@ -18,11 +18,9 @@ import { OnboardingService } from './services/onboarding.service';
 import { BusinessOnboardingService } from './services/business-onboarding.service';
 import { BusinessAccessGuard } from './guards/business-access.guard';
 import { BusinessSummaryDto } from './dto/business-summary.dto';
-import { BranchSummaryDto } from './dto/branch-summary.dto';
 import { BusinessContextDto } from './dto/business-context.dto';
 import { CreateBusinessDto } from './dto/create-business.dto';
 import { CreateBusinessOnboardingDto } from './dto/create-business-onboarding.dto';
-import { CreateBranchDto } from './dto/create-branch.dto';
 import { UpdateBusinessDto } from './dto/update-business.dto';
 import { setRefreshCookie, type CookieBearingResponse } from '../identity/auth-cookies';
 import { JwtAuthGuard, Public } from '../identity/guards/jwt-auth.guard';
@@ -95,37 +93,6 @@ export class BusinessController {
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   async listBusinesses(@Req() req: AuthenticatedRequest): Promise<BusinessSummaryDto[]> {
     return this.membershipService.getUserBusinesses(req.user.userId);
-  }
-
-  @Post(':businessId/branches')
-  @UseGuards(JwtAuthGuard, BusinessAccessGuard)
-  @ApiBearerAuth()
-  @HttpCode(HttpStatus.CREATED)
-  @ApiOperation({ summary: 'Create a new branch for a business' })
-  @ApiResponse({ status: 201, description: 'Branch created successfully' })
-  @ApiResponse({ status: 401, description: 'Unauthorized' })
-  @ApiResponse({ status: 403, description: 'Forbidden - no access to business' })
-  async createBranch(
-    @Param('businessId') businessId: string,
-    @Req() req: AuthenticatedRequest,
-    @Body() dto: CreateBranchDto,
-  ) {
-    return this.onboardingService.createBranch(req.user.userId, businessId, dto.name, dto.code);
-  }
-
-  @Get(':businessId/branches')
-  @UseGuards(JwtAuthGuard, BusinessAccessGuard)
-  @ApiBearerAuth()
-  @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'List branches for a business the user has access to' })
-  @ApiResponse({ status: 200, description: 'List of branches' })
-  @ApiResponse({ status: 401, description: 'Unauthorized' })
-  @ApiResponse({ status: 403, description: 'Forbidden - no access to business' })
-  async listBranches(
-    @Param('businessId') businessId: string,
-    @Req() req: AuthenticatedRequest,
-  ): Promise<BranchSummaryDto[]> {
-    return this.membershipService.getAccessibleBranches(req.user.userId, businessId);
   }
 
   @Patch(':businessId/status')
