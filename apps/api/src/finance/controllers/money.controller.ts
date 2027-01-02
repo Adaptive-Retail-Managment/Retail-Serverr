@@ -41,7 +41,7 @@ interface AuthenticatedRequest {
  */
 @ApiTags('money')
 @ApiBearerAuth()
-@Controller('api/v1/businesses/:businessId')
+@Controller('v1/businesses/:businessId')
 @UseGuards(JwtAuthGuard, BusinessAccessGuard, PermissionGuard, PlanFeatureGuard)
 export class MoneyController {
   constructor(private readonly money: MoneyService) {}
