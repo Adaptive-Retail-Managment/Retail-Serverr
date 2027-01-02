@@ -178,6 +178,8 @@ export class EmailService {
     requiresRegistration: boolean;
     requiresLogin: boolean;
     branchIds: string[];
+    employeeName?: string;
+    employeeCode?: string;
   }> {
     const tokenHash = createHash('sha256').update(token).digest('hex');
 
@@ -215,6 +217,16 @@ export class EmailService {
     // Get branch assignments from the invitation
     const branchIds: string[] = (invitation.branchAssignments as string[]) ?? [];
 
+    // Surface the linked employee record (matched by invite email) so the
+    // accept page can show the auto-generated employee code.
+    const employee = await this.prisma.employee.findFirst({
+      where: {
+        businessId: invitation.businessId,
+        email: { equals: invitation.email, mode: 'insensitive' },
+      },
+      select: { fullName: true, employeeCode: true },
+    });
+
     return {
       businessId: invitation.businessId,
       businessName: invitation.business.name,
@@ -225,6 +237,8 @@ export class EmailService {
       requiresRegistration: !existingUser,
       requiresLogin: !!existingUser,
       branchIds,
+      employeeName: employee?.fullName,
+      employeeCode: employee?.employeeCode,
     };
   }
 
