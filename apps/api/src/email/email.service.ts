@@ -319,11 +319,20 @@ export class EmailService {
         },
       });
 
-      // Create employee record if it doesn't exist
+      // Link an existing employee record when one matches — either already
+      // bound to this user, or a staff record created with the same email
+      // that has not been given a digital account yet. This keeps a single
+      // employee row per person instead of duplicating on invite accept.
       const existingEmployee = await tx.employee.findFirst({
         where: {
           businessId: invitation.businessId,
-          userId: user.id,
+          OR: [
+            { userId: user.id },
+            {
+              userId: null,
+              email: { equals: user.email, mode: 'insensitive' },
+            },
+          ],
         },
       });
 
@@ -347,6 +356,17 @@ export class EmailService {
         employeeId = employee.id;
       } else {
         employeeId = existingEmployee.id;
+        if (!existingEmployee.userId) {
+          await tx.employee.update({
+            where: {
+              businessId_id: {
+                businessId: invitation.businessId,
+                id: existingEmployee.id,
+              },
+            },
+            data: { userId: user.id },
+          });
+        }
       }
 
       // Apply branch assignments from the invitation

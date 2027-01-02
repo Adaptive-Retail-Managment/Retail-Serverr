@@ -320,7 +320,35 @@ export class EmployeesService {
     });
     if (!role) throw new BadRequestException(`Unknown role code: ${dto.roleCode}`);
 
-    const email = dto.email.toLowerCase();
+    let email = dto.email.toLowerCase();
+
+    // When the invite targets an existing employee record, the invitation
+    // email must be that employee's email so acceptance can link the
+    // digital account back to the same record instead of duplicating it.
+    if (dto.employeeId) {
+      const employee = await this.prisma.employee.findFirst({
+        where: { businessId, id: dto.employeeId },
+        select: { id: true, email: true, userId: true, status: true },
+      });
+      if (!employee) throw new NotFoundException('Employee not found');
+      if (employee.userId) {
+        throw new ConflictException('Employee already has a digital account');
+      }
+      if (employee.status === 'TERMINATED') {
+        throw new BadRequestException('Terminated employees cannot be invited');
+      }
+      if (employee.email) {
+        email = employee.email.toLowerCase();
+      } else {
+        // Adopt the provided email on the employee record so the
+        // accept-time email match can find it.
+        await this.prisma.employee.update({
+          where: { businessId_id: { businessId, id: employee.id } },
+          data: { email },
+        });
+      }
+    }
+
     const pending = await this.prisma.invitation.findFirst({
       where: { businessId, email, status: 'PENDING' },
       select: { id: true },

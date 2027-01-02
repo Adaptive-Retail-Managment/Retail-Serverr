@@ -103,6 +103,13 @@ export class EmployeeStatusDto {
 }
 
 export class CreateInvitationDto {
+  @ApiPropertyOptional({
+    description: 'Existing employee record to attach the digital role to',
+  })
+  @IsOptional()
+  @IsUUID('all')
+  employeeId?: string;
+
   @ApiProperty({ example: 'Hanna Tadesse' })
   @IsString()
   @MinLength(2)
