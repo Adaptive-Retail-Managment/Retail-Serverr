@@ -81,8 +81,26 @@ describe('validateEnv', () => {
         PASSWORD_PEPPER: 'b'.repeat(32),
         BREVO_API_KEY: 'x'.repeat(32),
         BREVO_SENDER_EMAIL: 'noreply@example.com',
+        APP_BASE_URL: 'https://app.example.com',
       });
       expect(env.NODE_ENV).toBe('production');
+    });
+
+    it('rejects a localhost or HTTP APP_BASE_URL in production', () => {
+      const productionConfig = {
+        ...prodEnv,
+        JWT_SECRET: 'a'.repeat(64),
+        PASSWORD_PEPPER: 'b'.repeat(32),
+        BREVO_API_KEY: 'x'.repeat(32),
+        BREVO_SENDER_EMAIL: 'noreply@example.com',
+      };
+
+      expect(() =>
+        validateEnv({ ...productionConfig, APP_BASE_URL: 'http://localhost:5173' }),
+      ).toThrow(/APP_BASE_URL/);
+      expect(() =>
+        validateEnv({ ...productionConfig, APP_BASE_URL: 'http://app.example.com' }),
+      ).toThrow(/APP_BASE_URL/);
     });
 
     it('still allows insecure defaults outside production', () => {

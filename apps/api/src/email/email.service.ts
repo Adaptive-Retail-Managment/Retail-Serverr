@@ -55,6 +55,11 @@ export class EmailService {
     return !!this.apiKey && !!this.senderEmail;
   }
 
+  createPasswordResetUrl(token: string): string {
+    const appBaseUrl = (this.config.get<string>('APP_BASE_URL') ?? '').replace(/\/+$/, '');
+    return `${appBaseUrl}/reset-password?token=${encodeURIComponent(token)}`;
+  }
+
   /**
    * Send a transactional email via Brevo
    */
