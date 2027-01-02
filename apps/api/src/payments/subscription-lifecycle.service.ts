@@ -2,6 +2,7 @@ import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/commo
 import { ConfigService } from '@nestjs/config';
 import { Prisma, SubscriptionStatus } from '@prisma/client';
 import { PrismaService } from '../database/prisma.service';
+import { NotificationService } from '../notifications/notification.service';
 
 const DEFAULT_INTERVAL_MS = 15 * 60 * 1000;
 const STATUSES_CANCELLABLE = ['TRIALING', 'ACTIVE', 'PAST_DUE'] as const;
@@ -55,6 +56,7 @@ export class SubscriptionLifecycleService implements OnModuleInit, OnModuleDestr
   constructor(
     private readonly prisma: PrismaService,
     private readonly config: ConfigService,
+    private readonly notifications: NotificationService,
   ) {}
 
   onModuleInit(): void {
@@ -290,6 +292,21 @@ export class SubscriptionLifecycleService implements OnModuleInit, OnModuleDestr
           metadata: { reason, fromStatus: sub.status, toStatus: to },
         } as Prisma.AuditEventUncheckedCreateInput,
       });
+
+      // Fire subscription notification outside the transaction
+      void this.notifications
+        .notifyBusinessManagers(sub.businessId, {
+          category: 'subscription',
+          title: to === 'CANCELLED' ? 'Subscription cancelled' : 'Trial expired',
+          body:
+            to === 'CANCELLED'
+              ? 'Your subscription has been cancelled at the end of the billing period. Renew at any time from the Subscription settings.'
+              : 'Your free trial has ended. Renew your subscription to continue using all features.',
+          severity: 'WARNING' as const,
+          dedupeKey: `subscription.${to.toLowerCase()}:${sub.id}:${now.toISOString().slice(0, 10)}`,
+        })
+        .catch((err) => this.logger.warn(`Subscription ${to} notification failed: ${String(err)}`));
+
       return true;
     });
   }

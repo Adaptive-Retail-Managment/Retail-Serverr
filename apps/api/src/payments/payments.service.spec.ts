@@ -218,12 +218,17 @@ function makeService(overrides?: { provider?: string; chapa?: Partial<any> }) {
     })),
   };
   const config = { get: jest.fn(() => undefined) };
+  const notifications = {
+    notify: jest.fn().mockResolvedValue(undefined),
+    notifyBusinessManagers: jest.fn().mockResolvedValue(undefined),
+  };
   const service = new PaymentsService(
     prisma,
     membership as any,
     discounts as any,
     chapa as any,
     config as any,
+    notifications as any,
   );
   return { service, prisma, store, chapa, membership, discounts };
 }

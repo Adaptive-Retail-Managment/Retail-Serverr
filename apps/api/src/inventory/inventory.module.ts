@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { BusinessModule } from '../business/business.module';
+import { NotificationPreferencesModule } from '../notifications/notifications.module';
 import { InventoryController } from './controllers/inventory.controller';
 import { InventoryService } from './services/inventory.service';
 import { StocktakeService } from './services/stocktake.service';
@@ -9,7 +10,7 @@ import { IdempotencyService } from './services/idempotency.service';
 import { StockLedgerService } from './services/stock-ledger.service';
 
 @Module({
-  imports: [BusinessModule],
+  imports: [BusinessModule, NotificationPreferencesModule],
   controllers: [InventoryController],
   providers: [
     InventoryService,

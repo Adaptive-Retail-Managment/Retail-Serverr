@@ -5,11 +5,10 @@ import { EmployeesService } from './employees.service';
 import { SalaryService } from './salary.service';
 import { BusinessModule } from '../business/business.module';
 import { EmailModule } from '../email/email.module';
+import { NotificationPreferencesModule } from '../notifications/notifications.module';
 
 @Module({
-  imports: [BusinessModule, EmailModule],
-  // SalaryController first: its literal 'salary-records' routes must win
-  // over EmployeesController's ':employeeId' parameter route.
+  imports: [BusinessModule, EmailModule, NotificationPreferencesModule],
   controllers: [SalaryController, EmployeesController],
   providers: [EmployeesService, SalaryService],
 })

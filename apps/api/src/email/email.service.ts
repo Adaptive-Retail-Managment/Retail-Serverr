@@ -142,6 +142,30 @@ export class EmailService {
   }
 
   /**
+   * Send a generic notification email — used by NotificationService when
+   * the user has EMAIL notifications enabled for a given category.
+   */
+  async sendNotificationEmail(
+    to: string,
+    toName: string,
+    title: string,
+    body: string,
+  ): Promise<void> {
+    const html = `
+      <div style="font-family:sans-serif;max-width:600px;margin:0 auto">
+        <h2 style="color:#1a1a2e">${title}</h2>
+        <p style="color:#4a4a6a;line-height:1.6">${body}</p>
+        <hr style="border:none;border-top:1px solid #e5e7eb;margin:24px 0"/>
+        <p style="font-size:12px;color:#9ca3af">
+          You received this because you have email notifications enabled in your account settings.
+          You can adjust your preferences at any time in Settings → Notifications.
+        </p>
+      </div>`.trim();
+    const text = `${title}\n\n${body}\n\nManage your notification preferences in Settings → Notifications.`;
+    await this.sendEmail({ to, toName, subject: title, html, text });
+  }
+
+  /**
    * Send staff invitation email
    */
   async sendInvitationEmail(

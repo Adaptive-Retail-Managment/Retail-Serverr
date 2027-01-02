@@ -12,6 +12,7 @@ import { Prisma } from '@prisma/client';
 import { PrismaService } from '../database/prisma.service';
 import { MembershipService } from '../business/services/membership.service';
 import { EmailService } from '../email/email.service';
+import { NotificationService } from '../notifications/notification.service';
 import type {
   CreateEmployeeDto,
   CreateInvitationDto,
@@ -57,6 +58,7 @@ export class EmployeesService {
     private readonly membershipService: MembershipService,
     private readonly email: EmailService,
     private readonly config: ConfigService,
+    private readonly notifications: NotificationService,
   ) {}
 
   private toResponse(e: EmployeeWithRelations, roleCode?: string): EmployeeResponseDto {
@@ -399,8 +401,21 @@ export class EmployeesService {
     );
 
     this.logger.log(`Invitation email sent to ${invitation.email}`);
-
     this.logger.log(`Invitation ${invitation.id} created for ${email} in business ${businessId}`);
+
+    // Notify the inviting owner/manager that their invitation was sent
+    void this.notifications
+      .notify({
+        businessId,
+        recipientUserId: userId,
+        category: 'employee_invitation',
+        title: 'Invitation sent',
+        body: `An invitation to join as ${invitation.role.name} was sent to ${invitation.email}.`,
+        severity: 'INFO' as const,
+        dedupeKey: `invitation.sent:${invitation.id}`,
+      })
+      .catch((err) => this.logger.warn(`Invitation notification failed: ${String(err)}`));
+
     return {
       id: invitation.id,
       email: invitation.email,

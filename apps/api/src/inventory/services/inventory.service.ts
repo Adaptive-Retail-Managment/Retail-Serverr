@@ -6,6 +6,7 @@ import { PrismaService } from '../../database/prisma.service';
 import { InventoryAccessService } from './inventory-access.service';
 import { IdempotencyService } from './idempotency.service';
 import { StockLedgerService } from './stock-ledger.service';
+import { NotificationService } from '../../notifications/notification.service';
 import type {
   BalanceQueryDto,
   BatchQueryDto,
@@ -72,6 +73,7 @@ export class InventoryService {
     private readonly access: InventoryAccessService,
     private readonly idem: IdempotencyService,
     private readonly ledger: StockLedgerService,
+    private readonly notifications: NotificationService,
   ) {}
 
   // -------------------------------------------------------------------------
@@ -457,7 +459,7 @@ export class InventoryService {
     });
     if (replay) return replay;
 
-    return this.prisma.$transaction(async (tx) => {
+    const result = await this.prisma.$transaction(async (tx) => {
       await this.idem.begin(tx, businessId, dto.idempotencyKey, { branchId, ...dto });
 
       const receiptId = randomUUID();
@@ -585,6 +587,15 @@ export class InventoryService {
       await this.idem.complete(tx, businessId, dto.idempotencyKey, response);
       return response;
     });
+
+    // Check for low-stock after the transaction commits — fire-and-forget
+    void this.checkLowStockAfterChange(
+      businessId,
+      branchId,
+      dto.lines.map((l) => l.variantId),
+    );
+
+    return result;
   }
 
   /** Finds or creates the batch lot for a receipt line. */
@@ -686,7 +697,7 @@ export class InventoryService {
       }
     }
 
-    return this.prisma.$transaction(async (tx) => {
+    const result = await this.prisma.$transaction(async (tx) => {
       await this.idem.begin(tx, businessId, dto.idempotencyKey, { branchId, ...dto });
 
       const variants = await this.validateVariants(
@@ -785,6 +796,15 @@ export class InventoryService {
       await this.idem.complete(tx, businessId, dto.idempotencyKey, response);
       return response;
     });
+
+    // Check for low-stock after the transaction commits — fire-and-forget
+    void this.checkLowStockAfterChange(
+      businessId,
+      branchId,
+      dto.lines.map((l) => l.variantId),
+    );
+
+    return result;
   }
 
   private async userIdFor(
@@ -797,6 +817,74 @@ export class InventoryService {
       select: { userId: true },
     });
     return m?.userId ?? null;
+  }
+
+  /**
+   * After a stock change, check if any affected variants have dropped to or
+   * below their min-stock threshold and fire an in-app + email notification
+   * to all business managers. Uses the same logic as getSummary().
+   * Fire-and-forget: never throws so it never affects the calling operation.
+   */
+  private async checkLowStockAfterChange(
+    businessId: string,
+    branchId: string,
+    variantIds: string[],
+  ): Promise<void> {
+    try {
+      const uniqueVariantIds = [...new Set(variantIds)];
+      const [balances, minSettings] = await Promise.all([
+        this.prisma.stockBalance.findMany({
+          where: { businessId, branchId, variantId: { in: uniqueVariantIds } },
+          include: {
+            variant: { select: VARIANT_SELECT },
+          },
+        }),
+        this.prisma.minStockSetting.findMany({
+          where: { businessId, branchId, variantId: { in: uniqueVariantIds } },
+          select: { variantId: true, minQuantity: true },
+        }),
+      ]);
+
+      const minMap = new Map(minSettings.map((m) => [m.variantId, Number(m.minQuantity)]));
+
+      for (const b of balances) {
+        const onHand = Number(b.quantityOnHand);
+        const reserved = Number(b.quantityReserved);
+        const available = onHand - reserved;
+        const min = minMap.get(b.variantId);
+        if (min === undefined) continue;
+
+        if (available <= 0) {
+          const v = toVariantInfo(b.variant as VariantRow);
+          await this.notifications.notifyBusinessManagers(businessId, {
+            branchId,
+            category: 'low_stock',
+            title: 'Product out of stock',
+            body: `${v.productName}${v.name !== v.productName ? ` (${v.name})` : ''} is now out of stock at this branch.`,
+            severity: 'WARNING' as const,
+            entityType: 'ProductVariant',
+            entityId: b.variantId,
+            dedupeKey: `low_stock.oos:${businessId}:${branchId}:${b.variantId}:${new Date().toISOString().slice(0, 10)}`,
+          });
+        } else if (onHand <= min) {
+          const v = toVariantInfo(b.variant as VariantRow);
+          await this.notifications.notifyBusinessManagers(businessId, {
+            branchId,
+            category: 'low_stock',
+            title: 'Low stock alert',
+            body: `${v.productName}${v.name !== v.productName ? ` (${v.name})` : ''} has only ${available} unit${available !== 1 ? 's' : ''} available — below the minimum of ${min}.`,
+            severity: 'WARNING' as const,
+            entityType: 'ProductVariant',
+            entityId: b.variantId,
+            dedupeKey: `low_stock.low:${businessId}:${branchId}:${b.variantId}:${new Date().toISOString().slice(0, 10)}`,
+          });
+        }
+      }
+    } catch (err) {
+      this.logger.warn(
+        `Low-stock notification check failed for business ${businessId}: ${err instanceof Error ? err.message : String(err)}`,
+      );
+    }
   }
 
   /**

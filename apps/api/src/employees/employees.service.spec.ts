@@ -121,7 +121,10 @@ describe('EmployeesService', () => {
     membership = mockMembership();
     email = mockEmail();
     config = mockConfig();
-    service = new EmployeesService(prisma, membership, email, config);
+    service = new EmployeesService(prisma, membership, email, config, {
+      notify: jest.fn().mockResolvedValue(undefined),
+      notifyBusinessManagers: jest.fn().mockResolvedValue(undefined),
+    } as any);
   });
 
   it('lists employees scoped to the business with branch data', async () => {

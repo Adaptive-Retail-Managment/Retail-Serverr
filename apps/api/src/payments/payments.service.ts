@@ -18,6 +18,7 @@ import type { PriceBreakdown } from './multi-business-discount.service';
 import { ChapaProvider } from './chapa.provider';
 import { PLAN_CATALOG } from '../platform-init/catalog';
 import type { InitializePaymentDto, VerifyPaymentDto } from './dto/payment.dto';
+import { NotificationService } from '../notifications/notification.service';
 
 const TRIAL_DAYS_FALLBACK = 14;
 const ATTEMPT_TTL_MS = 30 * 60 * 1000;
@@ -39,6 +40,7 @@ export class PaymentsService {
     private readonly discounts: MultiBusinessDiscountService,
     private readonly chapa: ChapaProvider,
     private readonly config: ConfigService,
+    private readonly notifications: NotificationService,
   ) {}
 
   private get apiPublicUrl(): string {
@@ -463,6 +465,22 @@ export class PaymentsService {
           },
         });
       });
+
+      // Notify the user of the payment failure
+      if (attempt.requestedByUserId) {
+        await this.notifications
+          .notify({
+            businessId: attempt.businessId,
+            recipientUserId: attempt.requestedByUserId,
+            category: 'payment',
+            title: 'Payment failed',
+            body: `Your payment could not be processed (${result.status}). Please check your subscription settings and try again.`,
+            severity: 'WARNING' as const,
+            dedupeKey: `payment.failed:${attempt.id}`,
+          })
+          .catch((err) => this.logger.warn(`Payment failure notification error: ${String(err)}`));
+      }
+
       return { status, txRef: attempt.txRef };
     }
 
@@ -574,6 +592,30 @@ export class PaymentsService {
       });
     });
     this.logger.log(`Payment ${attemptId} verified — subscription activated`);
+
+    // Fire payment-success notification outside the transaction so a
+    // notification delivery failure never rolls back the activation.
+    try {
+      const attempt = await this.prisma.paymentAttempt.findUnique({
+        where: { id: attemptId },
+        select: { businessId: true, requestedByUserId: true, amount: true, currency: true },
+      });
+      if (attempt?.requestedByUserId) {
+        await this.notifications.notify({
+          businessId: attempt.businessId,
+          recipientUserId: attempt.requestedByUserId,
+          category: 'payment',
+          title: 'Payment successful',
+          body: `Your payment of ${Number(attempt.amount).toLocaleString()} ${attempt.currency} was processed successfully. Your subscription is now active.`,
+          severity: 'INFO',
+          dedupeKey: `payment.success:${attemptId}`,
+        });
+      }
+    } catch (err) {
+      this.logger.warn(
+        `Payment success notification failed for attempt ${attemptId}: ${String(err)}`,
+      );
+    }
   }
 
   /**

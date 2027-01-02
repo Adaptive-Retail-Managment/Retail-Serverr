@@ -97,7 +97,11 @@ function makePrisma() {
 function makeService() {
   const { prisma, store } = makePrisma();
   const config = { get: jest.fn(() => undefined) };
-  const service = new SubscriptionLifecycleService(prisma, config as any);
+  const notifications = {
+    notify: jest.fn().mockResolvedValue(undefined),
+    notifyBusinessManagers: jest.fn().mockResolvedValue(undefined),
+  };
+  const service = new SubscriptionLifecycleService(prisma, config as any, notifications as any);
   return { service, prisma, store };
 }
 
