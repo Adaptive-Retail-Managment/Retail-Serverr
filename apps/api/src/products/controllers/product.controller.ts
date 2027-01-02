@@ -24,7 +24,12 @@ import { ProductService } from '../services/product.service';
 import { CatalogReferenceService } from '../services/catalog-reference.service';
 import { IsNotEmpty, IsOptional, IsString, MaxLength } from 'class-validator';
 import { BrandDto, ListBrandsQueryDto } from '../dto/brand.dto';
-import { CreateCategoryDto, CategoryDto, ArchiveCategoryDto } from '../dto/category.dto';
+import {
+  CreateCategoryDto,
+  UpdateCategoryDto,
+  CategoryDto,
+  ArchiveCategoryDto,
+} from '../dto/category.dto';
 import {
   CreateProductDto,
   ListProductsQueryDto,
@@ -103,6 +108,24 @@ export class ProductController {
   ): Promise<CategoryDto> {
     return this.categoryService.createCategory(
       businessId,
+      dto,
+      req.user.userId,
+      req.user.membershipId,
+    );
+  }
+
+  @Patch('categories/:categoryId')
+  @RequirePermissions('catalog.manage')
+  @ApiOperation({ summary: 'Update a category' })
+  async updateCategory(
+    @Param('businessId') businessId: string,
+    @Param('categoryId') categoryId: string,
+    @Body() dto: UpdateCategoryDto,
+    @Req() req: AuthenticatedRequest,
+  ): Promise<CategoryDto> {
+    return this.categoryService.updateCategory(
+      businessId,
+      categoryId,
       dto,
       req.user.userId,
       req.user.membershipId,

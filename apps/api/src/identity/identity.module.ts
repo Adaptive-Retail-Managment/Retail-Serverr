@@ -9,6 +9,7 @@ import { AuthService } from './services/auth.service';
 import { JwtStrategy } from './strategies/jwt.strategy';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
 import { AuthController } from './auth.controller';
+import { EmailController } from '../email/email.controller';
 import { EmailModule } from '../email/email.module';
 
 @Module({
@@ -25,7 +26,10 @@ import { EmailModule } from '../email/email.module';
       inject: [ConfigService],
     }),
   ],
-  controllers: [AuthController],
+  // EmailController lives here rather than EmailModule because it also
+  // needs PasswordService (provided below) — EmailModule is imported by
+  // IdentityModule, so registering it there would be circular.
+  controllers: [AuthController, EmailController],
   providers: [PasswordService, JwtService, SessionService, AuthService, JwtStrategy, JwtAuthGuard],
   exports: [PasswordService, JwtService, SessionService, AuthService, JwtAuthGuard],
 })
