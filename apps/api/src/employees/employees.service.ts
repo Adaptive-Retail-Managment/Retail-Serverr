@@ -185,7 +185,7 @@ export class EmployeesService {
           hiredAt: dto.hiredAt ? new Date(dto.hiredAt) : undefined,
           branchAssignments: dto.branchIds?.length
             ? {
-                create: dto.branchIds.map((branchId) => ({ businessId, branchId })),
+                create: dto.branchIds.map((branchId) => ({ branchId })),
               }
             : undefined,
         },
