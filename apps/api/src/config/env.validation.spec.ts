@@ -103,6 +103,31 @@ describe('validateEnv', () => {
       ).toThrow(/APP_BASE_URL/);
     });
 
+    it('falls back to APP_PUBLIC_URL when APP_BASE_URL is unset', () => {
+      const env = validateEnv({
+        ...prodEnv,
+        JWT_SECRET: 'a'.repeat(64),
+        PASSWORD_PEPPER: 'b'.repeat(32),
+        BREVO_API_KEY: 'x'.repeat(32),
+        BREVO_SENDER_EMAIL: 'noreply@example.com',
+        APP_PUBLIC_URL: 'https://app.example.com',
+      });
+      expect(env.APP_BASE_URL).toBe('https://app.example.com');
+    });
+
+    it('rejects production startup when neither app URL is a public HTTPS URL', () => {
+      expect(() =>
+        validateEnv({
+          ...prodEnv,
+          JWT_SECRET: 'a'.repeat(64),
+          PASSWORD_PEPPER: 'b'.repeat(32),
+          BREVO_API_KEY: 'x'.repeat(32),
+          BREVO_SENDER_EMAIL: 'noreply@example.com',
+          APP_PUBLIC_URL: 'http://localhost:5173',
+        }),
+      ).toThrow(/APP_BASE_URL/);
+    });
+
     it('still allows insecure defaults outside production', () => {
       const env = validateEnv({ DATABASE_URL: validDatabaseUrl, NODE_ENV: 'test' });
       expect(env.JWT_SECRET).toBe('change-this-in-production');

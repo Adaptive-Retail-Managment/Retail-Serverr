@@ -50,8 +50,10 @@ const envSchema = z
     // Public URLs used to build Chapa callback/return links.
     API_PUBLIC_URL: z.string().url().optional(),
     APP_PUBLIC_URL: z.string().url().optional(),
-    // Email (Brevo / Sendinblue)
-    APP_BASE_URL: z.string().url().default('http://localhost:5173'),
+    // Email (Brevo / Sendinblue). APP_BASE_URL is the canonical public app
+    // URL for auth/email links; APP_PUBLIC_URL (Chapa links) is accepted as
+    // a fallback so existing deployments don't need a second variable.
+    APP_BASE_URL: z.string().url().optional(),
     BREVO_API_KEY: z.string().min(1).default(''),
     BREVO_SENDER_EMAIL: z.string().email().default(''),
     BREVO_SENDER_NAME: z.string().min(1).default('Adaptive Retail'),
@@ -64,22 +66,31 @@ const envSchema = z
     // missing variable (default applied) or was set explicitly.
     if (env.NODE_ENV !== 'production') return;
 
-    try {
-      const appBaseUrl = new URL(env.APP_BASE_URL);
-      const isLocalhost = ['localhost', '127.0.0.1', '::1'].includes(appBaseUrl.hostname);
-      if (isLocalhost || appBaseUrl.protocol !== 'https:') {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          path: ['APP_BASE_URL'],
-          message: 'APP_BASE_URL must be a public HTTPS URL in production',
-        });
-      }
-    } catch {
+    const appBaseUrlRaw = env.APP_BASE_URL ?? env.APP_PUBLIC_URL;
+    if (!appBaseUrlRaw) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ['APP_BASE_URL'],
-        message: 'APP_BASE_URL must be an absolute URL',
+        message: 'APP_BASE_URL (or APP_PUBLIC_URL) must be a public HTTPS URL in production',
       });
+    } else {
+      try {
+        const appBaseUrl = new URL(appBaseUrlRaw);
+        const isLocalhost = ['localhost', '127.0.0.1', '::1'].includes(appBaseUrl.hostname);
+        if (isLocalhost || appBaseUrl.protocol !== 'https:') {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ['APP_BASE_URL'],
+            message: 'APP_BASE_URL must be a public HTTPS URL in production',
+          });
+        }
+      } catch {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['APP_BASE_URL'],
+          message: 'APP_BASE_URL must be an absolute URL',
+        });
+      }
     }
 
     if (env.JWT_SECRET === INSECURE_DEFAULT_SECRET || env.JWT_SECRET.length < 32) {
@@ -110,7 +121,13 @@ const envSchema = z
         message: 'BREVO_SENDER_EMAIL is required in production',
       });
     }
-  });
+  })
+  .transform((env) => ({
+    ...env,
+    // Resolve the effective public app URL once: explicit APP_BASE_URL wins,
+    // then APP_PUBLIC_URL, then the local dev default.
+    APP_BASE_URL: env.APP_BASE_URL ?? env.APP_PUBLIC_URL ?? 'http://localhost:5173',
+  }));
 
 export type AppEnv = z.infer<typeof envSchema>;
 
