@@ -59,8 +59,7 @@ export class SetupInvitationDto {
   password!: string;
 
   @ApiPropertyOptional({
-    description:
-      'Display name fallback when no employee record exists for the invite email',
+    description: 'Display name fallback when no employee record exists for the invite email',
   })
   @IsOptional()
   @IsString()
